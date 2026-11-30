@@ -227,6 +227,9 @@ Markdown and supported native containers can remain inside a step.
 Aligned, closed SuperFences code blocks can have a quoted `title` when
 Pygments and text titles are enabled. The fixture compares native titles
 and highlighting between the two build modes and leaves the code literal.
+A standalone Markdown-enabled `div` around consecutive native tabs is
+preserved with its class and ID. The wrapper needs an aligned closing tag
+and `md_in_html` enabled. The normal nested-content checks still apply.
 Direct step paragraphs support `\ref` and `\autoref` when their authored
 source spans can be mapped exactly. Figure and table captions directly
 inside a step share the page's numbering sequence with captions outside
