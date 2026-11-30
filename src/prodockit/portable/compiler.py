@@ -35,7 +35,11 @@ from prodockit.portable.captions import (
     read_caption,
     register_caption_rule,
 )
-from prodockit.portable.containers import is_aligned_fence, register_container_rule
+from prodockit.portable.containers import (
+    is_aligned_fence,
+    is_markdown_tab_wrapper,
+    register_container_rule,
+)
 from prodockit.portable.inputs import MaterializedInputs
 from prodockit.portable.literal_html import mask_literal_text
 from prodockit.portable.source_map import SourceProjection, SourceText, apply_edits
@@ -394,9 +398,15 @@ def scan(
                 _EXPLICIT_AFFECTED.search(token.content)
                 or _HTML_CONTAINER_MARKER.search(content)
                 or active_attributes.intersection(_DEFINITION_ASSIGNMENT.findall(content))
-                or (container_depth and re.search(
-                    r"<h[1-6]\b|\bmarkdown[ \t]*=", content, re.IGNORECASE
-                ))
+                or (
+                    container_depth
+                    and re.search(r"<h[1-6]\b|\bmarkdown[ \t]*=", content, re.IGNORECASE)
+                    and not (
+                        "md_in_html" in extensions
+                        and not text[offsets[max(0, token.map[0] - 1)]:start].strip()
+                        and is_markdown_tab_wrapper(tokens, index, text[start:end])
+                    )
+                )
             ):
                 raise _error(
                     page, start, "affected syntax in HTML is outside the portable prototype"

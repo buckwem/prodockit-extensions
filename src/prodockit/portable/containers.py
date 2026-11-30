@@ -12,6 +12,12 @@ from typing import Any
 _FENCE_INFO = re.compile(r"[\w+#.-]*")
 _TITLED_FENCE_INFO = re.compile(r"""[\w+#.-]+[ \t]+title=(?:"[^"]*"|'[^']*')""")
 
+_WRAPPER_ATTRIBUTE = r"""[ \t]+(?:class|id)=(?:"[^"<>]*"|'[^'<>]*')"""
+_TAB_WRAPPER_OPEN = re.compile(
+    rf"""<div(?:{_WRAPPER_ATTRIBUTE})*[ \t]+markdown=(?:"(?:1|block)"|'(?:1|block)')"""
+    rf"""(?:{_WRAPPER_ATTRIBUTE})*[ \t]*>"""
+)
+
 _CLASSES = r"[\w-]+(?: +[\w-]+)*"
 _OPENINGS = {
     "admonition": re.compile(rf'!!! ?{_CLASSES}(?: +"(?P<title>.*?)")? *'),
@@ -57,7 +63,7 @@ def register_container_rule(parser: Any, extensions: Collection[str]) -> None:
         opening = state.push("pdk_container_open", "", 1)
         opening.map = [first, last]
         title = match["title"] or ""
-        opening.meta = {"heading_title": heading_title}
+        opening.meta = {"heading_title": heading_title, "extension": extension}
         if title:
             inline = state.push("inline", "", 0)
             inline.content = title
@@ -100,3 +106,39 @@ def is_aligned_fence(raw: str, marker: str, info: str, *, allow_title: bool) -> 
         and lines[-1].rstrip(" \t") == indent + marker
         and all(not line.strip() or line.startswith(indent) for line in lines[1:-1])
     )
+
+
+def is_markdown_tab_wrapper(tokens: list[Any], index: int, raw: str) -> bool:
+    """Qualify a standalone Markdown-enabled div around consecutive native tabs."""
+    if _TAB_WRAPPER_OPEN.fullmatch(raw.rstrip(" \t\n")) is None:
+        return False
+
+    level = tokens[index].level
+    index += 1
+    tabs = 0
+    while index < len(tokens):
+        token = tokens[index]
+        if token.level != level:
+            return False
+        if token.type == "html_block" and token.content.rstrip(" \t\n") == "</div>":
+            return tabs > 0
+        if token.type != "pdk_container_open" or token.meta.get("extension") != "pymdownx.tabbed":
+            return False
+
+        index += 1
+        while index < len(tokens) and tokens[index].level > level:
+            body = tokens[index]
+            if body.type == "html_block" or any(
+                child.type == "html_inline" for child in body.children or ()
+            ):
+                return False
+            index += 1
+        if (
+            index == len(tokens)
+            or tokens[index].type != "pdk_container_close"
+            or tokens[index].level != level
+        ):
+            return False
+        index += 1
+        tabs += 1
+    return False

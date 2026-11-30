@@ -1546,6 +1546,7 @@ def test_steps_render_identically_after_portable_preparation(portable_project: P
         file.write(
             '\n[project.markdown_extensions."prodockit.steps"]\n'
             '[project.markdown_extensions.admonition]\n'
+            '[project.markdown_extensions.md_in_html]\n'
             '[project.markdown_extensions.pymdownx.tabbed]\nalternate_style = true\n'
         )
     source = root / "docs/guide/install.md"
@@ -1561,6 +1562,8 @@ def test_steps_render_identically_after_portable_preparation(portable_project: P
 
     Confirm the environment first.
 
+<div id="platforms" markdown="1" class="platform-options">
+
 === "macOS"
 
     A [normal link](../index.md#home).
@@ -1570,8 +1573,11 @@ def test_steps_render_identically_after_portable_preparation(portable_project: P
     ```markdown title='Literal step example'
     //// step | Literal step
     \ref{literal}
+    </div>
     ////
     ```
+
+</div>
 
 ////
 
@@ -1619,7 +1625,14 @@ See \ref{installation}.
     assert wanted[0]["start"] == "9"
     assert wanted[0]["style"] == "counter-reset: list-item 8; font-size: 1.2em"
     assert wanted[0].select_one("#check strong").get_text() == "the environment"
-    assert "\\ref{literal}" in actual.select_one("ol.prodockit-steps pre").get_text()
+    wrapper = actual.select_one("ol.prodockit-steps #platforms.platform-options")
+    assert wrapper.select_one(".tabbed-set") is not None
+    assert [label.get_text() for label in wrapper.select(".tabbed-labels label")] == [
+        "macOS", "Example",
+    ]
+    assert wrapper.select_one("a")["href"] == "../../#home"
+    assert r"\ref{literal}" in wrapper.select_one("pre").get_text()
+    assert "</div>" in wrapper.select_one("pre").get_text()
     assert [title.get_text() for title in actual.select("ol.prodockit-steps .filename")] == [
         "Literal step example", "An image-hotspots example.py",
     ]
@@ -1630,6 +1643,37 @@ See \ref{installation}.
     switched = runner.invoke(main, args)
     assert switched.exit_code == 0, switched.output
     assert _article(standard_page).select("ol.prodockit-steps") == wanted
+
+
+@pytest.mark.parametrize(("body", "extensions", "line", "message"), [
+    (
+        '<div markdown="1">\n\n=== "Platform"\n\n    Native tabs.\n\n</div>',
+        set(), 6, "affected syntax in HTML",
+    ),
+    (
+        '<div markdown="1">\n\n=== "Platform"\n\n    Native tabs.',
+        {"md_in_html"}, 6, "affected syntax in HTML",
+    ),
+    (
+        '<div markdown="1">\n\nA paragraph outside the tabs.\n\n</div>',
+        {"md_in_html"}, 6, "affected syntax in HTML",
+    ),
+    (
+        '<div markdown="1">\n\n=== "Platform"\n\n    Text <em>with HTML</em>.\n\n</div>',
+        {"md_in_html"}, 6, "affected syntax in HTML",
+    ),
+    (
+        '<div markdown="1">\n\n=== "Platform"\n\n    See \\ref{active}.\n\n</div>',
+        {"md_in_html"}, 10, "affected syntax in nested content",
+    ),
+])
+def test_markdown_tab_wrapper_requires_balanced_native_tabs(
+    body: str, extensions: set[str], line: int, message: str,
+) -> None:
+    text = f"# Home\n\n/// steps\n//// step | Platform\n\n{body}\n\n////\n///\n"
+    with pytest.raises(PortableError, match=rf"index\.md:{line}: .*{message}"):
+        scan("index.md", text, extensions={*_CONTAINER_EXTENSIONS, "prodockit.steps", *extensions})
+
 
 
 

@@ -316,6 +316,8 @@ release_ready = true
 font = false
 custom_dir = "theme"
 [project.markdown_extensions.admonition]
+[project.markdown_extensions.md_in_html]
+[project.markdown_extensions.pymdownx.tabbed]
 [project.markdown_extensions."prodockit.steps"]
 [project.markdown_extensions."prodockit.tree"]
 [project.markdown_extensions.attr_list]
@@ -367,9 +369,19 @@ Return to \\ref{home} or visit the [guide website](https://example.test/guide).
 - Verify the list item
   and inspect \\ref{map} before continuing.
 
-```text title="Example command"
-\\ref{literal-code-example}
-```
+<div class="pdf-keep-tab-pages" markdown="1">
+
+=== "macOS"
+
+    ```text title="Example command"
+    \\ref{literal-code-example}
+    ```
+
+=== "Windows"
+
+    Open the terminal.
+
+</div>
 
 ![Map](map.svg)
 /// figure-caption | #map
@@ -440,6 +452,8 @@ docs/
             raise AcceptanceError("native admonition missing from a build")
         if b'class="prodockit-steps" start="4"' not in rendered:
             raise AcceptanceError("continued step numbering missing from a build")
+        if b'class="pdf-keep-tab-pages"' not in rendered or b'class="tabbed-set' not in rendered:
+            raise AcceptanceError("native tab wrapper missing from a build")
         if b'class="filename">Example command<' not in rendered:
             raise AcceptanceError("native code title missing from a build")
     theme = b'<meta name="pdk-parity-theme" content="captured">'
