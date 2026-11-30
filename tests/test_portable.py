@@ -259,6 +259,62 @@ def test_manual_citation_groups_match_in_both_build_modes(
     assert [path.read_bytes() for path in paths] == originals
 
 
+def test_manual_citations_in_native_tabs_match_both_build_modes(portable_project: Path) -> None:
+    root = portable_project.parent
+    guide = root / "docs/guide/install.md"
+    with portable_project.open("a", encoding="utf-8") as config:
+        config.write(
+            '\n[project.markdown_extensions."prodockit.citations"]\n'
+            '[project.markdown_extensions.pymdownx.tabbed]\n'
+        )
+    authored = r"""# Guide
+
+## Installation
+
+=== "Markdown"
+
+    ```markdown
+    \citeref{literal}
+    {: #literal .reference data-cite-text="Literal" }
+    ```
+
+=== "Result"
+
+    A wrapped paragraph
+    citing \citeref{study} before its definition.
+
+    **A study** with a wrapped
+    definition paragraph.
+    {: #study .reference data-cite-text="R&amp;D, 2026" }
+""".replace("\n", "\r\n")
+    guide.write_bytes(authored.encode("utf-8"))
+    runner = CliRunner()
+    args = ["build", "--clean", "--strict", "-f", str(portable_project)]
+    ordinary = runner.invoke(main, args)
+    assert ordinary.exit_code == 0, ordinary.output
+    prepared = build(str(portable_project))
+    relpath = Path("guide/install/index.html")
+    expected = _article(root / "site" / relpath).select_one(".tabbed-set")
+    actual = _article(prepared.site / relpath).select_one(".tabbed-set")
+    assert actual == expected
+    citation = actual.select_one(".prodockit-cite-resolved")
+    assert citation["href"] == "#study"
+    assert citation.get_text() == "R&D, 2026"
+    assert actual.select_one("p#study.reference").get_text(" ", strip=True) == (
+        "A study with a wrapped\ndefinition paragraph."
+    )
+    assert actual.select_one("p#study")["class"] == ["reference"]
+    assert not actual.select_one("p#study").has_attr("data-cite-text")
+    assert r"\citeref{literal}" in actual.select_one("pre").get_text()
+    entries = read_manifest(prepared.manifest)["pages"]["guide/install.md"]["source_map"]
+    assert [
+        authored[entry["source_start"]["offset"]:entry["source_end"]["offset"]]
+        for entry in entries if entry["kind"] in {"citeref", "citation-definition"}
+    ] == [r"\citeref{study}", '{: #study .reference data-cite-text="R&amp;D, 2026" }']
+    validate(prepared, require_receipt=True)
+    assert guide.read_bytes() == authored.encode("utf-8")
+
+
 @pytest.mark.parametrize(
     ("authored", "message"),
     [
@@ -1518,10 +1574,14 @@ See \ref{installation}.
         ('=== "Tab"\n\n    !!! note\n\n        \\pagebibliography', 7, "nested content"),
         ('???+ note "Summary"\n\n    ## New heading', 5, "top-level ATX"),
         ('??? note "# Summary"\n\n    Text.', 3, "headings in collapsible titles"),
-        ('=== "Tab"\n\n    Entry\n    {: #term data-term="Term" }', 5,
+        ('=== "Tab"\n\n    Entry\n    {: #term data-term="Term" }', 6,
          "top-level paragraph"),
-        ('=== "Tab"\n\n    Entry\n    {: #ref data-cite-text="Author" }', 5,
-         "top-level paragraph"),
+        ('=== "Tab"\n\n    Entry\n    {: data-cite-text="Author" }', 6,
+         "direct tab paragraph"),
+        ('=== "Tab"\n\n    - See \\citeref{target}.', 5, "nested content"),
+        ('=== "Tab"\n\n    See \\citeref{target} and \\gls{term}.', 5, "nested content"),
+        ('=== "Tab"\n\n    See [\\citeref{target}](https://example.test).', 5,
+         "references inside links"),
         ('!!! note\n\n    ```image-hotspots\n    image: map.svg\n    ```', 5, "nested hotspots"),
         ('!!! note\n\n    ```markdown\n    \\ref{topic}', 5, "aligned, closed SuperFences"),
         ('!!! note\n\n    ```markdown\n    \\ref{topic}\n     ```', 5,

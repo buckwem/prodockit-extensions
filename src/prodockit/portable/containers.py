@@ -78,12 +78,14 @@ def register_container_rule(parser: Any, extensions: Collection[str]) -> None:
         finally:
             state.blkIndent = indent
             state.parentType = parent_type
-        if is_admonition:
+        if is_admonition or extension == "pymdownx.tabbed":
             for token in state.tokens[body_start:]:
-                if (token.type, token.level - opening.level) in {
-                    ("inline", 2), ("pdk_caption", 1),
-                }:
+                direct_inline = token.type == "inline" and token.level == opening.level + 2
+                direct_caption = token.type == "pdk_caption" and token.level == opening.level + 1
+                if is_admonition and (direct_inline or direct_caption):
                     token.meta["admonition_indent"] = indent + 4
+                elif extension == "pymdownx.tabbed" and direct_inline:
+                    token.meta["tab_indent"] = indent + 4
         state.push("pdk_container_close", "", -1)
         state.line = last
         return True

@@ -188,6 +188,8 @@ def _definitions(
     content: str,
     top_level: bool,
     active_attributes: Collection[str],
+    *,
+    tab_indent: int | None,
 ) -> None:
     """Consume only a paragraph's standalone attribute list, keeping its other attributes."""
     matches = list(_DEFINITION_ATTRS.finditer(content))
@@ -200,15 +202,19 @@ def _definitions(
         labels = [(name, value) for name, value in attrs if name in active_attributes]
         if not labels:
             continue
-        at = raw.find(content)
-        begin = start + max(at, 0) + match.start()
+        projected = _paragraph_source(raw, tab_indent or 0)
+        if projected is None:
+            raise _error(page, start, "cannot map the definition to an exact source span")
+        at = projected.text.find(content)
+        begin = start + projected.source_offset(max(at, 0) + match.start())
         keys = [value for name, value in attrs if name == "id"]
         tokens = _ATTR_TOKEN.findall(match[1])
         others = [token for token in tokens if token.partition("=")[0] not in active_attributes]
         first = labels[0][0]
         kind = _DEFINITION_NAMES[first]
+        tab_citation = tab_indent is not None and len(labels) == 1 and first == "data-cite-text"
         if (
-            not top_level or at < 0 or raw.strip() != content
+            not (top_level or tab_citation) or at < 0 or projected.text.strip() != content
             or content[match.start() - 1:match.start()] != "\n"
             or content[match.end():].strip()
             or remainder or len({name for name, _ in labels}) != len(labels)
@@ -217,8 +223,9 @@ def _definitions(
         ):
             raise _error(
                 page, begin,
-                f"put each {kind} definition in a top-level paragraph with a separate "
-                f"attribute line containing one ID and one {first} value",
+                f"put each {kind} definition in a top-level paragraph"
+                + (" or a direct tab paragraph" if kind == "citation" else "")
+                + f" with a separate attribute line containing one ID and one {first} value",
             )
         # Qualify this attribute line with the same parser as the existing
         # adaptor. In particular, decode entities exactly as that parser does.
@@ -232,7 +239,8 @@ def _definitions(
                 )
             page.definitions.append(Definition(begin, attribute, keys[0], label))
         retained = "{: " + " ".join(others) + " }"
-        page.edits.append(Edit(begin, begin + len(match[0]), f"{kind}-definition", retained))
+        end = start + projected.source_offset(at + match.end() - 1) + 1
+        page.edits.append(Edit(begin, end, f"{kind}-definition", retained))
 
 
 def scan(
@@ -448,11 +456,15 @@ def scan(
                     _DEFINITION_ASSIGNMENT.findall(child.content)
                 ):
                     raise _error(page, start, "definitions in HTML are unsupported")
+            tab_indent = token.meta.get("tab_indent") if paragraph else None
             if active_attributes and any(
                 child.type == "text" and any(name in child.content for name in active_attributes)
                 for child in children
             ):
-                _definitions(page, start, raw, token.content, top_level, active_attributes)
+                _definitions(
+                    page, start, raw, token.content, top_level, active_attributes,
+                    tab_indent=tab_indent,
+                )
             commands = [child.meta for child in children if child.type == "pdk_command"]
             if not commands:
                 continue
@@ -470,7 +482,10 @@ def scan(
                 )
                 and all(item["kind"] in {"ref", "autoref"} for item in commands)
             )
-            if not top_level and not nested_references:
+            tab_citations = tab_indent is not None and all(
+                item["kind"] == "citeref" for item in commands
+            )
+            if not (top_level or nested_references or tab_citations):
                 raise _error(
                     page, start, "affected syntax in nested content is outside the prototype"
                 )
@@ -478,10 +493,13 @@ def scan(
                 first_line = list_item.map[0]
                 opening = text[offsets[first_line]:offsets[first_line + 1]]
                 projected = _list_paragraph_source(raw, opening, first_line == token.map[0])
+                if projected is None:
+                    raise _error(page, start, "cannot map the list marker to an exact source span")
             else:
-                projected = _paragraph_source(raw, token.meta.get("admonition_indent", 0))
-            if projected is None:
-                raise _error(page, start, "cannot map the list marker to an exact source span")
+                indentation = tab_indent or token.meta.get("admonition_indent", 0)
+                projected = _paragraph_source(raw, indentation)
+                if projected is None:
+                    raise _error(page, start, "cannot map container indentation to a source span")
             at = projected.text.find(token.content)
             if at < 0 or projected.text.strip() != token.content:
                 raise _error(page, start, "cannot map the affected content to an exact source span")
@@ -500,8 +518,8 @@ def scan(
     return page
 
 
-def _paragraph_source(raw: str, indentation: int) -> SourceProjection:
-    """Map a direct admonition paragraph through its authored indentation."""
+def _paragraph_source(raw: str, indentation: int) -> SourceProjection | None:
+    """Map a direct paragraph through its authored container indentation."""
     if not indentation:
         return SourceProjection.select(raw, [])
     prefix = " " * indentation
@@ -509,8 +527,7 @@ def _paragraph_source(raw: str, indentation: int) -> SourceProjection:
     offset = 0
     for line in raw.splitlines(keepends=True):
         if not line.startswith(prefix):
-            # The caller's exact-content check rejects ambiguous indentation.
-            return SourceProjection.select(raw, [])
+            return None
         removed.append((offset, offset + indentation))
         offset += len(line)
     return SourceProjection.select(raw, removed)
