@@ -330,6 +330,7 @@ on_error_fail = true
 [project.markdown_extensions."prodockit.headings"]
 numbering = "continuous"
 [project.markdown_extensions."prodockit.refs"]
+[project.markdown_extensions."prodockit.citations"]
 [project.markdown_extensions."pymdownx.blocks.caption"]
 types = [
   { name = "figure-caption", prefix = "{}.", classes = "prodockit-figure-caption" },
@@ -379,7 +380,10 @@ Return to \\ref{home} or visit the [guide website](https://example.test/guide).
 
 === "Windows"
 
-    Open the terminal.
+    Open the terminal. See \\citeref{terminal-guide}.
+
+    Terminal guide.
+    {: #terminal-guide .reference data-cite-text="Terminal guide" }
 
 </div>
 
@@ -454,6 +458,8 @@ docs/
             raise AcceptanceError("continued step numbering missing from a build")
         if b'class="pdf-keep-tab-pages"' not in rendered or b'class="tabbed-set' not in rendered:
             raise AcceptanceError("native tab wrapper missing from a build")
+        if b'class="prodockit-cite-resolved" href="#terminal-guide"' not in rendered:
+            raise AcceptanceError("citation inside the native tab missing from a build")
         if b'class="filename">Example command<' not in rendered:
             raise AcceptanceError("native code title missing from a build")
     theme = b'<meta name="pdk-parity-theme" content="captured">'

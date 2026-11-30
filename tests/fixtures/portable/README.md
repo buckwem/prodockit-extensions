@@ -229,7 +229,9 @@ Pygments and text titles are enabled. The fixture compares native titles
 and highlighting between the two build modes and leaves the code literal.
 A standalone Markdown-enabled `div` around consecutive native tabs is
 preserved with its class and ID. The wrapper needs an aligned closing tag
-and `md_in_html` enabled. The normal nested-content checks still apply.
+and `md_in_html` enabled. Direct tab paragraphs can contain manual
+citations and their citation definitions. Keep a definition's attribute
+list on a separate line at the tab's body indentation.
 Direct step paragraphs support `\ref` and `\autoref` when their authored
 source spans can be mapped exactly. Figure and table captions directly
 inside a step share the page's numbering sequence with captions outside
