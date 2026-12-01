@@ -361,7 +361,10 @@ def scan(
                 raise _error(page, match.start(), "affected syntax in tree content is unsupported")
         elif token.type == "pdk_caption":
             step_fence = token.meta.get("step_body_fence")
-            if container_depth and step_fence is None and "admonition_indent" not in token.meta:
+            if (
+                container_depth and step_fence is None
+                and not ({"admonition_indent", "tab_indent"} & token.meta.keys())
+            ):
                 raise _error(page, start, "numbered captions in native containers are unsupported")
             if step_fence == token.markup:
                 raise _error(page, start, "a caption must use a different fence from its step")
@@ -481,7 +484,7 @@ def scan(
                 and all(item["kind"] in {"ref", "autoref"} for item in commands)
             )
             tab_links = tab_indent is not None and all(
-                item["kind"] in {"citeref", "gls"} for item in commands
+                item["kind"] in {"ref", "autoref", "citeref", "gls"} for item in commands
             )
             if not (top_level or nested_references or tab_links):
                 raise _error(

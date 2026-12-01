@@ -322,6 +322,7 @@ custom_dir = "theme"
 [project.markdown_extensions."prodockit.tree"]
 [project.markdown_extensions.attr_list]
 [project.markdown_extensions.toc]
+[project.markdown_extensions.tables]
 [project.markdown_extensions.pymdownx.snippets]
 [project.markdown_extensions.pymdownx.superfences]
 [project.markdown_extensions."zensical.extensions.macros"]
@@ -335,6 +336,7 @@ numbering = "continuous"
 [project.markdown_extensions."pymdownx.blocks.caption"]
 types = [
   { name = "figure-caption", prefix = "{}.", classes = "prodockit-figure-caption" },
+  { name = "table-caption", prefix = "{}.", classes = "prodockit-table-caption" },
 ]
 """,
         project / "theme/main.html": (
@@ -388,6 +390,15 @@ Return to \\ref{home} or visit the [guide website](https://example.test/guide).
 
     Terminal guide.
     {: #terminal-guide .reference data-cite-text="Terminal guide" }
+
+    Consult \\ref{terminal-options} for the default.
+
+    | Shell | Setting |
+    | --- | --- |
+    | PowerShell | Default |
+    /// table-caption | #terminal-options
+    Shell settings.
+    ///
 
 </div>
 
@@ -466,6 +477,8 @@ docs/
             raise AcceptanceError("citation inside the native tab missing from a build")
         if b'class="prodockit-gls" href="#terminal"' not in rendered:
             raise AcceptanceError("glossary link inside the native tab missing from a build")
+        if b'class="prodockit-ref" href="#terminal-options"' not in rendered:
+            raise AcceptanceError("table reference inside the native tab missing from a build")
         if b'class="filename">Example command<' not in rendered:
             raise AcceptanceError("native code title missing from a build")
     theme = b'<meta name="pdk-parity-theme" content="captured">'

@@ -84,7 +84,7 @@ def register_container_rule(parser: Any, extensions: Collection[str]) -> None:
                 direct_caption = token.type == "pdk_caption" and token.level == opening.level + 1
                 if is_admonition and (direct_inline or direct_caption):
                     token.meta["admonition_indent"] = indent + 4
-                elif extension == "pymdownx.tabbed" and direct_inline:
+                elif extension == "pymdownx.tabbed" and (direct_inline or direct_caption):
                     token.meta["tab_indent"] = indent + 4
         state.push("pdk_container_close", "", -1)
         state.line = last

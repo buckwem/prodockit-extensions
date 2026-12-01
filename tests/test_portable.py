@@ -1461,6 +1461,100 @@ See \ref{results} again.
 
 
 
+def test_tab_references_and_captions_match_both_build_modes(portable_project: Path) -> None:
+    root = portable_project.parent
+    with portable_project.open("a", encoding="utf-8") as file:
+        file.write("""
+[project.markdown_extensions.pymdownx.tabbed]
+[project.markdown_extensions."pymdownx.blocks.caption"]
+types = [
+  { name = "figure-caption", prefix = "{}.", classes = "prodockit-figure-caption" },
+  { name = "table-caption", prefix = "{}.", classes = "prodockit-table-caption" },
+]
+""")
+    guide = root / "docs/guide/install.md"
+    authored = r"""# Guide
+
+## Installation
+
+| Before |
+| --- |
+| Baseline |
+/// table-caption | #before-tab
+Table before the tabs.
+///
+
+=== "Markdown"
+
+    ```markdown
+    \ref{literal}
+    /// table-caption | #literal
+    A literal example.
+    ///
+    ```
+
+=== "Result"
+
+    Read the values
+    in \ref{tab-table} and see \autoref{tab-figure}.
+
+    | Name | Value |
+    | --- | --- |
+    | Reading | 12 |
+    /// table-caption | <
+        attrs: {id: tab-table}
+
+    Results table.
+    ///
+
+    ![Map](../assets/map.png)
+    /// figure-caption | #tab-figure
+    Location map.
+    ///
+
+See \ref{tab-table} outside the tabs.
+
+| After |
+| --- |
+| Follow-up |
+/// table-caption | #after-tab
+Table after the tabs.
+///
+""".replace("\n", "\r\n")
+    guide.write_bytes(authored.encode("utf-8"))
+    args = ["build", "--clean", "--strict", "-f", str(portable_project)]
+    ordinary = CliRunner().invoke(main, args)
+    assert ordinary.exit_code == 0, ordinary.output
+    prepared = build(str(portable_project))
+    expected, actual = (
+        _article(site / "guide/install/index.html") for site in (root / "site", prepared.site)
+    )
+    selector = "article :is(.prodockit-ref, .prodockit-autoref)"
+    assert actual.select(selector) == expected.select(selector)
+    assert [(link["href"], link.get_text()) for link in actual.select(selector)] == [
+        ("#tab-table", "Table 1.2"), ("#tab-figure", "Figure 1.1"), ("#tab-table", "Table 1.2"),
+    ]
+    assert actual.select_one(".tabbed-set #tab-table").find(recursive=False).name == "figcaption"
+    assert actual.select_one(".tabbed-set #tab-table table") == expected.select_one("#tab-table table")
+    assert actual.select_one(".tabbed-set #tab-figure img") == expected.select_one("#tab-figure img")
+    assert [
+        prefix.get_text(strip=True) for prefix in expected.select("figcaption .caption-prefix")
+    ] == ["1.", "2.", "1.", "3."]
+    assert [caption.get_text(" ", strip=True) for caption in actual.select("figcaption")] == [
+        "Table 1.1. Table before the tabs.", "Table 1.2. Results table.",
+        "Figure 1.1. Location map.", "Table 1.3. Table after the tabs.",
+    ]
+    assert r"\ref{literal}" in actual.select_one(".tabbed-set pre").get_text()
+    assert actual.select_one("#literal") is None
+    source_map = read_manifest(prepared.manifest)["pages"]["guide/install.md"]["source_map"]
+    assert [
+        authored[span["source_start"]["offset"]:span["source_end"]["offset"]]
+        for span in source_map if span["kind"] in {"ref", "autoref"}
+    ] == [r"\ref{tab-table}", r"\autoref{tab-figure}", r"\ref{tab-table}"]
+    validate(prepared, require_receipt=True)
+    assert guide.read_bytes() == authored.encode("utf-8")
+
+
 def test_wrapped_list_references_match_both_build_modes(portable_project: Path) -> None:
     root = portable_project.parent
     guide = root / "docs/guide/install.md"
@@ -1741,7 +1835,7 @@ See \ref{installation}.
         {"md_in_html"}, 6, "affected syntax in HTML",
     ),
     (
-        '<div markdown="1">\n\n=== "Platform"\n\n    See \\ref{active}.\n\n</div>',
+        '<div markdown="1">\n\n=== "Platform"\n\n    See \\cite{active}.\n\n</div>',
         {"md_in_html"}, 10, "affected syntax in nested content",
     ),
 ])
@@ -1871,7 +1965,7 @@ After the procedure
         ('Entry\n{: #term data-term="Term" }', 6, "top-level paragraph"),
         ('Entry\n{: #ref data-cite-text="Citation" }', 6, "top-level paragraph"),
         ("```image-hotspots\nimage: a.svg\n```", 5, "nested hotspots"),
-        ('=== "Tab"\n\n    See \\ref{target}.', 7, "unsupported syntax"),
+        ('=== "Tab"\n\n    See \\cite{target}.', 7, "unsupported syntax"),
         ('![Image](a.svg)\n//// figure-caption | #figure\nCaption\n////', 6,
          "different fence"),
         ('??? note\n\n    ![Image](a.svg)\n    /// figure-caption\n    Caption\n    ///', 8,
