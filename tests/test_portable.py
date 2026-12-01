@@ -259,12 +259,13 @@ def test_manual_citation_groups_match_in_both_build_modes(
     assert [path.read_bytes() for path in paths] == originals
 
 
-def test_manual_citations_in_native_tabs_match_both_build_modes(portable_project: Path) -> None:
+def test_citations_and_glossary_links_in_native_tabs_match_both_modes(portable_project: Path) -> None:
     root = portable_project.parent
     guide = root / "docs/guide/install.md"
     with portable_project.open("a", encoding="utf-8") as config:
         config.write(
             '\n[project.markdown_extensions."prodockit.citations"]\n'
+            '[project.markdown_extensions."prodockit.glossary"]\n'
             '[project.markdown_extensions.pymdownx.tabbed]\n'
         )
     authored = r"""# Guide
@@ -274,18 +275,22 @@ def test_manual_citations_in_native_tabs_match_both_build_modes(portable_project
 === "Markdown"
 
     ```markdown
-    \citeref{literal}
+    \citeref{literal} and \gls{literal}
     {: #literal .reference data-cite-text="Literal" }
     ```
 
 === "Result"
 
     A wrapped paragraph
-    citing \citeref{study} before its definition.
+    uses a \gls{sheet}, citing \citeref{study} before their definitions.
 
     **A study** with a wrapped
     definition paragraph.
     {: #study .reference data-cite-text="R&amp;D, 2026" }
+
+    **A style sheet** controls the
+    appearance of the document.
+    {: #sheet .glossary data-term="Styles &amp; colours" }
 """.replace("\n", "\r\n")
     guide.write_bytes(authored.encode("utf-8"))
     runner = CliRunner()
@@ -305,12 +310,23 @@ def test_manual_citations_in_native_tabs_match_both_build_modes(portable_project
     )
     assert actual.select_one("p#study")["class"] == ["reference"]
     assert not actual.select_one("p#study").has_attr("data-cite-text")
-    assert r"\citeref{literal}" in actual.select_one("pre").get_text()
+    term = actual.select_one("a.prodockit-gls")
+    assert term["href"] == "#sheet"
+    assert term.get_text() == "Styles & colours"
+    definition = actual.select_one("p#sheet.glossary")
+    assert definition.select_one("strong").get_text() == "A style sheet"
+    assert not definition.has_attr("data-term")
+    assert r"\citeref{literal} and \gls{literal}" in actual.select_one("pre").get_text()
     entries = read_manifest(prepared.manifest)["pages"]["guide/install.md"]["source_map"]
     assert [
         authored[entry["source_start"]["offset"]:entry["source_end"]["offset"]]
-        for entry in entries if entry["kind"] in {"citeref", "citation-definition"}
-    ] == [r"\citeref{study}", '{: #study .reference data-cite-text="R&amp;D, 2026" }']
+        for entry in entries
+        if entry["kind"] in {"citeref", "citation-definition", "gls", "glossary-definition"}
+    ] == [
+        r"\gls{sheet}", r"\citeref{study}",
+        '{: #study .reference data-cite-text="R&amp;D, 2026" }',
+        '{: #sheet .glossary data-term="Styles &amp; colours" }',
+    ]
     validate(prepared, require_receipt=True)
     assert guide.read_bytes() == authored.encode("utf-8")
 
@@ -1574,12 +1590,14 @@ See \ref{installation}.
         ('=== "Tab"\n\n    !!! note\n\n        \\pagebibliography', 7, "nested content"),
         ('???+ note "Summary"\n\n    ## New heading', 5, "top-level ATX"),
         ('??? note "# Summary"\n\n    Text.', 3, "headings in collapsible titles"),
-        ('=== "Tab"\n\n    Entry\n    {: #term data-term="Term" }', 6,
-         "top-level paragraph"),
+        ('=== "Tab"\n\n    Entry\n    {: data-term="Term" }', 6, "direct tab paragraph"),
+        ('=== "Tab"\n\n    - See \\gls{term}.', 5, "nested content"),
+        ('=== "Tab"\n\n    See [\\gls{term}](https://example.test).', 5,
+         "references inside links"),
         ('=== "Tab"\n\n    Entry\n    {: data-cite-text="Author" }', 6,
          "direct tab paragraph"),
         ('=== "Tab"\n\n    - See \\citeref{target}.', 5, "nested content"),
-        ('=== "Tab"\n\n    See \\citeref{target} and \\gls{term}.', 5, "nested content"),
+        ('=== "Tab"\n\n    See \\citeref{target} and \\cite{term}.', 5, "nested content"),
         ('=== "Tab"\n\n    See [\\citeref{target}](https://example.test).', 5,
          "references inside links"),
         ('!!! note\n\n    ```image-hotspots\n    image: map.svg\n    ```', 5, "nested hotspots"),

@@ -212,9 +212,8 @@ def _definitions(
         others = [token for token in tokens if token.partition("=")[0] not in active_attributes]
         first = labels[0][0]
         kind = _DEFINITION_NAMES[first]
-        tab_citation = tab_indent is not None and len(labels) == 1 and first == "data-cite-text"
         if (
-            not (top_level or tab_citation) or at < 0 or projected.text.strip() != content
+            not (top_level or tab_indent is not None) or at < 0 or projected.text.strip() != content
             or content[match.start() - 1:match.start()] != "\n"
             or content[match.end():].strip()
             or remainder or len({name for name, _ in labels}) != len(labels)
@@ -223,9 +222,8 @@ def _definitions(
         ):
             raise _error(
                 page, begin,
-                f"put each {kind} definition in a top-level paragraph"
-                + (" or a direct tab paragraph" if kind == "citation" else "")
-                + f" with a separate attribute line containing one ID and one {first} value",
+                f"put each {kind} definition in a top-level paragraph or a direct tab "
+                f"paragraph with a separate attribute line containing one ID and one {first} value",
             )
         # Qualify this attribute line with the same parser as the existing
         # adaptor. In particular, decode entities exactly as that parser does.
@@ -482,10 +480,10 @@ def scan(
                 )
                 and all(item["kind"] in {"ref", "autoref"} for item in commands)
             )
-            tab_citations = tab_indent is not None and all(
-                item["kind"] == "citeref" for item in commands
+            tab_links = tab_indent is not None and all(
+                item["kind"] in {"citeref", "gls"} for item in commands
             )
-            if not (top_level or nested_references or tab_citations):
+            if not (top_level or nested_references or tab_links):
                 raise _error(
                     page, start, "affected syntax in nested content is outside the prototype"
                 )
