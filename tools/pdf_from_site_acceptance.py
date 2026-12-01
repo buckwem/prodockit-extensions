@@ -331,6 +331,7 @@ on_error_fail = true
 numbering = "continuous"
 [project.markdown_extensions."prodockit.refs"]
 [project.markdown_extensions."prodockit.citations"]
+[project.markdown_extensions."prodockit.glossary"]
 [project.markdown_extensions."pymdownx.blocks.caption"]
 types = [
   { name = "figure-caption", prefix = "{}.", classes = "prodockit-figure-caption" },
@@ -380,7 +381,10 @@ Return to \\ref{home} or visit the [guide website](https://example.test/guide).
 
 === "Windows"
 
-    Open the terminal. See \\citeref{terminal-guide}.
+    Open the \\gls{terminal}. See \\citeref{terminal-guide}.
+
+    Terminal application.
+    {: #terminal .glossary data-term="terminal" }
 
     Terminal guide.
     {: #terminal-guide .reference data-cite-text="Terminal guide" }
@@ -460,6 +464,8 @@ docs/
             raise AcceptanceError("native tab wrapper missing from a build")
         if b'class="prodockit-cite-resolved" href="#terminal-guide"' not in rendered:
             raise AcceptanceError("citation inside the native tab missing from a build")
+        if b'class="prodockit-gls" href="#terminal"' not in rendered:
+            raise AcceptanceError("glossary link inside the native tab missing from a build")
         if b'class="filename">Example command<' not in rendered:
             raise AcceptanceError("native code title missing from a build")
     theme = b'<meta name="pdk-parity-theme" content="captured">'
