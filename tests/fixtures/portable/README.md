@@ -224,6 +224,8 @@ blocks when `prodockit.steps` is enabled. The existing renderer still formats
 titles and honours `start` and `attrs`. A child block needs a longer slash
 fence than its parent, and each closing fence must match its opener. Ordinary
 Markdown and supported native containers can remain inside a step.
+A standalone empty `<span id="…"></span>` or `<a id="…"></a>` can
+sit between step markers as a native fragment target.
 Aligned, closed SuperFences code blocks can have a quoted `title` when
 Pygments and text titles are enabled. The fixture compares native titles
 and highlighting between the two build modes and leaves the code literal.

@@ -17,6 +17,9 @@ from prodockit.portable import PortableError
 
 EXTENSION = "prodockit.steps"
 _MARKER = re.compile(r"(?P<fence>/{3,})(?: *(?P<kind>steps|step)(?: *\| *(?P<title>.*?))?)? *")
+_ANCHOR = re.compile(
+    r"""<(?P<tag>a|span)[ \t]+id=(?P<quote>['"])[\w.:-]+(?P=quote)[ \t]*></(?P=tag)>"""
+)
 _AFFECTED_ATTRIBUTES = {"data-term", "data-cite-text", "data-pdk-caption-number", "markdown"}
 
 
@@ -89,7 +92,7 @@ class StepBlock:
 def qualify_steps(tokens: list[Any], source_location: Callable[[int], str]) -> None:
     """Give a balanced steps procedure the same token boundaries as other containers."""
     blocks: list[StepBlock] = []
-    for token in tokens:
+    for index, token in enumerate(tokens):
         level = token.level
         parent = blocks[-1] if blocks else None
         token.level += len(blocks)
@@ -101,6 +104,13 @@ def qualify_steps(tokens: list[Any], source_location: Callable[[int], str]) -> N
             if parent is None or token.map is None:
                 continue
             if parent.kind == "steps":
+                if token.meta.get("step_anchor"):
+                    continue
+                if token.type == "paragraph_open" and level == parent.level:
+                    inline = tokens[index + 1]
+                    if inline.type == "inline" and _ANCHOR.fullmatch(inline.content):
+                        inline.meta["step_anchor"] = True
+                        continue
                 location = source_location(token.map[0])
                 raise PortableError(f"{location}: put procedure content inside a step block")
             if (token.type, level - parent.level) in {

@@ -368,9 +368,11 @@ Return to \\ref{home} or visit the [guide website](https://example.test/guide).
 /// steps
     start: 4
 
+<span id="verify-environment"></span>
+
 //// step | Verify the environment
 
-- Verify the list item
+- [Verify the list item](#verify-environment)
   and inspect \\ref{map} before continuing.
 
 <div class="pdf-keep-tab-pages" markdown="1">
@@ -471,6 +473,11 @@ docs/
             raise AcceptanceError("native admonition missing from a build")
         if b'class="prodockit-steps" start="4"' not in rendered:
             raise AcceptanceError("continued step numbering missing from a build")
+        if (
+            b'id="verify-environment"' not in rendered
+            or b'href="#verify-environment"' not in rendered
+        ):
+            raise AcceptanceError("step anchor or its link missing from a build")
         if b'class="pdf-keep-tab-pages"' not in rendered or b'class="tabbed-set' not in rendered:
             raise AcceptanceError("native tab wrapper missing from a build")
         if b'class="prodockit-cite-resolved" href="#terminal-guide"' not in rendered:
