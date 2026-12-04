@@ -1723,9 +1723,13 @@ def test_steps_render_identically_after_portable_preparation(portable_project: P
         )
     source = root / "docs/guide/install.md"
     procedure = r"""
+[Jump to the first step](#first-step) or [the next one](#next-step).
+
 /// steps
     start: 9
     attrs: {id: procedure, style: 'font-size: 1.2em'}
+
+<span id="first-step"></span>
 
 //// step | Check **the environment**
     attrs: {id: check}
@@ -1752,6 +1756,8 @@ def test_steps_render_identically_after_portable_preparation(portable_project: P
 </div>
 
 ////
+
+<a id='next-step'></a>
 
 //// step
 Continue with the next step.
@@ -1794,6 +1800,10 @@ See \ref{installation}.
     wanted = expected.select("ol.prodockit-steps")
     assert len(wanted) == 2
     assert actual.select("ol.prodockit-steps") == wanted
+    for article in (expected, actual):
+        for anchor_id in ("first-step", "next-step"):
+            assert article.select_one(f'#{anchor_id}').get_text(strip=True) == ""
+            assert article.select_one(f'a[href="#{anchor_id}"]') is not None
     assert wanted[0]["start"] == "9"
     assert wanted[0]["style"] == "counter-reset: list-item 8; font-size: 1.2em"
     assert wanted[0].select_one("#check strong").get_text() == "the environment"
@@ -2003,6 +2013,9 @@ def test_titled_nested_fence_requires_literal_highlighting(highlight: dict[str, 
          "affected syntax in step attributes"),
         ("/// steps\n//// step | See \\ref{target}\nText\n////\n///\n", 2, "nested content"),
         ("/// steps\nBody outside a step.\n///\n", 2, "put procedure content"),
+        ('/// steps\n<span id="anchor">Text</span>\n///\n', 2, "put procedure content"),
+        ('/// steps\n<a id="anchor" href="#elsewhere"></a>\n///\n', 2, "put procedure content"),
+        ('/// steps\n<span id="anchor"></span>\nText.\n///\n', 2, "put procedure content"),
         ('=== "Tab"\n\n    /// steps\n\nHeading elsewhere\n', 3, "unclosed steps"),
     ],
 )
