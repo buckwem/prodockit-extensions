@@ -27,9 +27,7 @@ to set up the Python package and build your site. Once your site builds,
 return here to enable the festive overlay.
 
 The instructions below use the updated festive assets.
-Prodockit 0.81.0 contains the original overlay, so use a release
-that includes the [festive update](https://github.com/buckwem/prodockit-extensions/pull/1079)
-for the new schedule and test links.
+Use Prodockit 0.82.0 or later for the schedule, test links and header controls.
 
 /// steps
 
@@ -206,7 +204,7 @@ lists the other effect links.
 
 ///
 
-The header icon turns the effect on or off. The pause and on/off controls
+Use the header effect icon to turn the overlay on or off. The grey button beside it pauses or resumes the animation. The pause and on/off controls
 remember visitor choices when browser storage is available. Controls appear
 during the effect's active dates. Set `position = "bottom-left"` to move
 the control panel, or `palette = "light"` or `"dark"` to override automatic
