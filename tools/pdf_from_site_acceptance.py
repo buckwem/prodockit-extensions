@@ -111,6 +111,13 @@ types = [
         encoding="utf-8",
     )
     (docs / "procedure").mkdir()
+    for name in ("username", "password"):
+        (docs / "procedure" / f"{name}.svg").write_text(
+            '<svg xmlns="http://www.w3.org/2000/svg" width="160" height="32">'
+            '<rect width="160" height="32" fill="#eee"/>'
+            f'<text x="8" y="21">{name.title()} field</text></svg>\n',
+            encoding="utf-8",
+        )
     (docs / "procedure" / "test-procedure.md").write_text(
         """# Test procedure
 
@@ -118,12 +125,12 @@ types = [
 
 2. Log in with the configured credentials.
 
-    ![Username](username.png)
+    ![Username](username.svg)
     /// figure-caption | #fig-grafana-admin-username-config
     Shows the username field
     ///
 
-    ![Password](password.png)
+    ![Password](password.svg)
     /// figure-caption | #fig-grafana-admin-password-config
     Shows the password field
     ///
