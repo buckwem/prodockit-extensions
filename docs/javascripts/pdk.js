@@ -389,6 +389,16 @@ document.addEventListener("DOMContentLoaded", function() {
     button.innerHTML = '<svg viewBox="0 0 24 24" aria-hidden="true" fill="currentColor">' +
       (paused ? '<path d="m8 4 12 8-12 8z"/>' : '<path d="M6 4h4v16H6zm8 0h4v16h-4z"/>') + '</svg>';
   }
+  function mountPause(button, toggle, controls) {
+    if (toggle.closest(".md-header")) {
+      button.classList.add("pdk-festive-header-pause", "md-header__button", "md-icon");
+      if (button.nextElementSibling !== toggle) toggle.before(button);
+    } else if (button.parentElement !== controls) {
+      button.classList.remove("pdk-festive-header-pause", "md-header__button", "md-icon");
+      controls.prepend(button);
+    }
+    button.hidden = toggle.hidden;
+  }
   function isDark(config) {
     if (config.palette === "dark") return true;
     if (config.palette === "light") return false;
@@ -580,6 +590,8 @@ document.addEventListener("DOMContentLoaded", function() {
     function mountToggle() {
       const palette = document.querySelector("[data-md-component=palette]");
       if (palette) { palette.before(toggle); palette.before(speaker); }
+      else if (toggle.parentElement !== controls) controls.prepend(toggle, speaker);
+      mountPause(pause, toggle, controls);
     }
     const pause = button("Pause " + effectName, "Pause " + effectName, () => { paused = !paused; persist(paused, hidden); refresh(); });
     const level = document.createElement("input");
@@ -936,7 +948,7 @@ document.addEventListener("DOMContentLoaded", function() {
       advance(dt); draw(); syncAudio();
       const inWindow = active();
       canvas.hidden = hidden || !inWindow;
-      toggle.hidden = !inWindow; speaker.hidden = !inWindow || config.sound === false;
+      pause.hidden = !inWindow; toggle.hidden = !inWindow; speaker.hidden = !inWindow || config.sound === false;
       controls.hidden = !previewControls && !inWindow;
       if ((inWindow || preview) && !hidden && !paused && !document.hidden && !printing) frame = requestAnimationFrame(tick);
     }
@@ -944,7 +956,7 @@ document.addEventListener("DOMContentLoaded", function() {
       cancelAnimationFrame(frame); frame = 0; previous = 0;
       const inWindow = active();
       canvas.hidden = hidden || !inWindow; controls.hidden = !previewControls && !inWindow;
-      toggle.hidden = !inWindow; speaker.hidden = !inWindow || config.sound === false;
+      pause.hidden = !inWindow; toggle.hidden = !inWindow; speaker.hidden = !inWindow || config.sound === false;
       level.hidden = config.sound === false;
       toggle.setAttribute("aria-pressed", String(!hidden));
       toggle.setAttribute("aria-label", "Turn " + effectName + (hidden ? " on" : " off"));
@@ -973,7 +985,7 @@ document.addEventListener("DOMContentLoaded", function() {
     refresh();
     return {raw, mountToggle, dispose() {
       events.abort(); observer.disconnect(); clearInterval(timer); cancelAnimationFrame(frame);
-      audio?.close(); canvas.remove(); controls.remove(); toggle.remove(); speaker.remove();
+      audio?.close(); canvas.remove(); controls.remove(); toggle.remove(); speaker.remove(); pause.remove();
     }};
   }
   function create(config, first, last, raw) {
@@ -1042,7 +1054,8 @@ document.addEventListener("DOMContentLoaded", function() {
     function mountToggle() {
       const palette = document.querySelector("[data-md-component=palette]");
       if (palette && toggle.nextElementSibling !== palette) palette.before(toggle);
-      else if (!palette && !toggle.isConnected) controls.prepend(toggle);
+      else if (!palette && toggle.parentElement !== controls) controls.prepend(toggle);
+      mountPause(pause, toggle, controls);
     }
     let panel, status, clock;
     if (previewControls) {
@@ -1255,7 +1268,7 @@ document.addEventListener("DOMContentLoaded", function() {
     const observer = watchPalette(draw);
     const timer = setInterval(() => { start(); if (!events.signal.aborted) refresh(); }, 60000);
     refresh();
-    return {raw, mountToggle, dispose() { events.abort(); observer.disconnect(); clearInterval(timer); cancelAnimationFrame(frame); canvas.remove(); controls.remove(); toggle.remove(); }};
+    return {raw, mountToggle, dispose() { events.abort(); observer.disconnect(); clearInterval(timer); cancelAnimationFrame(frame); canvas.remove(); controls.remove(); toggle.remove(); pause.remove(); }};
   }
   window.PdkFestive = Object.freeze({refresh: start, dispose() { controller?.dispose(); controller = null; }});
   if (typeof document$ !== "undefined") document$.subscribe(start);

@@ -1107,3 +1107,18 @@ img.documentation-diagram {
     .pdk-festive-canvas, .pdk-festive-controls, .pdk-festive-speaker,
 .pdk-festive-toggle { display: none !important; }
 }
+
+/* Put pause on the same centre line as the adjacent effect icon. */
+.pdk-festive-header-pause {
+    display: inline-grid;
+    place-items: center;
+    align-self: center;
+    min-width: 44px;
+    min-height: 44px;
+    color: var(--md-default-fg-color--light, #666);
+    cursor: pointer;
+}
+.pdk-festive-header-pause svg { display: block; width: 18px; height: 18px; }
+.pdk-festive-header-pause:focus-visible { outline: 3px solid var(--md-accent-fg-color, blue); }
+.pdk-festive-header-pause[hidden], .pdk-festive-controls:empty { display: none !important; }
+@media print { .pdk-festive-header-pause { display: none !important; } }
