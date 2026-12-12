@@ -72,7 +72,7 @@ jobs:
           echo "87b2e87ed7adc4aca947b42eb7ff991614cc0edfccb486237f2bbc75f28aae63  $package" | shasum -a 256 --check
           sudo installer -pkg "$package" -target /
           sudo /opt/local/bin/port -N sync
-          sudo /opt/local/bin/port -bN install pango
+          sudo /opt/local/bin/port -N install pango
           echo "DYLD_FALLBACK_LIBRARY_PATH=/opt/local/lib" >> "$GITHUB_ENV"
       - name: Install candidate
         run: >-
