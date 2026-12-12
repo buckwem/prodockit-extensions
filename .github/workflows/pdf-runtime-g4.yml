@@ -57,10 +57,23 @@ jobs:
           sudo apt-get update && sudo apt-get install -y
           libpango-1.0-0 libpangoft2-1.0-0 libharfbuzz-subset0
       - name: Install macOS PDF libraries
-        if: runner.os == 'macOS'
+        if: runner.os == 'macOS' && runner.arch == 'ARM64'
         run: |
           brew install pango
           echo "DYLD_FALLBACK_LIBRARY_PATH=$(brew --prefix)/lib" >> "$GITHUB_ENV"
+      - name: Install Intel macOS PDF libraries
+        if: runner.os == 'macOS' && runner.arch == 'X64'
+        run: |
+          # Homebrew can build dependencies from source on Intel runners.
+          package="$RUNNER_TEMP/MacPorts-2.12.7-15-Sequoia.pkg"
+          curl --fail --silent --show-error --location --retry 3 \
+            --output "$package" \
+            https://github.com/macports/macports-base/releases/download/v2.12.7/MacPorts-2.12.7-15-Sequoia.pkg
+          echo "87b2e87ed7adc4aca947b42eb7ff991614cc0edfccb486237f2bbc75f28aae63  $package" | shasum -a 256 --check
+          sudo installer -pkg "$package" -target /
+          sudo /opt/local/bin/port -N sync
+          sudo /opt/local/bin/port -bN install pango
+          echo "DYLD_FALLBACK_LIBRARY_PATH=/opt/local/lib" >> "$GITHUB_ENV"
       - name: Install candidate
         run: >-
           python -m pip install -e ".[testing]"
