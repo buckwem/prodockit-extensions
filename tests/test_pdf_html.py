@@ -140,6 +140,13 @@ def test_to_base64_data_uri_embeds_a_real_file(tmp_path) -> None:
     assert result.startswith("data:image/png;base64,")
 
 
+@pytest.mark.parametrize("src", ["system context.jpeg", "system%20context.jpeg"])
+def test_to_base64_data_uri_embeds_filenames_with_spaces(tmp_path, src: str) -> None:
+    (tmp_path / "system context.jpeg").write_bytes(b"image")
+
+    assert to_base64_data_uri(src, str(tmp_path)) == "data:image/jpeg;base64,aW1hZ2U="
+
+
 def test_to_base64_data_uri_returns_src_unchanged_when_file_missing() -> None:
     assert to_base64_data_uri("does-not-exist.png", "/nowhere") == "does-not-exist.png"
 
