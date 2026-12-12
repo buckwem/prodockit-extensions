@@ -64,16 +64,17 @@ jobs:
       - name: Install Intel macOS PDF libraries
         if: runner.os == 'macOS' && runner.arch == 'X64'
         run: |
-          # Homebrew can build dependencies from source on Intel runners.
-          package="$RUNNER_TEMP/MacPorts-2.12.7-15-Sequoia.pkg"
+          # Use prebuilt libraries to avoid compiling dependencies on Intel.
+          package="$RUNNER_TEMP/micromamba.tar.bz2"
           curl --fail --silent --show-error --location --retry 3 \
             --output "$package" \
-            https://github.com/macports/macports-base/releases/download/v2.12.7/MacPorts-2.12.7-15-Sequoia.pkg
-          echo "87b2e87ed7adc4aca947b42eb7ff991614cc0edfccb486237f2bbc75f28aae63  $package" | shasum -a 256 --check
-          sudo installer -pkg "$package" -target /
-          sudo /opt/local/bin/port -N sync
-          sudo /opt/local/bin/port -N install pango
-          echo "DYLD_FALLBACK_LIBRARY_PATH=/opt/local/lib" >> "$GITHUB_ENV"
+            https://conda.anaconda.org/conda-forge/osx-64/micromamba-2.4.0-1.tar.bz2
+          echo "89334976546685aa875a619643c0ef12a1269e6d8df66e6f8696d0a1c47af044  $package" | shasum -a 256 --check
+          tar -xf "$package" -C "$RUNNER_TEMP" bin/micromamba
+          pdf_libraries="$RUNNER_TEMP/pdf-libraries"
+          MAMBA_ROOT_PREFIX="$RUNNER_TEMP/mamba" "$RUNNER_TEMP/bin/micromamba" create \
+            --yes --prefix "$pdf_libraries" --override-channels --channel conda-forge pango
+          echo "DYLD_FALLBACK_LIBRARY_PATH=$pdf_libraries/lib" >> "$GITHUB_ENV"
       - name: Install candidate
         run: >-
           python -m pip install -e ".[testing]"
