@@ -900,8 +900,7 @@ kbd {
     font-family: "__MONO_FONT__", monospace !important;
 }
 
-/* Keeps an image and its /// caption /// figcaption together as one atomic
-   unit, so the caption can never be pushed to a page apart from its image.
+/* Ask the renderer to keep a figure together when it fits on a page.
    text-align: center centers the <img> itself (a naturally inline-level
    element, so its parent's text-align controls its horizontal position) -
    without it, only the figcaption text ends up centered (its own
@@ -997,9 +996,13 @@ div.prodockit-figure-caption > p:first-child {
 figure.prodockit-figure-caption > figcaption:first-child,
 div.prodockit-figure-caption > p:first-child {
     caption-side: top !important;
+    break-after: avoid-page !important;
 }
 figure.prodockit-figure-caption > figcaption:last-child {
     caption-side: bottom !important;
+    /* WeasyPrint lays out the table and its caption as separate boxes,
+       and can break between them despite break-inside on the figure. */
+    break-before: avoid-page !important;
 }
 /* Unlike a figure-caption, a table-caption's content (the table itself)
    routinely runs longer than one page - inheriting "figure {}"'s
