@@ -49,6 +49,12 @@ $$
 $$
 """
 
+CHAPTER = r"""# Second chapter
+
+This chapter exercises an additional formula $e^{i\pi} + 1 = 0$.
+
+"""
+
 
 def require_clean_guest() -> None:
     if platform.system() not in LIBRARIES or os.geteuid() == 0:
@@ -107,7 +113,7 @@ def verify_inventory(bundle: Path) -> list[dict[str, object]]:
     return data
 
 
-def qualify(root: Path) -> None:
+def qualify(root: Path, *, multi_page: bool = False) -> None:
     require_clean_guest()
     environment = current_runtime_environment()
     provider = unix_weasyprint_provider(environment)
@@ -117,7 +123,14 @@ def qualify(root: Path) -> None:
     root.mkdir()
     docs = root / "docs"
     docs.mkdir()
-    (root / "zensical.toml").write_text(CONFIG, encoding="utf-8")
+    config = CONFIG
+    if multi_page:
+        config = CONFIG.replace('nav = ["index.md"]', 'nav = ["index.md", "chapter.md"]')
+        (docs / "chapter.md").write_text(CHAPTER, encoding="utf-8")
+        styles = docs / "stylesheets"
+        styles.mkdir()
+        (styles / "print.css").write_text("h1 { break-before: page; }\n", encoding="utf-8")
+    (root / "zensical.toml").write_text(config, encoding="utf-8")
     (docs / "index.md").write_text(MARKDOWN, encoding="utf-8")
     subprocess.run(["zensical", "build", "--strict"], cwd=root, check=True)
     subprocess.run(["pdk", "pdf"], cwd=root, check=True)
@@ -127,11 +140,14 @@ def qualify(root: Path) -> None:
     text = "\n".join(page.extract_text() for page in document.pages)
     if "Standalone PDF qualification" not in text or "exercises inline maths" not in text:
         raise ValueError("the qualification document is missing from the generated PDF")
+    if multi_page and (len(document.pages) < 2 or "exercises an additional formula" not in text):
+        raise ValueError("the second chapter is missing from the multi-page PDF")
     formulae = sorted((root / "formulae").glob("formula_*.svg"))
-    if len(formulae) != 2 or any(
+    expected_formulas = 3 if multi_page else 2
+    if len(formulae) != expected_formulas or any(
         "<path" not in path.read_text(encoding="utf-8") for path in formulae
     ):
-        raise ValueError("expected two rendered MathJax SVGs")
+        raise ValueError(f"expected {expected_formulas} rendered MathJax SVGs")
     store = RuntimeStore(root)
     renderer = store.active_for(descriptor)
     if renderer is None or cached_node(store, environment) is None:
@@ -155,15 +171,17 @@ def qualify(root: Path) -> None:
     require_clean_guest()
     print(f"Qualified {descriptor.sha256} on {platform.platform()}")
     print(f"Both reports cover all {len(inventory)} audited renderer components")
+    print(f"Built {len(document.pages)} PDF pages with {len(formulae)} rendered MathJax SVGs")
     print(output)
 
 
 def main() -> None:
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument("new_project_directory", type=Path)
+    parser.add_argument("--multi-page", action="store_true")
     args = parser.parse_args()
     try:
-        qualify(args.new_project_directory.resolve())
+        qualify(args.new_project_directory.resolve(), multi_page=args.multi_page)
     except (OSError, ValueError, subprocess.SubprocessError) as error:
         parser.exit(1, f"{error}\n")
 

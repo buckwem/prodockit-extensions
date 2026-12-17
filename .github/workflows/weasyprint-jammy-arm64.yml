@@ -1,0 +1,129 @@
+# Copyright (c) 2026 Mark Buckwell and contributors
+# SPDX-License-Identifier: MIT
+
+name: Standalone WeasyPrint Ubuntu 22.04 ARM64 prototype
+
+on:
+  push:
+    branches: [codex/weasyprint-jammy-arm64-prototype]
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: weasyprint-jammy-arm64-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  build:
+    name: Build and audit the Jammy ARM64 renderer
+    runs-on: ubuntu-22.04-arm
+    container: ubuntu:22.04
+    timeout-minutes: 20
+    steps:
+      - uses: actions/checkout@v5
+      - name: Install the Jammy build toolchain
+        run: |
+          apt-get update
+          apt-get install -y --no-install-recommends ca-certificates curl binutils build-essential \
+            python3-dev python3-venv libpango-1.0-0 libpangoft2-1.0-0 libfontconfig1 \
+            libjpeg-dev zlib1g-dev libfreetype6-dev liblcms2-dev libwebp-dev libtiff-dev
+      - name: Build and audit the prototype
+        id: bundle
+        run: |
+          test "$(dpkg --print-architecture)" = arm64
+          test "$(getconf GNU_LIBC_VERSION)" = 'glibc 2.35'
+          source="$GITHUB_WORKSPACE"
+          work="$RUNNER_TEMP/weasyprint-jammy"
+          mkdir -p "$work/libs" "$work/evidence" "$work/unpacked"
+          cd "$work"
+          python3 -m venv venv
+          venv/bin/python -m pip install --no-binary=pillow 'weasyprint==70.0' 'pyinstaller==6.22.3'
+          venv/bin/python -m pip freeze > evidence/build-python-requirements.txt
+          curl -fsSL --retry 3 -o current-arm64.tar.gz \
+            https://github.com/buckwem/prodockit-extensions/releases/download/prodockit-v0.82.0/weasyprint-70.0-linux-arm64-glibc-2.43.tar.gz
+          echo '44322d167b676954bd78ad97172a42526dccc603431ab63c7c906ca53aff7aff  current-arm64.tar.gz' |
+            sha256sum --check
+          tar -xzf current-arm64.tar.gz weasyprint/fonts
+          libraries='libgobject-2.0.so.0 libpango-1.0.so.0 libpangoft2-1.0.so.0 libharfbuzz.so.0 libfontconfig.so.1'
+          for soname in $libraries; do
+            location=$(ldconfig -p | awk -v name="$soname" '$1 == name {print $NF; exit}')
+            test -f "$location"
+            ln -s "$location" "libs/$soname"
+          done
+          printf '[{}]\n' > inventory-placeholder.json
+          venv/bin/python "$source/tools/build_standalone_weasyprint.py" \
+            --library-dir libs --fonts-dir weasyprint/fonts --inventory inventory-placeholder.json draft.tar.gz
+          tar -xzf draft.tar.gz -C unpacked
+          venv/bin/python "$source/tools/audit_linux_weasyprint.py" unpacked/weasyprint evidence/elf-glibc.json
+          name=weasyprint-70.0-linux-arm64-glibc-2.35.tar.gz
+          tar -czf "evidence/$name" -C unpacked weasyprint
+          cp unpacked/weasyprint/inventory.json evidence/inventory.json
+          (
+            cd evidence
+            sha256sum "$name" > SHA256SUMS
+          )
+          echo "path=$work/evidence" >> "$GITHUB_OUTPUT"
+      - uses: actions/upload-artifact@v4
+        with:
+          name: weasyprint-jammy-arm64-candidate
+          path: ${{ steps.bundle.outputs.path }}
+          if-no-files-found: error
+          retention-days: 7
+
+  qualify:
+    name: Full maths PDF and inventories without host requirements
+    needs: build
+    runs-on: ubuntu-22.04-arm
+    container: ubuntu:22.04
+    timeout-minutes: 20
+    steps:
+      - name: Install the base utilities
+        run: |
+          apt-get update
+          apt-get install -y --no-install-recommends ca-certificates
+      - uses: actions/checkout@v5
+      - uses: actions/setup-python@v5
+        with:
+          python-version-file: .python-version
+      - uses: actions/download-artifact@v4
+        with:
+          name: weasyprint-jammy-arm64-candidate
+          path: candidate
+      - name: Qualify with a fresh wheel and cache as an unprivileged user
+        id: qualify
+        run: |
+          test "$(dpkg --print-architecture)" = arm64
+          test "$(getconf GNU_LIBC_VERSION)" = 'glibc 2.35'
+          (cd candidate && sha256sum --check SHA256SUMS)
+          work="$RUNNER_TEMP/weasyprint-jammy-qualification"
+          useradd --create-home pdfcheck
+          install -d -o pdfcheck -g pdfcheck "$work" "$work/evidence" "$work/bin"
+          base_python=$(command -v python)
+          runuser -u pdfcheck -- /bin/sh -eu -c '
+            cd "$1"
+            "$2" -m venv venv
+            export PATH="$PWD/bin:$PWD/venv/bin:/usr/bin:/bin"
+            export PDK_WEASYPRINT_CANDIDATE="$3/candidate/weasyprint-70.0-linux-arm64-glibc-2.35.tar.gz"
+            python -m pip wheel --no-deps --wheel-dir wheel "$3"
+            python -m pip install wheel/*.whl pypdf
+            python "$3/tools/qualify_weasyprint_candidate.py" --install-candidate-manifest
+            printf "#!/bin/sh\nexec \"%s\" \"%s\" \"\$@\"\n" \
+              "$PWD/venv/bin/python" "$3/tools/qualify_weasyprint_candidate.py" > bin/pdk
+            chmod +x bin/pdk
+            ! command -v sudo
+            python "$3/tools/qualify_standalone_weasyprint.py" --multi-page project
+            cp project/docs/site_documentation.pdf project/qualification.cdx.json \
+              project/qualification-licences.tsv project/formulae/*.svg evidence/
+            uname -m > evidence/platform.txt
+            getconf GNU_LIBC_VERSION >> evidence/platform.txt
+            id >> evidence/platform.txt
+          ' sh "$work" "$base_python" "$GITHUB_WORKSPACE"
+          echo "path=$work/evidence" >> "$GITHUB_OUTPUT"
+      - uses: actions/upload-artifact@v4
+        with:
+          name: weasyprint-jammy-arm64-qualification
+          path: ${{ steps.qualify.outputs.path }}
+          if-no-files-found: error
+          retention-days: 7

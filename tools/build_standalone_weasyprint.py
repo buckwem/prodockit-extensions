@@ -40,7 +40,6 @@ LIBRARIES = {
         "libpango-1.0.so.0",
         "libpangoft2-1.0.so.0",
         "libharfbuzz.so.0",
-        "libharfbuzz-subset.so.0",
         "libfontconfig.so.1",
     ),
 }
@@ -64,6 +63,10 @@ FONTCONFIG = """<?xml version="1.0"?>
 def build(library_dir: Path, fonts_dir: Path, inventory_path: Path, destination: Path) -> None:
     system = platform.system()
     libraries = [library_dir / name for name in LIBRARIES[system]]
+    # WeasyPrint uses fontTools when HarfBuzz Subset is unavailable.
+    subset = library_dir / "libharfbuzz-subset.so.0"
+    if system == "Linux" and subset.is_file():
+        libraries.append(subset)
     for package, version in (
         ("weasyprint", WEASYPRINT_VERSION),
         ("pyinstaller", PYINSTALLER_VERSION),
