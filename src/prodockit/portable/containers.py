@@ -30,8 +30,8 @@ _OPENINGS = {
 }
 
 
-def _is_numbered_list_tab(state: Any, first: int, indent: int) -> bool:
-    """Require a separate tab block at the native indentation of its list item."""
+def _is_numbered_list_block(state: Any, first: int, indent: int) -> bool:
+    """Require a separate block at the native indentation of its numbered list item."""
     if not first or not state.isEmpty(first - 1):
         return False
     item = next(
@@ -73,7 +73,10 @@ def register_container_rule(parser: Any, extensions: Collection[str]) -> None:
         else:
             return False
         if state.listIndent >= 0:
-            if extension != "pymdownx.tabbed" or not _is_numbered_list_tab(state, first, indent):
+            if (
+                extension not in {"admonition", "pymdownx.tabbed"}
+                or not _is_numbered_list_block(state, first, indent)
+            ):
                 return False
         elif indent != state.blkIndent:
             return False

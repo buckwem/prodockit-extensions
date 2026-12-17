@@ -236,9 +236,9 @@ and `md_in_html` enabled. Direct tab paragraphs can contain manual
 citations, glossary links, definitions and cross-references. Keep a definition's attribute
 list on a separate line at the tab's body indentation. Figure and table
 captions directly inside a tab share the page's numbering sequence with
-captions outside it. A tab in a numbered list item starts after a blank
-line, four spaces inside the item's marker. Indent the tab body four
-spaces further.
+captions outside it. Tabs and admonitions in a numbered list item start
+after a blank line, four spaces inside the item's marker. Indent their
+bodies four spaces further.
 Direct step paragraphs support `\ref` and `\autoref` when their authored
 source spans can be mapped exactly. Figure and table captions directly
 inside a step share the page's numbering sequence with captions outside

@@ -1712,11 +1712,12 @@ def test_native_containers_report_affected_syntax(body: str, line: int, message:
 
 
 
-def test_numbered_list_tabs_match_both_build_modes(portable_project: Path) -> None:
+def test_numbered_list_tabs_and_admonitions_match_both_modes(portable_project: Path) -> None:
     root = portable_project.parent
     with portable_project.open("a", encoding="utf-8") as file:
         file.write(
             '\n[project.markdown_extensions."prodockit.steps"]\n'
+            '[project.markdown_extensions.admonition]\n'
             '[project.markdown_extensions.pymdownx.tabbed]\nalternate_style = true\n'
         )
     guide = root / "docs/guide/install.md"
@@ -1745,6 +1746,10 @@ def test_numbered_list_tabs_match_both_build_modes(portable_project: Path) -> No
         winget install Git.Git
         ```
 
+    !!! note "Check the setup"
+        The installed tools should match
+        the version in \autoref{installation}.
+
 2. Verify the installed version.
 
 ////
@@ -1770,19 +1775,25 @@ def test_numbered_list_tabs_match_both_build_modes(portable_project: Path) -> No
     assert [label.get_text() for label in tabs.select(".tabbed-labels label")] == ["macOS", "Windows"]
     assert tabs.select_one("a.prodockit-ref")["href"] == "../../#home"
     assert r"\ref{literal}" in tabs.select_one("pre").get_text()
+    note = actual_list.select_one(".admonition.note")
+    assert note.select_one(".admonition-title").get_text() == "Check the setup"
+    assert note.select_one("a.prodockit-autoref")["href"] == "#installation"
     assert second.get_text(strip=True) == "Verify the installed version."
     spans = read_manifest(prepared.manifest)["pages"]["guide/install.md"]["source_map"]
-    ref, = [item for item in spans if item["kind"] == "ref"]
-    assert authored[ref["source_start"]["offset"]:ref["source_end"]["offset"]] == r"\ref{home}"
+    assert [
+        authored[item["source_start"]["offset"]:item["source_end"]["offset"]]
+        for item in spans if item["kind"] in {"ref", "autoref"}
+    ] == [r"\ref{home}", r"\autoref{installation}"]
     validate(prepared, require_receipt=True)
     assert guide.read_bytes() == authored.encode("utf-8")
 
 
+@pytest.mark.parametrize("opening", ['=== "macOS"', '!!! note "macOS"'])
 @pytest.mark.parametrize(("marker", "indent"), [("1.", "   "), ("1)", "    "), ("-", "    ")])
-def test_portable_list_tabs_require_native_numbering_and_indentation(
-    marker: str, indent: str,
+def test_portable_list_blocks_require_native_numbering_and_indentation(
+    marker: str, indent: str, opening: str,
 ) -> None:
-    source = f'{marker} Install Git.\n\n{indent}=== "macOS"\n\n{indent}    Use Homebrew.\n'
+    source = f'{marker} Install Git.\n\n{indent}{opening}\n\n{indent}    Use Homebrew.\n'
     with pytest.raises(PortableError, match=r"index\.md:3: unsupported syntax"):
         scan("index.md", source, extensions=_CONTAINER_EXTENSIONS)
 

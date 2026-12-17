@@ -393,6 +393,9 @@ Return to \\ref{home} or visit the [guide website](https://example.test/guide).
 
         Run `git --version`.
 
+    !!! note "Check the setup"
+        Compare the result with \\autoref{installation}.
+
 <div class="pdf-keep-tab-pages" markdown="1">
 
 === "macOS"
@@ -510,6 +513,8 @@ docs/
             raise AcceptanceError("native tab wrapper missing from a build")
         if b"Shell check" not in rendered or b"Git check" not in rendered:
             raise AcceptanceError("tabs in a numbered list missing from a build")
+        if b'<p class="admonition-title">Check the setup</p>' not in rendered:
+            raise AcceptanceError("admonition in a numbered list missing from a build")
         if b'class="prodockit-cite-resolved" href="#terminal-guide"' not in rendered:
             raise AcceptanceError("citation inside the native tab missing from a build")
         if b'class="prodockit-gls" href="#terminal"' not in rendered:
