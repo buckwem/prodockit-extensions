@@ -92,33 +92,6 @@ def test_command_does_not_retry_an_ordinary_failure(
     assert info.error == "broken"
 
 
-def test_persistent_command_timeout_reports_the_present_executable(
-    tmp_path: Path, monkeypatch: pytest.MonkeyPatch
-) -> None:
-    node = tmp_path / "node.exe"
-    node.touch()
-
-    def timeout(command, **kwargs):
-        raise subprocess.TimeoutExpired(command, kwargs["timeout"])
-
-    monkeypatch.setattr(diagnostics.shutil, "which", lambda _name: str(node))
-    monkeypatch.setattr(diagnostics, "_run", timeout)
-
-    result = diagnostics._tool_result(
-        "renderer.node",
-        "Node",
-        "node",
-        root=tmp_path,
-        required=False,
-        timeout_retries=1,
-    )
-
-    assert result.status == "warn"
-    assert result.summary == "Node version check timed out (optional)"
-    assert result.details == ("version probe timed out after 2 attempts of 10 seconds",)
-    assert result.data["path"] == "node.exe"
-
-
 def test_repository_check_distinguishes_complete_and_shallow_history(tmp_path: Path) -> None:
     git = diagnostics.shutil.which("git")
     if git is None:
@@ -1415,7 +1388,7 @@ def test_explicit_mathjax_diagnostic_checks_selected_script_not_jit_cache(
     script.parent.mkdir(parents=True)
     script.write_text("// missing npm dependencies\n", encoding="utf-8")
     monkeypatch.chdir(tmp_path)
-    monkeypatch.setattr(diagnostics.shutil, "which", lambda name: "node" if name == "node" else None)
+    monkeypatch.setattr(diagnostics, "cached_node", lambda *_args: tmp_path / "managed/node")
     monkeypatch.setattr(
         diagnostics,
         "probe_mathjax",
@@ -1451,12 +1424,6 @@ def test_explicit_mathjax_diagnostic_checks_selected_script_not_jit_cache(
         ),
     )
     monkeypatch.setattr(
-        diagnostics, "_tool_result",
-        lambda *_args, **_kwargs: DiagnosticResult(
-            "renderer.node", "Rendering toolchain", "pass", "healthy"
-        ),
-    )
-    monkeypatch.setattr(
         diagnostics, "pdf_python_requirements_prepared", lambda *_args, **_kwargs: True
     )
     monkeypatch.setattr(
@@ -1480,16 +1447,42 @@ def test_explicit_mathjax_diagnostic_reports_a_working_override(
     script.parent.mkdir()
     script.write_text("// custom renderer\n", encoding="utf-8")
     monkeypatch.chdir(tmp_path)
-    monkeypatch.setattr(diagnostics.shutil, "which", lambda name: "node" if name == "node" else None)
-    monkeypatch.setattr(
-        diagnostics, "probe_mathjax", lambda _node, _script: SimpleNamespace(error=None)
-    )
+    monkeypatch.setattr(diagnostics, "cached_node", lambda *_args: tmp_path / "managed/node")
+    def probe(node, selected_script):
+        assert node == str(tmp_path / "managed/node")
+        assert Path(selected_script) == script
+        return SimpleNamespace(error=None)
+
+    monkeypatch.setattr(diagnostics, "probe_mathjax", probe)
 
     check = diagnostics._explicit_mathjax_check(config, tmp_path)
 
     assert check.status == "pass"
     assert check.data["backend"] == "explicit-script"
     assert check.details == ("selected script: custom/mathjax.js",)
+
+
+def test_explicit_mathjax_diagnostic_defers_cold_managed_node(
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    config = _project(tmp_path, required=True)
+    script = tmp_path / "tex2svg.cjs"
+    script.touch()
+    config.project["extra"]["pdf_tex2svg_script"] = str(script)
+    monkeypatch.setattr(diagnostics, "cached_node", lambda *_args: None)
+    monkeypatch.setattr(
+        diagnostics, "probe_mathjax", lambda *_args: pytest.fail("Node is not prepared")
+    )
+
+    checks = {check.id: check for check in diagnostics._renderer_checks(config, tmp_path)}
+
+    pdf_config = diagnostics._pdf_configuration_check(config)
+    assert pdf_config.status == "warn"
+    assert pdf_config.data["legacy_settings"] == ["pdf_output"]
+    for check_id in ("renderer.mathjax", "renderer.node"):
+        assert checks[check_id].status == "warn"
+        assert checks[check_id].data["deferred"] is True
+    assert not (tmp_path / ".prodockit").exists()
 
 
 def test_mermaid_diagnostic_reports_missing_project_cache(

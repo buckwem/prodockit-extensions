@@ -402,35 +402,18 @@ def test_pdf_prepare_reports_an_unavailable_provider_without_a_traceback(
 
 
 @pytest.mark.parametrize("component", ["mathjax", "all"])
-@pytest.mark.parametrize(
-    ("selected_platform", "command"),
-    [
-        ("darwin", "brew install node"),
-        ("win32", "winget install OpenJS.NodeJS.LTS"),
-        ("linux", "sudo apt update && sudo apt install -y nodejs"),
-    ],
-)
-def test_pdf_prepare_explains_missing_node_for_direct_and_all_requests(
-    component: str,
-    selected_platform: str,
-    command: str,
-    monkeypatch: pytest.MonkeyPatch,
-    tmp_path: Path,
+def test_pdf_prepare_reports_managed_node_failure(
+    component: str, monkeypatch: pytest.MonkeyPatch, tmp_path: Path
 ) -> None:
     import prodockit.cli as cli_module
-    from prodockit.pdf import mathjax_runtime
     from prodockit.pdf.python_requirements import PdfPythonPreparation
+    from prodockit.pdf.runtime_store import RuntimeStoreError
 
     _write_project(tmp_path)
 
-    runtime = tmp_path / mathjax_runtime.MATHJAX_DIRECTORY
-    runtime.mkdir(parents=True)
-    (tmp_path / mathjax_runtime.MATHJAX_COMPONENT).write_bytes(b"fixture")
-    (tmp_path / mathjax_runtime.MATHJAX_LICENCE).write_text(
-        "Apache-2.0\n", encoding="utf-8"
-    )
-    monkeypatch.setattr(mathjax_runtime.shutil, "which", lambda _name: None)
-    monkeypatch.setattr(mathjax_runtime.sys, "platform", selected_platform)
+    def fail_to_prepare(*_args):
+        raise RuntimeStoreError("could not run managed Node.js: fixture failure")
+
     monkeypatch.setattr(
         cli_module,
         "prepare_pdf_python_requirements",
@@ -438,21 +421,12 @@ def test_pdf_prepare_explains_missing_node_for_direct_and_all_requests(
             tmp_path, True, {"weasyprint": "69.0"}
         ),
     )
-    monkeypatch.setattr(
-        cli_module,
-        "prepare_runtime_components",
-        lambda *_args: mathjax_runtime.probe_runtime(tmp_path),
-    )
+    monkeypatch.setattr(cli_module, "prepare_runtime_components", fail_to_prepare)
 
     result = CliRunner().invoke(main, ["pdf", "--prepare", component])
 
     assert result.exit_code == 1, result.output
-    assert "MathJax PDF rendering requires Node.js on PATH" in result.output
-    assert f"Install Node.js:\n  {command}" in result.output
-    assert "\n\nVerify:\n  node --version" in result.output
-    assert "\n\nThen retry:\n  pdk pdf" in result.output
-    assert "\n\nOptional ahead-of-time preparation:\n  pdk pdf --prepare mathjax" in result.output
-    assert "No npm packages, node_modules, browser, or MSYS2" in result.output
+    assert "could not run managed Node.js: fixture failure" in result.output
     assert "Traceback" not in result.output
 
 

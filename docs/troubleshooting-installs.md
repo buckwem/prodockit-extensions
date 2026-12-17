@@ -199,7 +199,7 @@ activated again.
     source .venv/bin/activate
     ```
 
-If an operating-system installer has just added Git, Node.js, or Visual Studio
+If an operating-system installer has just added Git or Visual Studio
 Code, close the terminal, open a new one, return to the project, and activate
 `.venv` again. Windows in particular does not add a newly installed command to
 terminals that are already open.
@@ -344,8 +344,8 @@ architecture boundary that stopped activation.
 
 Run `pdk pdf --prepare mathjax` to prepare and validate the project-local
 MathJax and Node.js cache. Run `pdk diag` to check the selected Node version
-and path. If the project explicitly configures a legacy adapter through
-`pdf_tex2svg_script`, check its host Node with `node --version`.
+and path. For a custom `pdf_tex2svg_script`, diagnostics also checks that
+the selected script can render maths with the managed executable.
 
 ## Build a PDF without optional renderers {: #pdf-without-renderers }
 
@@ -402,7 +402,6 @@ Before repeating a larger stage, check what completed. Useful examples are:
 ``` bash
 brew list --formula pango
 python -m pip check
-node --version
 ```
 
 Bootstrap and Adopt are designed to resume: rerunning them rechecks completed

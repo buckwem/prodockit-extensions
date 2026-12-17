@@ -1978,7 +1978,7 @@ def _choose_diagnostic_repair(candidate: Any) -> Any:
     "-o",
     "--online",
     is_flag=True,
-    help="Also check PyPI, npm advisories and the recorded template revision.",
+    help="Also check PyPI and the recorded template revision.",
 )
 @click.option(
     "--json",

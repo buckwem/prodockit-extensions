@@ -173,7 +173,9 @@ package installation.
 
 TeX maths uses a verified project-local MathJax 4 distribution and a pinned
 Node.js runtime. Prodockit runs the cached Node executable directly on supported
-platforms. An explicitly configured legacy adapter uses Node.js on `PATH`.
+platforms, including when the project sets `pdf_tex2svg_script` to use a custom
+adapter. Any JavaScript modules imported by a custom adapter are the project's
+responsibility.
 Both renderers are prepared transparently only when the built content uses
 them. Prepare them in advance when required:
 

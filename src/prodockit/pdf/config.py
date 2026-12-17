@@ -27,7 +27,7 @@ from prodockit.pdf.icons import (
 from prodockit.pdf.mathjax_runtime import adapter_path as mathjax_adapter_path
 from prodockit.pdf.mathjax_runtime import component_root as mathjax_component_root
 from prodockit.pdf.mermaid import MermaidRenderer, create_mermaid_renderer
-from prodockit.pdf.node_runtime import cached_node
+from prodockit.pdf.node_runtime import cached_node, prepare_node
 from prodockit.pdf.pandoc_runtime import executable_in_runtime as pandoc_executable_in_runtime
 from prodockit.pdf.python_requirements import (
     prepare_pdf_python_requirements,
@@ -267,11 +267,9 @@ def build_pdf_from_built_site(
       `heading_numbering` (default `true`), `reference_style` (`"european"`
       - the default - or `"global"`), `reference_spacing_european`,
       `reference_indent_global`, `reference_spacing_global`,
-      `pdf_tex2svg_script` (an explicit legacy override only - see
-      `_find_tex2svg_script`). Mermaid uses the audited Python runtime;
-      maths remains browser-checked when it appears),
-      `pdf_math_dir`. Remaining PDF-only settings are read from
-      `pdk-pdf.toml`, including `[table_of_contents].include`
+      `pdf_tex2svg_script` (an optional custom adapter run with managed Node.js),
+      `pdf_math_dir`. Mermaid uses the audited Python runtime. Remaining PDF-only settings
+      are read from `pdk-pdf.toml`, including `[table_of_contents].include`
       (default `true`), `[table_of_contents].title`, and
       `[document].extra_css` (a
       list of `docs_dir`-relative stylesheet paths, same
@@ -462,19 +460,23 @@ def build_pdf_from_built_site(
 
     tex2svg_script = legacy_tex2svg
     mathjax_runtime = ""
-    node_executable = "node"
+    node_executable = ""
     math_dir = None
     if renderer_requirements.maths:
+        store = RuntimeStore(runtime_policy.project_root)
+        environment = current_runtime_environment()
         if tex2svg_script is None:
             assert prepared_mathjax is not None
             tex2svg_script = str(mathjax_adapter_path())
             mathjax_runtime = str(mathjax_component_root(prepared_mathjax.path))
-            node = cached_node(
-                RuntimeStore(runtime_policy.project_root), current_runtime_environment()
-            )
+        node: Path | None
+        if prepared_mathjax is None:
+            node = prepare_node(store, environment)
+        else:
+            node = cached_node(store, environment)
             if node is None:
                 raise ValueError("Managed Node.js is missing. Run `pdk pdf --prepare mathjax`.")
-            node_executable = str(node)
+        node_executable = str(node)
         math_dir = extra.get("pdf_math_dir")
         if math_dir:
             # build_lua_filter()'s math_dir "must already exist or be creatable

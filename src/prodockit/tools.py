@@ -48,11 +48,6 @@ WINDOWS_PATHS: dict[str, tuple[str, ...]] = {
         r"C:\Program Files\Pandoc\pandoc.exe",
         r"~\AppData\Local\Pandoc\pandoc.exe",
     ),
-    # winget `OpenJS.NodeJS.LTS`.
-    "node": (
-        r"C:\Program Files\nodejs\node.exe",
-        r"~\AppData\Local\Programs\nodejs\node.exe",
-    ),
 }
 
 

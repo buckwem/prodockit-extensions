@@ -58,47 +58,9 @@ def test_probe_uses_packaged_adapter_and_cached_component(tmp_path: Path) -> Non
     assert calls[1][0][-1] == "display"
 
 
-@pytest.mark.parametrize(
-    ("selected_platform", "command"),
-    [
-        ("darwin", "brew install node"),
-        ("win32", "winget install OpenJS.NodeJS.LTS"),
-        ("linux", "sudo apt update && sudo apt install -y nodejs"),
-    ],
-)
-def test_probe_explains_that_node_but_not_npm_is_required(
-    tmp_path: Path,
-    monkeypatch: pytest.MonkeyPatch,
-    selected_platform: str,
-    command: str,
-) -> None:
-    root = tmp_path / runtime.MATHJAX_DIRECTORY
-    root.mkdir(parents=True)
-    (tmp_path / runtime.MATHJAX_COMPONENT).write_bytes(b"fixture")
-    (tmp_path / runtime.MATHJAX_LICENCE).write_text("Apache-2.0\n", encoding="utf-8")
-    monkeypatch.setattr(runtime.shutil, "which", lambda _name: None)
-    monkeypatch.setattr(runtime.sys, "platform", selected_platform)
-
-    with pytest.raises(RuntimeStoreError) as raised:
+def test_probe_requires_an_explicit_node_executable(tmp_path: Path) -> None:
+    with pytest.raises(RuntimeStoreError, match="pdk pdf --prepare mathjax"):
         runtime.probe_runtime(tmp_path)
-
-    message = str(raised.value)
-    for expected in (
-        "Node.js on PATH",
-        "transitional SVG adapter",
-        "pdk boot and pdk adopt do not install",
-        command,
-        "node --version",
-        "pdk pdf --prepare mathjax",
-        "No npm packages, node_modules, browser, or MSYS2",
-    ):
-        assert expected in message
-    assert f"Install Node.js:\n  {command}" in message
-    assert "\n\nVerify:\n  node --version" in message
-    assert "\n\nThen retry:\n  pdk pdf" in message
-    assert "\n\nOptional ahead-of-time preparation:\n  pdk pdf --prepare mathjax" in message
-    if selected_platform == "win32":
-        assert "After installation:\n  Close and reopen the shell." in message
 
 
 def test_provider_refuses_changed_download_metadata(tmp_path: Path) -> None:

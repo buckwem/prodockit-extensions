@@ -1678,6 +1678,7 @@ def test_mathjax_discovery_and_directory_work_remain_enabled_for_used_maths(
         captured.update(kwargs)
 
     monkeypatch.setattr(config, "_find_tex2svg_script", find_tex2svg)
+    monkeypatch.setattr(config, "prepare_node", lambda *_args: root / "managed/node")
     monkeypatch.setattr(config, "build_pdf", build)
 
     build_pdf_from_built_site(str(root / "zensical.toml"))
@@ -1687,6 +1688,41 @@ def test_mathjax_discovery_and_directory_work_remain_enabled_for_used_maths(
     assert captured["tex2svg_script"] == "tools/mathjax/tex2svg.js"
     assert captured["math_dir"] == "math-assets"
     assert (root / "math-assets").is_dir()
+
+
+def test_used_custom_maths_adapter_prepares_only_managed_node(
+    project, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    root = project(extra='[project.extra]\npdf_tex2svg_script = "tex2svg.cjs"\n')
+    adapter = root / "tex2svg.cjs"
+    adapter.touch()
+    node = root / "managed node" / "node"
+    captured = {}
+    monkeypatch.setattr(
+        config,
+        "page_html",
+        lambda *_args: '<h1>Maths</h1><span class="arithmatex">\\(x^2\\)</span>',
+    )
+
+    def prepare_components(_config_path, components):
+        assert not components
+        return ()
+
+    def prepare_node(store, _environment):
+        assert store.root == root / ".prodockit" / "cache" / "pdf"
+        return node
+
+    monkeypatch.setattr(config, "prepare_runtime_components", prepare_components)
+    monkeypatch.setattr(config, "prepare_node", prepare_node)
+    monkeypatch.setattr(
+        config, "build_pdf", lambda _pages, _output_path, **kwargs: captured.update(kwargs)
+    )
+
+    build_pdf_from_built_site(str(root / "zensical.toml"))
+
+    assert captured["tex2svg_script"] == str(adapter)
+    assert captured["node_executable"] == str(node)
+    assert captured["mathjax_runtime"] == ""
 
 
 def test_used_maths_prepares_project_mathjax_and_passes_cached_runtime(

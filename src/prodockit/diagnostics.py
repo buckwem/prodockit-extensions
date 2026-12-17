@@ -31,7 +31,7 @@ from prodockit.config_diagnostics import inspect_config
 from prodockit.pdf.config import _find_tex2svg_script
 from prodockit.pdf.font_runtime import FontProvider
 from prodockit.pdf.font_runtime import probe_runtime as probe_font_runtime
-from prodockit.pdf.mathjax_runtime import MathJaxProvider, node_install_guidance
+from prodockit.pdf.mathjax_runtime import MathJaxProvider
 from prodockit.pdf.mathjax_runtime import probe_runtime as probe_mathjax_runtime
 from prodockit.pdf.mermaid_runtime import MermaidProvider
 from prodockit.pdf.mermaid_runtime import probe_runtime as probe_mermaid_runtime
@@ -105,7 +105,6 @@ DIAGNOSTIC_IDS = frozenset(
         "renderer.mermaid",
         "renderer.mathjax",
         "renderer.inspection",
-        "renderer.security-inspection",
         "repository.git",
         "repository.template-metadata",
         "repository.template-update",
@@ -339,9 +338,9 @@ REPAIR_REGISTRY: dict[str, RepairPolicy] = {
         "documented Pango prerequisite with the operating-system package manager.",
     ),
     "renderer.node": RepairPolicy(
-        "prohibited",
-        "Node is system software and cannot be replaced as a project-local repair.",
-        "Install the supported Node version, then rerun diagnostics.",
+        "manual",
+        "Diagnostics are read-only and do not download project runtimes.",
+        "Run `pdk pdf --prepare mathjax` or let the next maths PDF build prepare Node.js.",
     ),
     "renderer.mermaid": RepairPolicy(
         "manual",
@@ -357,11 +356,6 @@ REPAIR_REGISTRY: dict[str, RepairPolicy] = {
         "manual",
         "The renderer must be inspectable before a safe repair can be planned.",
         "Correct the reported path or permission problem and rerun diagnostics.",
-    ),
-    "renderer.security-inspection": RepairPolicy(
-        "manual",
-        "An unavailable advisory inspection cannot justify dependency mutation.",
-        "Make `npm audit --omit=dev --json` work, then rerun online diagnostics.",
     ),
     "repository.git": RepairPolicy(
         "prohibited",
@@ -2668,13 +2662,15 @@ def _configuration_check(config_file: Path) -> tuple[ProjectConfig | None, Diagn
 def _pdf_configuration_check(config: ProjectConfig) -> DiagnosticResult:
     policy = load_pdf_runtime_config(config.path)
     resolved = policy.resolve_pdf_settings(config.extra)
-    legacy = (*resolved.legacy, *resolved.shadowed_legacy)
+    legacy = tuple(
+        key for key in (*resolved.legacy, *resolved.shadowed_legacy) if key in PDF_SETTING_PATHS
+    )
     if not legacy:
         return DiagnosticResult(
             "project.pdf-configuration",
             "Project configuration and inputs",
             "pass",
-            "PDF-only settings use pdk-pdf.toml or supported defaults",
+            "PDF settings supported by pdk-pdf.toml use that file or supported defaults",
             (),
             {
                 "legacy_settings": [],
@@ -3012,58 +3008,6 @@ def _project_tool(root: Path, configured: object, defaults: tuple[str, ...]) -> 
     return None
 
 
-def _tool_result(
-    check_id: str,
-    name: str,
-    command: str,
-    *,
-    root: Path,
-    required: bool,
-    timeout_retries: int = 0,
-) -> DiagnosticResult:
-    info = (
-        _command(command, timeout_retries=timeout_retries)
-        if timeout_retries
-        else _command(command)
-    )
-    if info.path and not info.error:
-        return DiagnosticResult(
-            check_id,
-            "Rendering toolchain",
-            "pass",
-            f"{name} {info.version or 'is available'}",
-            (f"path: {_display_path(info.path, root)}",),
-            {"required": required, "path": _display_path(info.path, root), "version": info.version},
-        )
-    if info.path:
-        timed_out = bool(info.error and info.error.startswith("version probe timed out"))
-        return DiagnosticResult(
-            check_id,
-            "Rendering toolchain",
-            "fail" if required else "warn",
-            (
-                f"{name} version check timed out"
-                if timed_out
-                else f"{name} could not be used"
-            )
-            + (" but is required by this project" if required else " (optional)"),
-            ((info.error or "version check failed"),),
-            {
-                "required": required,
-                "path": _display_path(info.path, root),
-                "version": None,
-            },
-        )
-    return DiagnosticResult(
-        check_id,
-        "Rendering toolchain",
-        "fail" if required else "warn",
-        f"{name} is missing" + (" but required by this project" if required else " (optional)"),
-        ((info.error or "not found"),),
-        {"required": required, "path": None, "version": None},
-    )
-
-
 def _project_cached_runtime_check(
     config: ProjectConfig | None,
     root: Path,
@@ -3209,33 +3153,49 @@ def _explicit_mathjax_check(config: ProjectConfig, root: Path) -> DiagnosticResu
     """Probe the same author-selected script that the PDF build will use."""
     configured = str(config.extra["pdf_tex2svg_script"])
     script = _find_tex2svg_script(configured)
-    node = shutil.which("node")
+    node = None
+    deferred = False
     if script is None:
         problem = (
             f"Configured script {configured!r} does not exist. "
             "Correct or remove pdf_tex2svg_script."
         )
-    elif node is None:
-        problem = f"Node.js is unavailable. {node_install_guidance()}"
     else:
-        probe = probe_mathjax(node, script)
-        problem = probe.error or ""
+        try:
+            node = cached_node(RuntimeStore(root), current_runtime_environment())
+        except Exception as error:
+            problem = f"{type(error).__name__}: {error}"
+        else:
+            deferred = node is None
+            problem = (probe_mathjax(str(node), script).error or "") if node else ""
     path = _display_path(Path(script), root) if script else None
     details: tuple[str, ...] = (f"selected script: {path or configured}",)
     if problem:
         details += (
             f"{_sanitise_text(problem, root)} Remove pdf_tex2svg_script "
-            "to use the project-local JIT renderer.",
+            "to use the standard MathJax adapter.",
         )
+    if deferred:
+        details += ("Run `pdk pdf --prepare mathjax` or let the next maths build prepare Node.js.",)
+    summary = "Explicit MathJax script is healthy"
+    if problem:
+        summary = "Explicit MathJax script failed its health check"
+    elif deferred:
+        summary = "Explicit MathJax script will be checked after Node.js is prepared"
     return DiagnosticResult(
         "renderer.mathjax",
         "Rendering toolchain",
-        "fail" if problem else "pass",
-        "Explicit MathJax script failed its health check"
-        if problem
-        else "Explicit MathJax script is healthy",
+        "fail" if problem else "warn" if deferred else "pass",
+        summary,
         details,
-        {"required": True, "backend": "explicit-script", "path": path, "version": None},
+        {
+            "required": True,
+            "backend": "explicit-script",
+            "path": path,
+            "version": None,
+            "deferred": deferred,
+            "node_path": _display_path(node, root) if node is not None else None,
+        },
     )
 
 
@@ -3564,37 +3524,27 @@ def _renderer_checks(
     )
 
     node_path = mathjax.data.get("node_path")
-    if mathjax.data.get("backend") == "explicit-script":
-        node = _tool_result(
-            "renderer.node",
-            "Node",
-            "node",
-            root=root,
-            required=local_maths_required,
-            timeout_retries=1 if sys.platform == "win32" else 0,
-        )
-    else:
-        node = DiagnosticResult(
-            "renderer.node",
-            "Rendering toolchain",
-            "pass"
-            if node_path
-            else "fail"
-            if local_maths_required and not mathjax_deferred
-            else "warn",
-            f"Managed Node.js {NODE_VERSION} is healthy"
-            if node_path
-            else "Managed Node.js has not passed the MathJax health check",
-            (f"path: {node_path}",)
-            if node_path
-            else ("Run `pdk pdf --prepare mathjax` or let the next maths build prepare Node.js.",),
-            {
-                "required": local_maths_required,
-                "deferred": mathjax_deferred,
-                "path": node_path,
-                "version": NODE_VERSION if node_path else None,
-            },
-        )
+    node = DiagnosticResult(
+        "renderer.node",
+        "Rendering toolchain",
+        "pass"
+        if node_path
+        else "fail"
+        if local_maths_required and not mathjax_deferred
+        else "warn",
+        f"Managed Node.js {NODE_VERSION} is healthy"
+        if node_path
+        else "Managed Node.js has not passed the MathJax health check",
+        (f"path: {node_path}",)
+        if node_path
+        else ("Run `pdk pdf --prepare mathjax` or let the next maths build prepare Node.js.",),
+        {
+            "required": local_maths_required,
+            "deferred": mathjax_deferred,
+            "path": node_path,
+            "version": NODE_VERSION if node_path else None,
+        },
+    )
     checks.extend((node, mermaid, mathjax))
     return checks
 

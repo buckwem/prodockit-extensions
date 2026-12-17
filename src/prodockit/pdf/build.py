@@ -159,8 +159,8 @@ def _warn_about_unrendered_content(
         warnings.append(
             "⚠️  This document contains TeX maths, but no `tex2svg` script was "
             "found - formulas will appear in the PDF as raw LaTeX instead of "
-            "rendered images. Run `pdk pdf --prepare mathjax` and confirm that "
-            "Node.js is on PATH."
+            "rendered images. Build with `pdk pdf` or supply "
+            "`tex2svg_script` and `node_executable` to `build_pdf()`."
         )
     for warning in warnings:
         print(warning)
