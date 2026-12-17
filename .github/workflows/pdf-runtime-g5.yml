@@ -48,9 +48,6 @@ jobs:
         with:
           python-version-file: .python-version
           cache: pip
-      - uses: actions/setup-node@v4
-        with:
-          node-version: "22"
       - name: Install Linux PDF libraries
         if: runner.os == 'Linux'
         run: >-
