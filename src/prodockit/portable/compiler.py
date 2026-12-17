@@ -22,7 +22,7 @@ from typing import Any
 
 import markdown
 import yaml
-from bs4 import BeautifulSoup
+from bs4 import BeautifulSoup, Tag
 from markdown.extensions.attr_list import get_attrs_and_remainder
 
 from prodockit._zensical_defaults import DOCUMENTED_MARKDOWN_DEFAULTS
@@ -594,14 +594,13 @@ def _list_paragraph_source(
     return SourceProjection.select(raw, removed)
 
 
-def _parsed_headings(page: Page) -> list[ET.Element]:
+def _parsed_headings(page: Page) -> list[Tag]:
     md = markdown.Markdown(extensions=["attr_list", "toc"], output_format="xhtml")
     # Parse only headings; unaffected page content still goes through Zensical.
     parsed = md.convert("\n\n".join(line for _, _, line in page.headings))
-    root = ET.fromstring(f"<div>{parsed}</div>")
-    headings = list(root)
+    headings = BeautifulSoup(parsed, "html.parser").find_all(recursive=False)
     if len(headings) != len(page.headings) or any(
-        not re.fullmatch("h[1-6]", h.tag) for h in headings
+        not re.fullmatch("h[1-6]", h.name) for h in headings
     ):
         raise PortableError(f"{page.source}: heading tokenizers disagree")
     return headings
@@ -679,7 +678,7 @@ def _render_page_bibliographies(
 
 
 def _heading_records(
-    page: Page, headings: list[ET.Element], context: PageContext, registry: IdRegistry,
+    page: Page, headings: list[Tag], context: PageContext, registry: IdRegistry,
 ) -> None:
     collector = PageCollector(context, registry)
     captions = iter(page.captions)
@@ -702,10 +701,10 @@ def _heading_records(
         while caption is not None and caption.start < start:
             register(caption)
             caption = next(captions, None)
-        ident = heading.get("id") or ""
+        ident = str(heading.get("id", ""))
         record = collector.heading(
-            ident, int(heading.tag[1]), "".join(heading.itertext()),
-            unnumbered="unnumbered" in (heading.get("class") or "").split(),
+            ident, int(heading.name[1]), heading.get_text(),
+            unnumbered="unnumbered" in heading.get_attribute_list("class"),
         )
         page.targets.append({"id": ident, "text": record.text, "number": record.number})
         # Preserve authored attributes, adding an explicit renderer-independent ID.
@@ -795,7 +794,7 @@ def compile_pages(
             source,
             sum(
                 1 for heading in parsed[source]
-                if heading.tag == "h1" and "unnumbered" not in (heading.get("class") or "").split()
+                if heading.name == "h1" and "unnumbered" not in heading.get_attribute_list("class")
             ),
             bool(pages[source].meta.get(heading_options.get("appendix_attr", "is_appendix"))),
         ) for source in nav_order]

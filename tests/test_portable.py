@@ -2222,6 +2222,37 @@ macros.prescan = forbidden
         validate(prepared)
 
 
+def test_portable_heading_with_raw_html_matches_ordinary_build(portable_project: Path) -> None:
+    root = portable_project.parent
+    home = root / "docs/index.md"
+    heading = '# <span class="hero">Home</span> <br>User Guide'
+    home.write_text(
+        home.read_text().replace("# Home {: #home .unnumbered }", heading + " {: .unnumbered }"),
+        encoding="utf-8",
+    )
+    guide = root / "docs/guide/install.md"
+    guide.write_text(guide.read_text().replace("#home", "#home-user-guide").replace(
+        r"\ref{home}", r"\ref{home-user-guide}"
+    ), encoding="utf-8")
+
+    ordinary = CliRunner().invoke(main, ["build", "--clean", "--strict", "-f", str(portable_project)])
+    assert ordinary.exit_code == 0, ordinary.output
+    prepared = build(str(portable_project))
+    baseline = _article(root / "site/index.html").select_one("article h1")
+    portable = _article(prepared.site / "index.html").select_one("article h1")
+    assert portable == baseline
+    assert portable is not None
+    assert portable["id"] == "home-user-guide"
+    assert portable.select_one("br") is not None
+    assert heading in (prepared.config.parent / "docs/index.md").read_text()
+    path = "guide/install/index.html"
+    selector = 'article a[href$="#home-user-guide"]'
+    baseline_reference = _article(root / "site" / path).select_one(selector)
+    assert baseline_reference is not None
+    assert _article(prepared.site / path).select_one(selector) == baseline_reference
+    validate(prepared, require_receipt=True)
+
+
 @pytest.mark.parametrize("template", [
     "{{ make_heading() }}", "{% for item in data %}\n# Heading\n{% endfor %}",
     "```jinja\n{{ pdk_heading_counter_reset(page) }}\n```",
