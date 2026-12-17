@@ -105,16 +105,34 @@ operating system when the route above requires them:
 Pandoc and the Inter/JetBrains Mono PDF fonts require no host installation.
 The first applicable build downloads verified archives into
 `.prodockit/cache/pdf/`; bibliography-only use prepares Pandoc without fonts.
-On macOS and Linux, the first PDF build also creates a missing
-`pdf-requirements.txt` and installs its packages into the active project environment. The
-standard file contains only WeasyPrint. When the back-of-book index is enabled,
-Prodockit adds PyMuPDF to that first-use preparation. A matching warm build
-does not invoke pip or contact a package index.
+The first PDF build creates a missing `pdf-requirements.txt`. Prodockit installs
+the Python WeasyPrint requirement when it uses the system-backed renderer.
+When the back-of-book index is enabled, it also prepares PyMuPDF. A matching
+warm build reuses the prepared packages.
 To force preparation before a build, run:
 
 ```bash
 pdk pdf --prepare pandoc --prepare fonts --prepare weasyprint
 ```
+
+### Standalone renderer compatibility {: #pdf-prerequisites }
+
+Prodockit automatically prepares the standalone WeasyPrint renderer for these
+platforms.
+
+| Platform | Minimum version |
+| --- | --- |
+| Windows x64 | See [platform support](about/support.md). |
+| macOS ARM64 (Apple Silicon) | macOS 26 |
+| Linux x64 | glibc 2.39 |
+| Linux ARM64 | glibc 2.43 |
+
+On these systems, the first PDF build prepares the renderer in the project's
+`.prodockit/cache/pdf/` directory. You can prepare and smoke-test it in advance
+with `pdk pdf --prepare weasyprint`.
+
+On other supported macOS and Linux systems, install the host PDF libraries
+for the Python WeasyPrint renderer.
 
 === ":material-apple: macOS"
 
@@ -125,18 +143,6 @@ pdk pdf --prepare pandoc --prepare fonts --prepare weasyprint
     ```bash
     brew install pango
     ```
-
-=== ":fontawesome-brands-windows: Windows"
-
-    No MSYS2, Pango installation, PATH change, registry change, or Python
-    WeasyPrint package is required for the Windows x64 PDF engine. Prepare the
-    official verified runtimes explicitly, or let the first PDF build do it:
-
-    ```powershell
-    pdk pdf --prepare pandoc --prepare fonts --prepare weasyprint
-    ```
-
-    The runtime is cached beneath `.prodockit/cache/pdf/` for this project.
 
 === ":material-linux: Linux (Ubuntu)"
 
@@ -150,11 +156,9 @@ Prepare and verify the exact supported Pandoc in the project-local PDF cache:
 pdk pdf --prepare pandoc
 ```
 
-`pdk pdf` performs the same preparation transparently before a build. On macOS
-and Ubuntu, it also verifies the system-backed Python renderer with
-`python -c "import weasyprint; print(weasyprint.__version__)"`. On Windows
-x64, use `pdk pdf --prepare weasyprint`; it validates the cached standalone
-CLI by rendering a smoke-test PDF.
+`pdk pdf` performs the same preparation before a build. For the system-backed
+renderer, it also verifies Python WeasyPrint with
+`python -c "import weasyprint; print(weasyprint.__version__)"`.
 
 If either command fails, use [Fix common PDF build problems](#pdf-common-problems)
 rather than changing PDF layout settings.
@@ -655,8 +659,11 @@ deterministic check that the versions written across project files agree.
 
 ### WeasyPrint cannot load a graphics library
 
-Installing the WeasyPrint Python package does not install the operating
-system's \index{Pango}, GLib, HarfBuzz, or fontconfig libraries. This usually
+If diagnostics reports a problem with the project-local renderer, run
+`pdk pdf --prepare weasyprint` to check the bundle's download and smoke test.
+
+The system-backed renderer needs the operating system's \index{Pango}, GLib,
+HarfBuzz and fontconfig libraries as well as Python WeasyPrint. A missing library usually
 appears as `cannot load library 'libgobject-2.0-0'`, sometimes beneath Pandoc
 status 43. Pandoc has started successfully in that case; the PDF engine it
 called could not start.
@@ -680,13 +687,6 @@ library location.
     ```
 
     Use `/usr/local/lib` instead on an Intel Mac.
-
-=== ":fontawesome-brands-windows: Windows"
-
-    The normal Windows x64 path does not import Python WeasyPrint or load a
-    host Pango installation. Run `pdk pdf --prepare weasyprint` to validate or
-    repair the digest-pinned project cache, then retry the build. Diagnostics
-    reports the cached version, digest, path and health without downloading.
 
 === ":material-linux: Linux (Ubuntu)"
 
@@ -737,7 +737,7 @@ For release maintainers, the standalone WeasyPrint bundle builder takes a
 reviewed CycloneDX component list with `--inventory`. A release that ships a
 standalone renderer includes `src/prodockit/pdf/weasyprint_bundles.json` in
 its wheel. The manifest maps keys such as `linux-x86_64` and `darwin-arm64`
-to the published archive's `url`, `sha256` and byte `size`. Prodockit
-selects that archive automatically for both `pdk pdf` and
-`pdk pdf --prepare weasyprint`. Enter a platform in the manifest after
-qualifying its archive on a clean system.
+to the published archive's `url`, `sha256` and byte `size`. Every Unix entry
+also specifies a `minimum_glibc` or `minimum_macos` version. Both `pdk pdf` and
+`pdk pdf --prepare weasyprint` select the archive only when the platform and
+minimum version match. Qualify each archive on a clean system before adding it.

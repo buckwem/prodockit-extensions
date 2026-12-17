@@ -164,7 +164,9 @@ Rerun these commands after upgrading Prodockit or editing the manifest.
 
 //// step | Prepare local PDF support **Optional**{: .bg-green}
 
-For optional local PDF generation, run the block for the current platform.
+For optional local PDF generation, run `pdk pdf --prepare all`. Install the
+host libraries shown below only on systems that use the
+[system-backed renderer](pdf.md#pdf-prerequisites).
 Skip this on Windows ARM64 and let the GitLab pipeline generate PDFs instead.
 `pdk pdf --prepare all` creates and registers the PDF stylesheets **before**
 preparing the renderer; an ordinary `pdk pdf` does the same before rendering.
@@ -176,13 +178,6 @@ Do not add `[project.markdown_extensions."prodockit.pdf"]` to `zensical.toml`:
     ```bash
     brew install pango
     export DYLD_FALLBACK_LIBRARY_PATH="$(brew --prefix)/lib"
-    pdk pdf --prepare all
-    ```
-
-=== ":fontawesome-brands-windows: Windows x64"
-
-    ```powershell
-    pdk pdf --prepare all
     ```
 
 === ":material-linux: Linux (Ubuntu)"
@@ -190,7 +185,6 @@ Do not add `[project.markdown_extensions."prodockit.pdf"]` to `zensical.toml`:
     ```bash
     sudo apt update
     sudo apt install -y libpango-1.0-0 libpangoft2-1.0-0 libharfbuzz-subset0
-    pdk pdf --prepare all
     ```
 
 On first use, `pdk pdf --prepare all` makes these changes:
@@ -200,13 +194,12 @@ On first use, `pdk pdf --prepare all` makes these changes:
   missing, then lists both under `[document].extra_css` in `pdk-pdf.toml`.
   Existing PDF stylesheets are not overwritten; `zensical.toml` is unchanged
   for a new project.
-- Installs the PDF-only Python packages in the active project environment and
+- Installs any required PDF-only Python packages in the active project environment and
   downloads the PDF tools into the project's `.prodockit/cache/pdf/` directory.
   A later run reuses the prepared files and cache when they are current.
 
-`--prepare all` prepares the PDF cache, including Node.js for MathJax. The
-platform commands above install any required host Pango libraries. Review the
-project-file changes with `git status` before committing them.
+`--prepare all` prepares the PDF cache, including Node.js for MathJax.
+Review the project-file changes with `git status` before committing them.
 
 ////
 

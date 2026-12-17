@@ -21,6 +21,10 @@ requests rather than here.
 
 ## 0.100.0 (2026-12-17)
 
+- Prodockit automatically prepares standalone WeasyPrint on compatible Linux
+  x64, Linux ARM64 and macOS ARM64 systems. See
+  [standalone renderer compatibility](../pdf.md#pdf-prerequisites) for the
+  minimum versions.
 - Prodockit prepares a pinned project-local Node.js runtime for PDF maths,
   including projects that use a custom `pdf_tex2svg_script`. Run
   `pdk pdf --prepare mathjax` to prepare it ahead of a build.

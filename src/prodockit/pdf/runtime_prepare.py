@@ -5,6 +5,7 @@
 
 from __future__ import annotations
 
+import os
 import platform
 import sys
 import sysconfig
@@ -35,6 +36,7 @@ class RuntimeEnvironment:
     architecture: str
     python_implementation: str
     python_version: str
+    native_abi_version: str | None = None
 
     @property
     def identity(self) -> str:
@@ -66,11 +68,22 @@ def current_runtime_environment() -> RuntimeEnvironment:
     # Windows on Arm can report the host architecture to emulated x64 Python.
     if system == "windows" and sysconfig.get_platform() == "win-amd64":
         architecture = "amd64"
+    native_abi_version = None
+    if system == "darwin":
+        native_abi_version = platform.mac_ver()[0] or None
+    elif system == "linux":
+        try:
+            libc = os.confstr("CS_GNU_LIBC_VERSION")
+        except (OSError, ValueError):
+            libc = None
+        if libc and libc.startswith("glibc "):
+            native_abi_version = libc.removeprefix("glibc ")
     return RuntimeEnvironment(
         system=system,
         architecture=architecture,
         python_implementation=platform.python_implementation().lower(),
         python_version=f"{sys.version_info.major}.{sys.version_info.minor}",
+        native_abi_version=native_abi_version,
     )
 
 

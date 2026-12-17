@@ -1232,6 +1232,7 @@ def test_pdf_configuration_check_warns_for_matching_shadowed_value(tmp_path: Pat
 def test_missing_downloadable_renderers_are_deferred_until_first_use(
     tmp_path: Path, monkeypatch: pytest.MonkeyPatch
 ) -> None:
+    monkeypatch.setattr(diagnostics, "standalone_weasyprint_available", lambda _env: False)
     monkeypatch.setattr(
         diagnostics,
         "_command",
@@ -1287,6 +1288,7 @@ def test_missing_downloadable_renderers_are_deferred_until_first_use(
 def test_invalid_pdf_requirements_fail_diagnostics_for_a_pdf_project(
     tmp_path: Path, monkeypatch: pytest.MonkeyPatch
 ) -> None:
+    monkeypatch.setattr(diagnostics, "standalone_weasyprint_available", lambda _env: False)
     (tmp_path / "pdf-requirements.txt").write_text("requests>=2\n", encoding="utf-8")
     monkeypatch.setattr(
         diagnostics,
@@ -1306,6 +1308,7 @@ def test_invalid_pdf_requirements_fail_diagnostics_for_a_pdf_project(
 def test_established_pdf_requirements_turn_a_broken_import_into_a_failure(
     tmp_path: Path, monkeypatch: pytest.MonkeyPatch
 ) -> None:
+    monkeypatch.setattr(diagnostics, "standalone_weasyprint_available", lambda _env: False)
     monkeypatch.setattr(
         diagnostics, "pdf_python_requirements_prepared", lambda _path, **_kwargs: True
     )
@@ -1329,6 +1332,7 @@ def test_established_pdf_requirements_turn_a_broken_import_into_a_failure(
 def test_established_pdf_requirements_with_a_removed_package_fail_diagnostics(
     tmp_path: Path, monkeypatch: pytest.MonkeyPatch
 ) -> None:
+    monkeypatch.setattr(diagnostics, "standalone_weasyprint_available", lambda _env: False)
     monkeypatch.setattr(
         diagnostics, "pdf_python_requirements_prepared", lambda _path, **_kwargs: False
     )

@@ -1,7 +1,7 @@
 # Copyright (c) 2026 Mark Buckwell and contributors
 # SPDX-License-Identifier: MIT
 
-"""Qualified project-local WeasyPrint runtime for Windows x64.
+"""Qualified project-local WeasyPrint runtimes.
 
 The artifact is downloaded directly from the official upstream release,
 verified by its reviewed SHA-256 digest, and activated by ``RuntimeStore``.
@@ -16,6 +16,8 @@ import subprocess
 import tempfile
 from pathlib import Path
 from typing import Any
+
+from packaging.version import InvalidVersion, Version
 
 from prodockit.pdf.runtime_config import ComponentPolicy
 from prodockit.pdf.runtime_download import download_release_asset
@@ -227,6 +229,15 @@ def _unix_key(environment: RuntimeEnvironment) -> str:
     return f"{environment.system}-{architecture}"
 
 
+def _supports_unix_bundle(environment: RuntimeEnvironment, minimum: Version) -> bool:
+    if environment.native_abi_version is None:
+        return False
+    try:
+        return Version(environment.native_abi_version) >= minimum
+    except InvalidVersion:
+        return False
+
+
 def unix_weasyprint_provider(environment: RuntimeEnvironment) -> UnixWeasyPrintProvider | None:
     """Look up the bundle shipped for this platform by the current release."""
     if environment.system not in {"linux", "darwin"} or not BUNDLE_MANIFEST.is_file():
@@ -237,6 +248,9 @@ def unix_weasyprint_provider(environment: RuntimeEnvironment) -> UnixWeasyPrintP
         if asset is None:
             return None
         system, architecture = key.split("-", 1)
+        minimum = Version(asset["minimum_glibc" if system == "linux" else "minimum_macos"])
+        if not _supports_unix_bundle(environment, minimum):
+            return None
         url = asset["url"]
         if not url.startswith("https://github.com/buckwem/prodockit-extensions/releases/download/"):
             raise ValueError("expected a Prodockit release URL")

@@ -351,7 +351,8 @@ the selected script can render maths with the managed executable.
 
 If you need to build while the optional renderer archives are unavailable,
 build a document that uses neither renderer. The other PDF prerequisites,
-including host Pango on macOS or Linux, still apply.
+including host Pango for the [system-backed renderer](pdf.md#pdf-prerequisites),
+still apply.
 
 1. Remove Mermaid diagrams and MathJax notation from the Markdown that the
    website builds. Check included pages as well as the page you edited.

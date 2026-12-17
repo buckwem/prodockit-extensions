@@ -684,10 +684,8 @@ choices at the end of this stage.
 
 Complete this step only when this machine will generate PDFs locally. Skip it
 for website-only work and on Windows ARM64, where the GitLab pipeline generates
-the PDFs.
-
-Local PDFs use host Pango on macOS and Ubuntu. Windows x64 uses the
-standalone renderer.
+the PDFs. Install host Pango only on macOS or Ubuntu systems that lack a
+[compatible standalone renderer](pdf.md#pdf-prerequisites).
 
 === ":material-apple: macOS"
 

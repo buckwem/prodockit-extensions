@@ -81,9 +81,12 @@ def _page_with_mermaid(_project, source: str) -> str:
 
 
 @pytest.fixture(autouse=True)
-def _prepared_project_runtime(monkeypatch: pytest.MonkeyPatch) -> None:
+def _prepared_project_runtime(monkeypatch: pytest.MonkeyPatch, tmp_path: Path) -> None:
     """Configuration tests isolate orchestration from external boundaries."""
 
+    from prodockit.pdf import weasyprint_runtime
+
+    monkeypatch.setattr(weasyprint_runtime, "BUNDLE_MANIFEST", tmp_path / "no-bundles.json")
     monkeypatch.setattr(
         config,
         "_prepare_pdf_build_runtime",

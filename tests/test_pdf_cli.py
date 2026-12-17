@@ -28,7 +28,10 @@ nav = [
 
 @pytest.fixture(autouse=True)
 def _isolate_cli_working_directory(tmp_path: Path, monkeypatch: pytest.MonkeyPatch) -> None:
+    from prodockit.pdf import weasyprint_runtime
+
     monkeypatch.chdir(tmp_path)
+    monkeypatch.setattr(weasyprint_runtime, "BUNDLE_MANIFEST", tmp_path / "no-bundles.json")
 
 
 def _write_project(tmp_path: Path) -> None:

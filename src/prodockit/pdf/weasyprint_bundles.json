@@ -1,0 +1,20 @@
+{
+  "darwin-arm64": {
+    "minimum_macos": "26.0",
+    "url": "https://github.com/buckwem/prodockit-extensions/releases/download/prodockit-v0.82.0/weasyprint-70.0-macos-arm64.tar.gz",
+    "sha256": "1e72b3de7a57e72b799099fe35d0268acc363820411aa7c7bd8d8eba3e655a42",
+    "size": 36643236
+  },
+  "linux-arm64": {
+    "minimum_glibc": "2.43",
+    "url": "https://github.com/buckwem/prodockit-extensions/releases/download/prodockit-v0.82.0/weasyprint-70.0-linux-arm64-glibc-2.43.tar.gz",
+    "sha256": "44322d167b676954bd78ad97172a42526dccc603431ab63c7c906ca53aff7aff",
+    "size": 38112567
+  },
+  "linux-x86_64": {
+    "minimum_glibc": "2.39",
+    "url": "https://github.com/buckwem/prodockit-extensions/releases/download/prodockit-v0.82.0/weasyprint-70.0-linux-x86_64-glibc-2.39.tar.gz",
+    "sha256": "c442596952aaeb7168a0d8ae1f6cf93950f6323678cc8e80b34f2e84b0811c4c",
+    "size": 37040659
+  }
+}

@@ -334,8 +334,8 @@ REPAIR_REGISTRY: dict[str, RepairPolicy] = {
     "renderer.weasyprint": RepairPolicy(
         "manual",
         "Diagnostics are read-only and do not install PDF runtimes or host libraries.",
-        "Run `pdk pdf --prepare weasyprint` on Windows; on macOS or Linux, install the "
-        "documented Pango prerequisite with the operating-system package manager.",
+        "Run `pdk pdf --prepare weasyprint`. For the system-backed renderer, follow "
+        "any reported host library guidance.",
     ),
     "renderer.node": RepairPolicy(
         "manual",
@@ -3513,7 +3513,7 @@ def _renderer_checks(
 
     checks.append(
         _windows_cached_weasyprint_check(config, root, required=pdf_required)
-        if sys.platform == "win32" or standalone_weasyprint_available()
+        if sys.platform == "win32" or standalone_weasyprint_available(environment)
         else _system_weasyprint_check(
             root,
             required=pdf_required,

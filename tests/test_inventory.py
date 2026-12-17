@@ -5,6 +5,7 @@ from __future__ import annotations
 
 import json
 
+import pytest
 from click.testing import CliRunner
 
 from prodockit.cli import main
@@ -66,12 +67,14 @@ def test_unix_release_manifest_selects_standalone_renderer(monkeypatch, tmp_path
         "test/weasyprint-linux-arm64.tar.gz"
     )
     manifest.write_text(
-        json.dumps({"linux-arm64": {"url": url, "size": 100, "sha256": "a" * 64}}),
+        json.dumps(
+            {"linux-arm64": {"url": url, "size": 100, "sha256": "a" * 64, "minimum_glibc": "2.43"}}
+        ),
         encoding="utf-8",
     )
     monkeypatch.setattr(weasyprint_runtime, "BUNDLE_MANIFEST", manifest)
 
-    environment = RuntimeEnvironment("linux", "aarch64", "cpython", "3.12")
+    environment = RuntimeEnvironment("linux", "aarch64", "cpython", "3.12", "2.43")
     assert standalone_weasyprint_available(environment)
     provider = default_runtime_providers(environment)["weasyprint"]
     descriptor = provider.resolve(ComponentPolicy("supported"), environment)
@@ -82,3 +85,25 @@ def test_unix_release_manifest_selects_standalone_renderer(monkeypatch, tmp_path
     assert not standalone_weasyprint_available(
         RuntimeEnvironment("linux", "x86_64", "cpython", "3.12")
     )
+
+
+@pytest.mark.parametrize(
+    ("system", "architecture", "abi", "available"),
+    [
+        ("linux", "amd64", "2.39", True),
+        ("linux", "x86_64", "2.38", False),
+        ("linux", "x86_64", None, False),
+        ("linux", "x86_64", "musl", False),
+        ("linux", "aarch64", "2.43", True),
+        ("linux", "arm64", "2.42", False),
+        ("linux", "arm64", "2.9", False),
+        ("darwin", "arm64", "26.0.0", True),
+        ("darwin", "arm64", "25.9", False),
+        ("darwin", "x86_64", "26.0", False),
+    ],
+)
+def test_published_bundle_respects_host_abi(system, architecture, abi, available) -> None:
+    from prodockit.pdf.runtime_prepare import RuntimeEnvironment, default_runtime_providers
+
+    environment = RuntimeEnvironment(system, architecture, "cpython", "3.14", abi)
+    assert ("weasyprint" in default_runtime_providers(environment)) is available

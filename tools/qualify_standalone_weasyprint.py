@@ -53,8 +53,10 @@ $$
 def require_clean_guest() -> None:
     if platform.system() not in LIBRARIES or os.geteuid() == 0:
         raise ValueError("run as an unprivileged user on Linux or macOS")
-    if shutil.which("node") or importlib.util.find_spec("weasyprint"):
-        raise ValueError("the test environment already exposes Node.js or Python WeasyPrint")
+    if any(shutil.which(name) for name in ("node", "npm", "weasyprint")):
+        raise ValueError("the test environment already exposes a renderer executable or npm")
+    if importlib.util.find_spec("weasyprint"):
+        raise ValueError("the test environment already exposes Python WeasyPrint")
     if os.environ.get("SUDO_UID"):
         raise ValueError("run directly as the test user")
     for library in LIBRARIES[platform.system()]:
@@ -65,7 +67,7 @@ def require_clean_guest() -> None:
         raise ValueError(f"the host dynamic loader can already load {library}")
 
 
-def verify_inventory(bundle: Path) -> None:
+def verify_inventory(bundle: Path) -> list[dict[str, object]]:
     """Require reviewed component coverage for shipped native binaries."""
     data = json.loads((bundle / "inventory.json").read_text(encoding="utf-8"))
     if not isinstance(data, list) or not data:
@@ -102,6 +104,7 @@ def verify_inventory(bundle: Path) -> None:
     )
     if missing:
         raise ValueError("inventory has no owner for: " + ", ".join(missing))
+    return data
 
 
 def qualify(root: Path) -> None:
@@ -133,11 +136,25 @@ def qualify(root: Path) -> None:
     renderer = store.active_for(descriptor)
     if renderer is None or cached_node(store, environment) is None:
         raise ValueError("the expected managed WeasyPrint and Node.js caches were not activated")
-    verify_inventory(renderer.path / "weasyprint")
+    inventory = verify_inventory(renderer.path / "weasyprint")
     report = subprocess.check_output(["pdk", "--sbom"], cwd=root, encoding="utf-8")
+    bom = json.loads(report)
+    if bom.get("bomFormat") != "CycloneDX" or bom.get("specVersion") != "1.6":
+        raise ValueError("expected a CycloneDX 1.6 SBOM")
+    installed = next(
+        (item for item in bom["components"] if item["name"] == "weasyprint"), {}
+    )
+    if installed.get("components") != inventory:
+        raise ValueError("the application SBOM differs from the audited archive inventory")
+    licences = subprocess.check_output(["pdk", "--license"], cwd=root, encoding="utf-8")
+    for component in inventory:
+        if f"{component['name']} {component['version']}\t" not in licences:
+            raise ValueError(f"missing licence report entry for {component['name']}")
+    (root / "qualification-licences.tsv").write_text(licences, encoding="utf-8")
     (root / "qualification.cdx.json").write_text(report, encoding="utf-8")
     require_clean_guest()
     print(f"Qualified {descriptor.sha256} on {platform.platform()}")
+    print(f"Both reports cover all {len(inventory)} audited renderer components")
     print(output)
 
 

@@ -428,9 +428,9 @@ can generate both PDFs.
 
 //// step | Install Pango
 
-Pango is needed for local PDFs on macOS and Ubuntu. If it is already present,
-verify it and skip installation. Prodockit prepares Node.js when PDF maths
-needs it.
+On macOS and Ubuntu, install Pango only for the
+[system-backed renderer](../pdf.md#pdf-prerequisites). If it is already present,
+verify the installation. Prodockit prepares Node.js when PDF maths needs it.
 
 === ":material-apple: macOS"
 
@@ -458,8 +458,9 @@ needs it.
 {% if is_surrey %}
 === ":stag-stag_icon_32: Surrey RemoteLabs"
 
-    If the host PDF libraries are unavailable, use the Surrey GitLab
-    workflow to generate the PDFs.
+    On compatible RemoteLabs systems, Prodockit prepares the standalone bundle.
+    If diagnostics reports missing host libraries on a system using the
+    system-backed renderer, use the Surrey GitLab workflow to generate the PDFs.
 
 {% endif %}
 

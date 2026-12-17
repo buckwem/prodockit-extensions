@@ -1286,8 +1286,9 @@ Website mathematics is configured separately using the
 
 <span id="install-nodejs"></span>
 
-Install the native renderer libraries for the current platform. Prodockit
-prepares Node.js alongside MathJax.
+Install native renderer libraries on macOS or Ubuntu if the machine needs
+the system-backed renderer. Check [standalone renderer compatibility](pdf.md#pdf-prerequisites)
+first. Prodockit prepares Node.js alongside MathJax.
 
 === ":material-apple: macOS"
 
