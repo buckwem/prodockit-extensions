@@ -7,6 +7,7 @@ from __future__ import annotations
 
 import platform
 import sys
+import sysconfig
 from collections.abc import Mapping, Sequence
 from dataclasses import dataclass
 from functools import partial
@@ -62,6 +63,9 @@ class RuntimeProvider(Protocol):
 def current_runtime_environment() -> RuntimeEnvironment:
     system = platform.system().lower() or sys.platform.lower()
     architecture = platform.machine().lower() or "unknown"
+    # Windows on Arm can report the host architecture to emulated x64 Python.
+    if system == "windows" and sysconfig.get_platform() == "win-amd64":
+        architecture = "amd64"
     return RuntimeEnvironment(
         system=system,
         architecture=architecture,
