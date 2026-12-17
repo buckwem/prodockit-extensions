@@ -361,6 +361,11 @@ def test_mixed_environment_repair_archives_rebuilds_and_verifies(
     assert any(
         any(argument.endswith("requirements.txt") for argument in command) for command in commands
     )
+    assert commands[-1] == [
+        str(environment / "bin" / "python"),
+        "-c",
+        "import prodockit, zensical; print(prodockit.__version__)",
+    ]
 
 
 def test_environment_rejects_the_setup_venv_inside_a_bootstrapped_project(

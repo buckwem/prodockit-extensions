@@ -1848,7 +1848,7 @@ def repair_mixed_virtual_environment(
             [
                 str(python),
                 "-c",
-                "import prodockit, weasyprint, zensical; print(prodockit.__version__)",
+                "import prodockit, zensical; print(prodockit.__version__)",
             ],
             cwd=project,
             timeout=60,

@@ -418,11 +418,14 @@ repositories on every host.
 
 ### Stage 5 — Install PDF host software **Privileged**{: .install-privileged} **Optional**{: .bg-green}
 
-Complete this stage only when this machine will generate PDFs and its host
-software is missing. Installing Pango needs administrator or `sudo`
-access. Skip this stage for website-only work and on Windows ARM64{% if is_surrey %},
-or on Surrey RemoteLabs without privileged access{% endif %}. The GitLab build
-can generate both PDFs.
+Complete this stage only if you will generate PDFs on a system that needs the
+system-backed renderer and its native libraries are missing. Installing Pango
+needs administrator or `sudo` access. Check
+[standalone renderer compatibility](../pdf.md#pdf-prerequisites) before
+installing any host libraries. Skip this stage for website-only work and on
+Windows ARM64.{% if is_surrey %} Surrey RemoteLabs can use the Linux x64 bundle
+where the compatibility requirements are met. The GitLab build can generate
+both PDFs.{% endif %}
 
 /// steps
 

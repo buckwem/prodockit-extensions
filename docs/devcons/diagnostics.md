@@ -256,10 +256,9 @@ Dependency and managed-file diagnostics
 ## Rendering toolchain
 
 A clean missing project cache is a warning because the first applicable PDF
-build prepares it transparently. Its Node and macOS/Linux WeasyPrint
-prerequisites are deferred at the same boundary. An incompatible or unhealthy
-established cache remains a failure when the current configuration requires it,
-so first-use convenience does not hide a broken working toolchain.
+build prepares it, including managed Node.js for maths and standalone
+WeasyPrint on compatible hosts. An incompatible or unhealthy established cache
+is a failure when the current configuration requires it.
 \ref{tab-diagnostics-rendering-toolchain} gives the repair for each component.
 
 | Check ID | Failure or warning means | Author remediation |

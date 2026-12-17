@@ -104,11 +104,10 @@ it: a different Python minor release blocks the whole stage before packages or
 project files are changed, and the report gives the exact Bootstrap or virtual
 environment remediation.
 
-Adoption is not a whole-machine native-library installer. On macOS and Ubuntu,
-WeasyPrint's Pango, GLib, HarfBuzz and fontconfig libraries remain part of the
-existing machine setup. Windows x64 instead uses the standalone project cache
-owned by `pdk pdf`; Pandoc and document fonts are project-local on every supported host. Follow the
-adoption row under [Prepare the PDF tools](pdf.md#pdf-requirements).
+`pdk pdf` prepares standalone WeasyPrint on compatible Windows, macOS and Linux
+hosts. The system-backed renderer needs host Pango, GLib, HarfBuzz and
+fontconfig. Follow the [PDF platform instructions](pdf.md#pdf-prerequisites) for
+your system.
 
 ## Adoption stages
 
