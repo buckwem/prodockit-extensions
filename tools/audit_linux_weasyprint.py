@@ -76,6 +76,8 @@ def audit(bundle: Path, evidence: Path) -> None:
     def wheel(dist):
         name = dist.metadata["Name"]
         declared = dist.metadata.get("License-Expression")
+        if name.casefold() == "pyinstaller":
+            declared = "(GPL-2.0-or-later WITH Bootloader-exception) AND Apache-2.0"
         classifiers = (
             label.rsplit(" :: ", 1)[-1]
             for label in dist.metadata.get_all("Classifier", [])
