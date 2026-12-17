@@ -57,10 +57,20 @@ $$
 $$
 """
 
-CHAPTER = r"""# Second chapter
+MULTI_PAGE_COVER = """# Standalone PDF qualification
+
+This document checks the project-local maths and PDF renderers.
+"""
+
+CHAPTER = r"""# Maths chapter
 
 This chapter exercises an additional formula $e^{i\pi} + 1 = 0$.
 
+This PDF exercises inline maths $\sqrt{x^2+1}$ in text.
+
+$$
+\int_0^1 x^2\,dx = \frac{1}{3}
+$$
 """
 
 
@@ -139,7 +149,7 @@ def qualify(root: Path, *, multi_page: bool = False) -> None:
         styles.mkdir()
         (styles / "print.css").write_text("h1 { break-before: page; }\n", encoding="utf-8")
     (root / "zensical.toml").write_text(config, encoding="utf-8")
-    (docs / "index.md").write_text(MARKDOWN, encoding="utf-8")
+    (docs / "index.md").write_text(MULTI_PAGE_COVER if multi_page else MARKDOWN, encoding="utf-8")
     subprocess.run(["zensical", "build", "--strict"], cwd=root, check=True)
     subprocess.run(["pdk", "pdf"], cwd=root, check=True)
 
