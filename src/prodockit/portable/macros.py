@@ -17,6 +17,7 @@ from jinja2 import DebugUndefined, StrictUndefined, TemplateError, Undefined, no
 from jinja2.sandbox import SandboxedEnvironment
 
 from prodockit.portable import PortableError
+from prodockit.zensical_macros import _get_release
 
 EXTENSION = "zensical.extensions.macros"
 MODULE_FILENAME = "macros.py"
@@ -48,6 +49,29 @@ _RENDER_VARIABLES = {
     "reference_style", "word_count", "repo_url", "applied_release",
     "pdk_word_count", "pdk_repo_url", "pdk_applied_release",
 } | HEADING_NAMES | _STYLE_NAMES
+
+_GIT_TAG = r"git[ \t]*\.[ \t]*short_tag"
+_RELEASE_PARAGRAPH = re.compile(
+    rf"""^[ \t]*<p(?:[ \t]+[\w:-]+=(?:"[^"<>\n]*"|'[^'<>\n]*'))*[ \t]*>"""
+    rf"[^<>{{}}\n]*(?P<tag>\{{\{{[ \t]*{_GIT_TAG}[ \t]*\}}\}})[^<>{{}}\n]*</p>[ \t]*$",
+    re.MULTILINE,
+)
+
+
+def capture_git_tag(root: Path, sources: Mapping[str, str]) -> str | None:
+    """Capture the checkout tag only for projects that use the supported Git field."""
+    if any(re.search(rf"\b{_GIT_TAG}\b", source) for source in sources.values()):
+        return _get_release(cwd=root)
+    return None
+
+
+def release_tag_spans(body: str) -> dict[int, int]:
+    """Find release-tag interpolations in standalone HTML paragraph text."""
+    candidates = {match.start("tag") for match in _RELEASE_PARAGRAPH.finditer(body)}
+    return {
+        match.start(): match.end() for match in _BLOCK.finditer(body) if match.start() in candidates
+    }
+
 
 _CALL = re.compile(
     r"\{\{[ \t]*(?P<name>[a-z_]+)[ \t]*\([ \t]*(?P<argument>page)?[ \t]*\)"
@@ -132,14 +156,17 @@ _MetadataLoader.add_constructor("tag:yaml.org,2002:int", _decimal_metadata_integ
 class ConditionalContext:
     extra: Mapping[str, Any]
     undefined: str = "keep"
+    git_short_tag: str | None = None
 
     @classmethod
     def from_config(
-        cls, project: dict[str, Any], extensions: dict[str, dict[str, Any]]
+        cls, project: dict[str, Any], extensions: dict[str, dict[str, Any]],
+        *, git_short_tag: str | None = None,
     ) -> ConditionalContext:
         return cls(
             project.get("extra") or {},
             extensions.get(EXTENSION, {}).get("on_undefined", "keep"),
+            git_short_tag,
         )
 
 
@@ -166,11 +193,22 @@ def _evaluate(
         ):
             raise PortableError(f"{location}: unsupported conditional expression")
         test = statement.test
-        for node in (test, *test.find_all(nodes.Node)):
+        expression_nodes = (test, *test.find_all(nodes.Node))
+        short_tag_names = {
+            id(node.node) for node in expression_nodes
+            if isinstance(node, nodes.Getattr) and node.attr == "short_tag"
+            and isinstance(node.node, nodes.Name) and node.node.name == "git"
+        }
+        for node in expression_nodes:
             if not isinstance(node, _EXPRESSIONS) or (
                 isinstance(node, nodes.Test) and node.name not in {"defined", "undefined"}
             ):
                 raise PortableError(f"{location}: unsupported conditional expression")
+            if (
+                active and isinstance(node, nodes.Name) and node.name == "git"
+                and id(node) not in short_tag_names
+            ):
+                raise PortableError(f"{location}: only git.short_tag is captured")
             if active and isinstance(node, nodes.Name) and node.name not in variables and (
                 node.name in _RENDER_VARIABLES or node.name in environment.globals
             ):
@@ -219,6 +257,10 @@ def conditional_removals(
             if not isinstance(meta, dict):
                 raise PortableError(f"{here}: conditional metadata must be a mapping")
             variables.update(meta)
+            if context.git_short_tag is not None:
+                if "git" in variables:
+                    raise PortableError(f"{here}: portable macros require the native git variable")
+                variables["git"] = {"short_tag": context.git_short_tag}
             if meta.get("include_yaml") or meta.get("render_macros") is False:
                 raise PortableError(
                     f"{here}: portable conditionals require captured macro variables"
@@ -262,12 +304,14 @@ def conditional_removals(
     return gaps
 
 
-def styling_calls(body: str, location: Callable[[int], str]) -> dict[int, str]:
+def styling_calls(
+    body: str, location: Callable[[int], str], *, release_spans: Mapping[int, int],
+) -> dict[int, str]:
     """Recognise complete styling lines and refuse content-generating templates."""
     calls: dict[int, str] = {}
     for match in _TAG.finditer(body):
         start = match.start()
-        if match["unsupported"] is None:
+        if match["unsupported"] is None or start in release_spans:
             continue
         end = body.find("\n", start)
         end = len(body) if end == -1 else end

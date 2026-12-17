@@ -204,9 +204,10 @@ collecting headings and references. Conditions can use captured
 `project.extra` values and page front matter. Page values take precedence.
 Boolean operators, comparisons, mapping and list lookups, and `is defined`
 or `is undefined` are supported in nested and inline branches. Conditions
-using render-time variables such as `git`, macro calls, filters or external
-data require separate support. Use the `keep`, `silent` or `strict`
-undefined policy for portable conditions.
+can also use `git.short_tag`, which preparation reads from the original
+checkout. Put a `{{ git.short_tag }}` release label in the text of a standalone
+HTML paragraph. A tag change makes an existing generation stale. Use the
+`keep`, `silent` or `strict` undefined policy for portable conditions.
 
 Native admonitions, collapsible details and content tabs can contain ordinary
 Markdown, including nested admonitions, links, inline code and aligned, closed

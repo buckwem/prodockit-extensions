@@ -354,6 +354,10 @@ output = "output/site_documentation.pdf"
         docs / "index.md": """# Home {: #home .unnumbered }
 
 See \\ref{installation} and \\autoref{map}.
+
+{% if git.short_tag %}
+<p class="release">Release: {{ git.short_tag }}</p>
+{% endif %}
 """,
         docs / "guide/install.md": """{{ pdk_heading_counter_reset(page) }}
 
@@ -437,6 +441,13 @@ docs/
     }
     for path, source in authored.items():
         path.write_text(source, encoding="utf-8")
+    run(["git", "init"], project)
+    run(
+        ["git", "-c", "user.name=Portable test", "-c", "user.email=test@example.test",
+         "-c", "commit.gpgsign=false", "commit", "--allow-empty", "-m", "Initial"],
+        project,
+    )
+    run(["git", "-c", "tag.gpgsign=false", "tag", "v1.2.3"], project)
     python = environment_python(environment)
     pdk = str(environment_command(environment, "pdk"))
     run(
@@ -462,6 +473,9 @@ docs/
         raise AcceptanceError(f"expected one portable manifest:\n{built.stdout}")
     manifest = Path(manifests[0])
     portable_html = (manifest.parent / "site/index.html").read_bytes()
+    release = b'<p class="release">Release: v1.2.3</p>'
+    if release not in original_html or release not in portable_html:
+        raise AcceptanceError("checkout release label missing from a build")
     guide = Path("guide/install/index.html")
     for site in (project / "site", manifest.parent / "site"):
         rendered = (site / guide).read_bytes()

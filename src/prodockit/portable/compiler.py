@@ -274,10 +274,11 @@ def scan(
     def source_location(offset: int) -> str:
         return "{}:{}".format(source, text.count("\n", 0, body_start + offset) + 1)
 
+    macro_context = macro_context or macros.ConditionalContext({})
     removed = (
         macros.conditional_removals(
             text[body_start:],
-            macro_context or macros.ConditionalContext({}),
+            macro_context,
             front_matter,
             source_location,
         )
@@ -300,10 +301,12 @@ def scan(
     tokens = _tokenizer(extensions).parse(body)
     if step_blocks.EXTENSION in extensions:
         step_blocks.qualify_steps(tokens, lambda line: _location(page, offsets[line]))
+    release_spans = macros.release_tag_spans(body) if macros.EXTENSION in extensions else {}
     macro_calls = {
         body_start + offset: name
         for offset, name in macros.styling_calls(
-            body, lambda offset: _location(page, body_start + offset)
+            body, lambda offset: _location(page, body_start + offset),
+            release_spans=release_spans,
         ).items()
     } if macros.EXTENSION in extensions else {}
     if macro_calls and meta.get("render_macros") is False:
@@ -402,9 +405,24 @@ def scan(
         ):
             raise _error(page, start, "use a closed fence for affected syntax in nested code")
         elif token.type == "html_block":
-            content = mask_literal_text(token.content)
+            token_content = token.content
+            for begin, finish in tuple(release_spans.items()):
+                if not start <= body_start + begin < body_start + finish <= end:
+                    continue
+                offset = body_start + begin
+                tag = macro_context.git_short_tag
+                if tag is None or "git" in macro_context.extra or "git" in meta:
+                    raise _error(page, offset, "portable macros require the native git variable")
+                if meta.get("render_macros") is False or meta.get("include_yaml"):
+                    raise _error(page, offset, "portable macros require captured macro variables")
+                if any(character in tag for character in "<>&{}"):
+                    raise _error(page, offset, "git.short_tag must be plain HTML text")
+                token_content = token_content.replace(body[begin:finish], "", 1)
+                page.edits.append(Edit(offset, body_start + finish, "git-short-tag", tag))
+                del release_spans[begin]
+            content = mask_literal_text(token_content)
             if (
-                _EXPLICIT_AFFECTED.search(token.content)
+                _EXPLICIT_AFFECTED.search(token_content)
                 or _HTML_CONTAINER_MARKER.search(content)
                 or active_attributes.intersection(_DEFINITION_ASSIGNMENT.findall(content))
                 or (
@@ -514,6 +532,10 @@ def scan(
                 page.edits.append(
                     Edit(a, b, item["kind"], "", item["key"], item["cited"], item["heading"])
                 )
+    if release_spans:
+        raise _error(
+            page, body_start + min(release_spans), "put git.short_tag in an HTML paragraph"
+        )
     if macro_calls:
         raise _error(page, min(macro_calls), "put portable styling calls in a top-level paragraph")
     return page
@@ -700,6 +722,7 @@ def compile_pages(
     *,
     inputs: MaterializedInputs,
     pandoc: Path | None = None,
+    git_short_tag: str | None = None,
 ) -> tuple[dict[str, str], dict[str, Any], set[Path]]:
     """Compile the supported slice with explicit ownership and two passes."""
     extensions = (
@@ -708,7 +731,7 @@ def compile_pages(
     )
     caption_options = config.markdown_extensions.get(CAPTION_EXTENSION)
     macro_context = macros.ConditionalContext.from_config(
-        config.project, config.markdown_extensions
+        config.project, config.markdown_extensions, git_short_tag=git_short_tag,
     )
     pages = {
         source: scan(

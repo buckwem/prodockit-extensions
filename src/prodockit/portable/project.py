@@ -214,8 +214,9 @@ def capture_inputs(config_file: Path) -> InputSnapshot:
     )
     caption_options = config.markdown_extensions.get(CAPTION_EXTENSION)
     snippet_paths: set[Path] = set()
+    git_short_tag = macros.capture_git_tag(config.root, sources) if macro_module else None
     macro_context = macros.ConditionalContext.from_config(
-        config.project, config.markdown_extensions
+        config.project, config.markdown_extensions, git_short_tag=git_short_tag,
     )
     for source, text in sources.items():
         page = scan(
@@ -241,7 +242,8 @@ def capture_inputs(config_file: Path) -> InputSnapshot:
     except OSError as error:
         raise PortableError(f"cannot read build input: {error}") from error
     return InputSnapshot(
-        config, MappingProxyType(files), theme, frozenset(snippet_paths), macro_module
+        config, MappingProxyType(files), theme, frozenset(snippet_paths),
+        macro_module=macro_module, git_short_tag=git_short_tag,
     )
 
 
@@ -292,6 +294,7 @@ def _prepare(snapshot: InputSnapshot, *, pandoc: Path | None = None) -> Prepared
         inputs = snapshot.materialize(generation)
         output, pages, _dependencies = compile_pages(
             config, snapshot.sources, inputs=inputs, pandoc=pandoc,
+            git_short_tag=snapshot.git_short_tag,
         )
         (generation / "docs").mkdir()
         for name, data in snapshot.documents.items():
@@ -306,7 +309,7 @@ def _prepare(snapshot: InputSnapshot, *, pandoc: Path | None = None) -> Prepared
         generated_config.write_bytes(
             tomlkit.dumps(_generated_config(config, inputs.theme_dir)).encode("utf-8")
         )
-        if snapshot.hashes != capture_inputs(config.path).hashes:
+        if snapshot.identity != capture_inputs(config.path).identity:
             raise PortableError(
                 "source inputs changed during preparation; retry with a stable snapshot"
             )
@@ -317,6 +320,7 @@ def _prepare(snapshot: InputSnapshot, *, pandoc: Path | None = None) -> Prepared
             "original_config": str(config.path),
             "original_docs_dir": str(config.docs_dir),
             "input_hashes": snapshot.hashes,
+            "git_short_tag": snapshot.git_short_tag,
             "generation": generation.name,
             "toolchain": compiler_toolchain,
             "directory_urls": bool(config.project.get("use_directory_urls", True)),
@@ -366,7 +370,8 @@ def _validate_prepared(prepared: Prepared, *, fresh: bool = True) -> dict[str, A
     manifest = read_manifest(prepared.manifest.resolve())
     validate_inputs(root, manifest)
     if fresh and (
-        capture_inputs(Path(manifest["original_config"])).hashes != manifest["input_hashes"]
+        capture_inputs(Path(manifest["original_config"])).identity
+        != (manifest["input_hashes"], manifest.get("git_short_tag"))
     ):
         raise PortableError("portable output is stale; prepare and build again")
     return manifest
@@ -662,12 +667,12 @@ def serve(
         raise PortableError("supervised preview currently requires docs/index.md")
     with workspace_lock(config):
         snapshot = capture_inputs(config.path)
-        active = snapshot.hashes
+        active = snapshot.identity
         with _built_candidate(snapshot, pandoc=pandoc) as prepared:
             process = _start(prepared, address)
         try:
             report(f"Portable preview: http://{address}/ (watching original sources)")
-            rejected: dict[str, str] | None = None
+            rejected: tuple[dict[str, str], str | None] | None = None
             retry_at = 0.0
             last_error = ""
             while True:
@@ -679,7 +684,7 @@ def serve(
                 observed = None
                 try:
                     snapshot = capture_inputs(config.path)
-                    observed = snapshot.hashes
+                    observed = snapshot.identity
                     if observed == active:
                         rejected = None
                         last_error = ""

@@ -152,7 +152,7 @@ def _get_repo_url() -> str:
     return remote_url
 
 
-def _get_release() -> str:
+def _get_release(*, cwd: pathlib.Path | None = None) -> str:
     """Returns the latest git tag reachable from HEAD (e.g. `"1.2.0"`), or
     `""` if this checkout has no tags at all - same defensive shell-out
     pattern as `_get_repo_url()` above.
@@ -171,6 +171,7 @@ def _get_release() -> str:
             subprocess.check_output(
                 [find("git"), "describe", "--tags", "--abbrev=0"],
                 stderr=subprocess.DEVNULL,
+                cwd=cwd,
             )
             .decode("utf-8")
             .strip()

@@ -40,10 +40,15 @@ class InputSnapshot:
     theme_dir: Path | None = None
     snippets: frozenset[Path] = frozenset()
     macro_module: Path | None = None
+    git_short_tag: str | None = None
 
     @property
     def hashes(self) -> dict[str, str]:
         return {str(path): digest(data) for path, data in sorted(self.files.items())}
+
+    @property
+    def identity(self) -> tuple[dict[str, str], str | None]:
+        return self.hashes, self.git_short_tag
 
     @property
     def documents(self) -> dict[str, bytes]:

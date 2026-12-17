@@ -27,7 +27,7 @@ from prodockit.cli import main
 from prodockit.portable import PortableError
 from prodockit.portable.compiler import scan
 from prodockit.portable.manifest import read_manifest, write_manifest
-from prodockit.portable.project import build, prepare, validate
+from prodockit.portable.project import Prepared, build, prepare, validate
 
 
 @pytest.fixture
@@ -2185,8 +2185,60 @@ A hidden \\ref{missing}.
     assert switched.exit_code == 0, switched.output
 
 
+def test_portable_git_short_tag_matches_native_and_invalidates_output(portable_project: Path) -> None:
+    root = portable_project.parent
+    _configure_portable_macros(portable_project)
+
+    def git(*args: str) -> None:
+        subprocess.run(
+            ["git", "-c", "user.name=Portable test", "-c", "user.email=test@example.test",
+             "-c", "commit.gpgsign=false", "-c", "tag.gpgsign=false", *args],
+            cwd=root, check=True, capture_output=True,
+        )
+
+    git("init")
+    git("commit", "--allow-empty", "-m", "Initial")
+    homepage = root / "docs/index.md"
+    authored = homepage.read_text(encoding="utf-8") + """
+{% if git.short_tag %}
+<p class="release">Release: {{ git.short_tag }}</p>
+{% endif %}
+"""
+    homepage.write_text(authored, encoding="utf-8")
+    args = ["build", "--strict", "--clean", "-f", str(portable_project)]
+    runner = CliRunner()
+
+    def check_release(tag: str) -> Prepared:
+        ordinary = runner.invoke(main, args)
+        assert ordinary.exit_code == 0, ordinary.output
+        prepared = build(str(portable_project))
+        expected = _article(root / "site/index.html").select_one(".release")
+        rendered = _article(prepared.site / "index.html").select_one(".release")
+        assert rendered == expected
+        if tag:
+            assert rendered.get_text() == f"Release: {tag}"
+        else:
+            assert rendered is None
+        assert read_manifest(prepared.manifest)["git_short_tag"] == tag
+        validate(prepared, require_receipt=True)
+        return prepared
+
+    untagged = check_release("")
+    git("tag", "v1.2.3")
+    git("commit", "--allow-empty", "-m", "After the tag")
+    with pytest.raises(PortableError, match="portable output is stale"):
+        validate(untagged)
+    tagged = check_release("v1.2.3")
+    source_map = read_manifest(tagged.manifest)["pages"]["index.md"]["source_map"]
+    release, = [entry for entry in source_map if entry["kind"] == "git-short-tag"]
+    assert authored[release["source_start"]["offset"]:release["source_end"]["offset"]] == (
+        "{{ git.short_tag }}"
+    )
+    assert homepage.read_text(encoding="utf-8") == authored
+
+
 @pytest.mark.parametrize(("conditional", "message"), [
-    ("{% if git.short_tag %}Text{% endif %}", "render-time variable 'git'"),
+    ("{% if git.branch %}Text{% endif %}", "only git.short_tag is captured"),
     ("{% if generate() %}Text{% endif %}", "unsupported conditional expression"),
     ("{% if feature %}Text", "invalid macro template"),
     ("{% if false %}{{ broken( }}{% endif %}", "invalid macro template"),
