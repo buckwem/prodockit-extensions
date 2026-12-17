@@ -41,7 +41,13 @@ from prodockit.portable.compiler import (
     compile_pages,
     scan,
 )
-from prodockit.portable.inputs import SNIPPETS_DIRECTORY, InputSnapshot, digest
+from prodockit.portable.inputs import (
+    EMOJI_EXTENSION,
+    SNIPPETS_DIRECTORY,
+    InputSnapshot,
+    MaterializedInputs,
+    digest,
+)
 from prodockit.portable.manifest import (
     SCHEMA,
     generated_hashes,
@@ -146,6 +152,12 @@ def _theme_directory(config: ProjectConfig) -> Path | None:
         return None
     if not isinstance(value, str):
         raise PortableError("portable theme.custom_dir must be a path")
+    return _source_directory(config, value, "theme.custom_dir")
+
+
+def _source_directory(
+    config: ProjectConfig, value: str, setting: str, *, allow_missing: bool = False,
+) -> Path:
     directory = config.root / value
     resolved = directory.resolve()
     if (
@@ -156,23 +168,36 @@ def _theme_directory(config: ProjectConfig) -> Path | None:
         or _workspace(config).is_relative_to(resolved)
         or resolved.is_relative_to(config.site_dir)
         or config.site_dir.is_relative_to(resolved)
-        or not resolved.is_dir()
+        or (not resolved.is_dir() and (not allow_missing or resolved.exists()))
     ):
-        raise PortableError("portable theme.custom_dir must be a project source directory")
+        raise PortableError(f"portable {setting} must be a project source directory")
     if any(
         path.is_symlink()
         for path in (directory, *directory.parents)
         if path.is_relative_to(config.root)
     ):
-        raise PortableError(f"symlinked theme directory: {directory}")
+        raise PortableError(f"symlinked {setting} directory: {directory}")
     return resolved
 
 
-def _capture_tree(directory: Path, files: dict[Path, bytes]) -> None:
+def _custom_icon_directories(config: ProjectConfig) -> tuple[Path, ...]:
+    options = config.markdown_extensions.get(EMOJI_EXTENSION, {}).get("options", {})
+    paths = options.get("custom_icons", []) if isinstance(options, dict) else []
+    setting = f"{EMOJI_EXTENSION}.options.custom_icons"
+    if not isinstance(paths, list) or any(not isinstance(path, str) or not path for path in paths):
+        raise PortableError(f"portable {setting} must be a list of directory paths")
+    return tuple(_source_directory(config, path, setting, allow_missing=True) for path in paths)
+
+
+def _capture_tree(directory: Path, files: dict[Path, bytes], *, suffix: str | None = None) -> None:
     for path in sorted(directory.rglob("*")):
         if path.is_symlink():
             raise PortableError(f"symlinked source is outside the feasibility prototype: {path}")
-        if path.is_file() and path not in files:
+        if (
+            path not in files
+            and (suffix is None or path.suffix.lower() == suffix)
+            and path.is_file()
+        ):
             files[path] = path.read_bytes()
 
 
@@ -217,6 +242,9 @@ def capture_inputs(config_file: Path) -> InputSnapshot:
     }
     if theme is not None:
         _capture_tree(theme, files)
+    icon_dirs = _custom_icon_directories(config)
+    for directory in icon_dirs:
+        _capture_tree(directory, files, suffix=".svg")
     bib_options = config.markdown_extensions.get("prodockit.bibliography", {})
     dependencies: set[Path] = set()
     for name in ("bib_file", "csl_style"):
@@ -260,18 +288,19 @@ def capture_inputs(config_file: Path) -> InputSnapshot:
     return InputSnapshot(
         config, MappingProxyType(files), theme, frozenset(snippet_paths),
         macro_module=macro_module, git_short_tag=git_short_tag, branding=branding,
+        icon_dirs=icon_dirs,
     )
 
 
 def _generated_config(
-    config: ProjectConfig, theme: Path | None, branding: Branding | None = None,
+    config: ProjectConfig, inputs: MaterializedInputs, branding: Branding | None = None,
 ) -> dict[str, Any]:
     project = copy.deepcopy(config.project)
     project.update(docs_dir="docs", site_dir="site")
     if branding is not None:
         project["extra"][SETTINGS] = {"default": {"variables": branding.variables}}
-    if theme is not None:
-        project["theme"]["custom_dir"] = theme.as_posix()
+    if inputs.theme_dir is not None:
+        project["theme"]["custom_dir"] = inputs.theme_dir.as_posix()
     extensions = copy.deepcopy(config.markdown_extensions)
     if "markdown_extensions" not in project:
         extensions = copy.deepcopy(DOCUMENTED_MARKDOWN_DEFAULTS)
@@ -279,6 +308,10 @@ def _generated_config(
         extensions.pop(name, None)
     if snippets.EXTENSION in extensions:
         extensions[snippets.EXTENSION]["base_path"] = [SNIPPETS_DIRECTORY]
+    if inputs.icon_dirs:
+        extensions[EMOJI_EXTENSION]["options"]["custom_icons"] = [
+            path.as_posix() for path in inputs.icon_dirs
+        ]
     if macros.EXTENSION in extensions:
         extensions[macros.EXTENSION]["module_name"] = Path(macros.MODULE_FILENAME).stem
     if CAPTION_EXTENSION in extensions:
@@ -340,7 +373,7 @@ def _prepare(snapshot: InputSnapshot, *, pandoc: Path | None = None) -> Prepared
         generated_config = generation / "zensical.toml"
         generated_config.write_bytes(
             tomlkit.dumps(
-                _generated_config(config, inputs.theme_dir, snapshot.branding)
+                _generated_config(config, inputs, snapshot.branding)
             ).encode("utf-8")
         )
         if snapshot.identity != capture_inputs(config.path).identity:

@@ -2526,6 +2526,52 @@ def test_custom_theme_build_parity_and_freshness(portable_project: Path, theme_p
         validate(prepared, fresh=False)
 
 
+def test_custom_icons_match_ordinary_build_and_are_captured(portable_project: Path) -> None:
+    root = portable_project.parent
+    config = portable_project.read_text().replace(
+        "[project.theme]", '[project.theme]\ncustom_dir = "theme-overrides"'
+    ) + """
+[project.markdown_extensions."pymdownx.emoji"]
+emoji_index = "zensical.extensions.emoji.twemoji"
+emoji_generator = "zensical.extensions.emoji.to_svg"
+options.custom_icons = ["theme-overrides/.icons", "assets/icon library", "optional-icons"]
+"""
+    portable_project.write_text(config, encoding="utf-8")
+    page = root / "docs/index.md"
+    page.write_text(
+        page.read_text() + "\n:tools-branch: :tools-merge: :material-home:\n", encoding="utf-8"
+    )
+    theme_icon = root / "theme-overrides/.icons/tools/branch.svg"
+    fallback = root / "assets/icon library/tools/branch.svg"
+    standalone = fallback.with_name("merge.svg")
+    for path, marker in ((theme_icon, "preferred"), (fallback, "fallback"), (standalone, "merge")):
+        path.parent.mkdir(parents=True, exist_ok=True)
+        path.write_text(
+            f'<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 16 16" data-icon="{marker}">'
+            '<path d="M0 0 L16 16"/></svg>', encoding="utf-8",
+        )
+
+    ordinary = CliRunner().invoke(main, ["build", "--strict", "-f", str(portable_project)])
+    assert ordinary.exit_code == 0, ordinary.output
+    prepared = build(str(portable_project))
+    selector = "article .twemoji > svg"
+    ordinary_icons = _article(root / "site/index.html").select(selector)
+    assert [icon.get("data-icon") for icon in ordinary_icons] == ["preferred", "merge", None]
+    assert _article(prepared.site / "index.html").select(selector) == ordinary_icons
+    manifest = read_manifest(prepared.manifest)
+    expected = manifest["captured_inputs"][str(standalone)]
+    assert (prepared.config.parent / expected).read_bytes() == standalone.read_bytes()
+    assert portable_project.read_text() == config
+    validate(prepared, require_receipt=True)
+
+    standalone.write_text(standalone.read_text().replace('data-icon="merge"', 'data-icon="revised"'))
+    with pytest.raises(PortableError, match="stale"):
+        validate(prepared)
+    updated = build(str(portable_project))
+    assert _article(updated.site / "index.html").select_one('article svg[data-icon="revised"]')
+    assert _article(prepared.site / "index.html").select_one('article svg[data-icon="merge"]')
+
+
 def test_custom_theme_rejects_symlinked_template(portable_project: Path) -> None:
     root = portable_project.parent
     source = portable_project.read_text(encoding="utf-8").replace(

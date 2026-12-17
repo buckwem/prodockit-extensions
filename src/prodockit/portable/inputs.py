@@ -16,6 +16,7 @@ from prodockit.portable import PortableError
 from prodockit.project_config import ProjectConfig
 
 SNIPPETS_DIRECTORY = ".inputs/snippets"
+EMOJI_EXTENSION = "pymdownx.emoji"
 
 
 def digest(data: bytes) -> str:
@@ -27,6 +28,7 @@ class MaterializedInputs:
     docs_dir: Path
     paths: Mapping[Path, Path]
     theme_dir: Path | None
+    icon_dirs: tuple[Path, ...]
 
     def dependency(self, original: Path) -> Path:
         try:
@@ -44,6 +46,7 @@ class InputSnapshot:
     macro_module: Path | None = None
     git_short_tag: str | None = None
     branding: Branding | None = None
+    icon_dirs: tuple[Path, ...] = ()
 
     @property
     def hashes(self) -> dict[str, str]:
@@ -85,11 +88,19 @@ class InputSnapshot:
             if self.theme_dir.is_relative_to(self.config.docs_dir):
                 theme = Path(".inputs/docs") / self.theme_dir.relative_to(self.config.docs_dir)
             (root / theme).mkdir(parents=True, exist_ok=True)
+        icon_dirs = tuple(Path(f".inputs/icons/{index}") for index, _ in enumerate(self.icon_dirs))
+        for directory in icon_dirs:
+            (root / directory).mkdir(parents=True, exist_ok=True)
         for index, (original, data) in enumerate(sorted(self.files.items())):
             snippet = (
                 Path(SNIPPETS_DIRECTORY) / original.relative_to(self.config.root)
                 if original in self.snippets else None
             )
+            icons = [
+                target / original.relative_to(source)
+                for source, target in zip(self.icon_dirs, icon_dirs, strict=True)
+                if original.suffix.lower() == ".svg" and original.is_relative_to(source)
+            ]
             if original == self.config.path:
                 relative = Path(".inputs/config.toml")
             elif original.is_relative_to(self.config.docs_dir):
@@ -100,17 +111,22 @@ class InputSnapshot:
                 relative = theme / original.relative_to(self.theme_dir)
             elif snippet is not None:
                 relative = snippet
+            elif icons:
+                relative = icons[0]
             else:
                 relative = Path(".inputs/dependencies") / str(index) / original.name
             target = root / relative
             target.parent.mkdir(parents=True, exist_ok=True)
             target.write_bytes(data)
             paths[original] = target
-            if snippet is not None and snippet != relative:
-                copy = root / snippet
+            copies = icons + ([snippet] if snippet is not None else [])
+            for extra in copies:
+                if extra == relative:
+                    continue
+                copy = root / extra
                 copy.parent.mkdir(parents=True, exist_ok=True)
                 copy.write_bytes(data)
         # Empty documentation directories still have a well-defined capture.
         docs = root / ".inputs/docs"
         docs.mkdir(parents=True, exist_ok=True)
-        return MaterializedInputs(docs, paths, theme)
+        return MaterializedInputs(docs, paths, theme, icon_dirs)
