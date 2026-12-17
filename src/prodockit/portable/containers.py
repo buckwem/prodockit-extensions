@@ -18,6 +18,8 @@ _TAB_WRAPPER_OPEN = re.compile(
     rf"""(?:{_WRAPPER_ATTRIBUTE})*[ \t]*>"""
 )
 
+_ORDERED_ITEM = re.compile(r"(?P<indent> *)[0-9]+\. +")
+
 _CLASSES = r"[\w-]+(?: +[\w-]+)*"
 _OPENINGS = {
     "admonition": re.compile(rf'!!! ?{_CLASSES}(?: +"(?P<title>.*?)")? *'),
@@ -26,6 +28,24 @@ _OPENINGS = {
     ),
     "pymdownx.tabbed": re.compile(r'===(?:\+!?|!\+?)? +"(?P<title>.*?)" *'),
 }
+
+
+def _is_numbered_list_tab(state: Any, first: int, indent: int) -> bool:
+    """Require a separate tab block at the native indentation of its list item."""
+    if not first or not state.isEmpty(first - 1):
+        return False
+    item = next(
+        (token for token in reversed(state.tokens)
+         if token.type == "list_item_open" and token.level == state.level - 1),
+        None,
+    )
+    if item is None or item.markup != "." or item.map[0] >= first:
+        return False
+    line = item.map[0]
+    marker = _ORDERED_ITEM.match(state.src, state.bMarks[line], state.eMarks[line])
+    if marker is None:
+        return False
+    return indent == len(marker["indent"]) + 4
 
 
 def register_container_rule(parser: Any, extensions: Collection[str]) -> None:
@@ -37,8 +57,7 @@ def register_container_rule(parser: Any, extensions: Collection[str]) -> None:
     def container(state: Any, first: int, end: int, silent: bool) -> bool:
         indent = state.sCount[first]
         if (
-            indent != state.blkIndent or state.listIndent >= 0
-            or state.parentType == "blockquote" or state.level >= state.md.options.maxNesting - 3
+            state.parentType == "blockquote" or state.level >= state.md.options.maxNesting - 3
         ):
             return False
 
@@ -52,6 +71,11 @@ def register_container_rule(parser: Any, extensions: Collection[str]) -> None:
                 ).startswith("#")
                 break
         else:
+            return False
+        if state.listIndent >= 0:
+            if extension != "pymdownx.tabbed" or not _is_numbered_list_tab(state, first, indent):
+                return False
+        elif indent != state.blkIndent:
             return False
         if silent:
             return True
@@ -69,14 +93,16 @@ def register_container_rule(parser: Any, extensions: Collection[str]) -> None:
             inline.content = title
             inline.map = [first, first + 1]
 
-        parent_type = state.parentType
+        parent_type, block_indent, list_indent = state.parentType, state.blkIndent, state.listIndent
+        state.listIndent = -1
         state.parentType = "pdk_container"
         state.blkIndent = indent + 4
         body_start = len(state.tokens)
         try:
             state.md.block.tokenize(state, first + 1, last)
         finally:
-            state.blkIndent = indent
+            state.blkIndent = block_indent
+            state.listIndent = list_indent
             state.parentType = parent_type
         if is_admonition or extension == "pymdownx.tabbed":
             for token in state.tokens[body_start:]:

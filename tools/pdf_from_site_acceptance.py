@@ -382,8 +382,16 @@ Return to \\ref{home} or visit the [guide website](https://example.test/guide).
 
 //// step | Verify the environment
 
-- [Verify the list item](#verify-environment)
-  and inspect \\ref{map} before continuing.
+1. [Verify the list item](#verify-environment)
+    and inspect \\ref{map} before continuing.
+
+    === "Shell check"
+
+        Run the shell's version command.
+
+    === "Git check"
+
+        Run `git --version`.
 
 <div class="pdf-keep-tab-pages" markdown="1">
 
@@ -500,6 +508,8 @@ docs/
             raise AcceptanceError("step anchor or its link missing from a build")
         if b'class="pdf-keep-tab-pages"' not in rendered or b'class="tabbed-set' not in rendered:
             raise AcceptanceError("native tab wrapper missing from a build")
+        if b"Shell check" not in rendered or b"Git check" not in rendered:
+            raise AcceptanceError("tabs in a numbered list missing from a build")
         if b'class="prodockit-cite-resolved" href="#terminal-guide"' not in rendered:
             raise AcceptanceError("citation inside the native tab missing from a build")
         if b'class="prodockit-gls" href="#terminal"' not in rendered:

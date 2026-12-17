@@ -1712,6 +1712,81 @@ def test_native_containers_report_affected_syntax(body: str, line: int, message:
 
 
 
+def test_numbered_list_tabs_match_both_build_modes(portable_project: Path) -> None:
+    root = portable_project.parent
+    with portable_project.open("a", encoding="utf-8") as file:
+        file.write(
+            '\n[project.markdown_extensions."prodockit.steps"]\n'
+            '[project.markdown_extensions.pymdownx.tabbed]\nalternate_style = true\n'
+        )
+    guide = root / "docs/guide/install.md"
+    authored = r"""# Guide
+
+## Installation
+
+/// steps
+
+//// step | Install Git
+
+1. Choose an installation method.
+
+    === "macOS"
+
+        See \ref{home}.
+
+        ```bash
+        brew install git
+        # \ref{literal}
+        ```
+
+    === "Windows"
+
+        ```powershell
+        winget install Git.Git
+        ```
+
+2. Verify the installed version.
+
+////
+
+///
+""".replace("\n", "\r\n")
+    guide.write_bytes(authored.encode("utf-8"))
+    args = ["build", "--clean", "--strict", "-f", str(portable_project)]
+    ordinary = CliRunner().invoke(main, args)
+    assert ordinary.exit_code == 0, ordinary.output
+    prepared = build(str(portable_project))
+    expected, actual = (
+        _article(site / "guide/install/index.html") for site in (root / "site", prepared.site)
+    )
+    selector = ".prodockit-steps > li > ol"
+    expected_list = expected.select_one(selector)
+    actual_list = actual.select_one(selector)
+    assert actual_list is not None and actual_list == expected_list
+    first, second = actual_list.find_all("li", recursive=False)
+    tabs = actual_list.select_one(".tabbed-set")
+    assert tabs.find_previous_sibling("li") == first
+    assert tabs.find_next_sibling("li") == second
+    assert [label.get_text() for label in tabs.select(".tabbed-labels label")] == ["macOS", "Windows"]
+    assert tabs.select_one("a.prodockit-ref")["href"] == "../../#home"
+    assert r"\ref{literal}" in tabs.select_one("pre").get_text()
+    assert second.get_text(strip=True) == "Verify the installed version."
+    spans = read_manifest(prepared.manifest)["pages"]["guide/install.md"]["source_map"]
+    ref, = [item for item in spans if item["kind"] == "ref"]
+    assert authored[ref["source_start"]["offset"]:ref["source_end"]["offset"]] == r"\ref{home}"
+    validate(prepared, require_receipt=True)
+    assert guide.read_bytes() == authored.encode("utf-8")
+
+
+@pytest.mark.parametrize(("marker", "indent"), [("1.", "   "), ("1)", "    "), ("-", "    ")])
+def test_portable_list_tabs_require_native_numbering_and_indentation(
+    marker: str, indent: str,
+) -> None:
+    source = f'{marker} Install Git.\n\n{indent}=== "macOS"\n\n{indent}    Use Homebrew.\n'
+    with pytest.raises(PortableError, match=r"index\.md:3: unsupported syntax"):
+        scan("index.md", source, extensions=_CONTAINER_EXTENSIONS)
+
+
 def test_steps_render_identically_after_portable_preparation(portable_project: Path) -> None:
     root = portable_project.parent
     with portable_project.open("a", encoding="utf-8") as file:
