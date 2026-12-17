@@ -19,6 +19,14 @@ only when it adds or changes behaviour that matters to a user, or requires an
 upgrade action. Defect-by-defect history belongs in GitHub issues and pull
 requests rather than here.
 
+## 0.100.0 (2026-12-17)
+
+- Prodockit prepares a pinned project-local Node.js runtime for PDF maths,
+  including projects that use a custom `pdf_tex2svg_script`. Run
+  `pdk pdf --prepare mathjax` to prepare it ahead of a build.
+- Added `pdk --license` for component licences and `pdk --sbom` for a CycloneDX
+  software bill of materials.
+
 ## 0.82.0 (2026-12-08)
 
 - Moved festive pause and resume into the website header beside the effect
