@@ -119,18 +119,24 @@ types = [
 
 2. Log in with the configured credentials.
 
-    ![Username](username.png)
+    ![Username](username.svg)
     /// figure-caption | #fig-grafana-admin-username-config
     Shows the username field
     ///
 
-    ![Password](password.png)
+    ![Password](password.svg)
     /// figure-caption | #fig-grafana-admin-password-config
     Shows the password field
     ///
 """,
         encoding="utf-8",
     )
+    field_image = (
+        '<svg xmlns="http://www.w3.org/2000/svg" width="100" height="24">'
+        '<rect x="1" y="1" width="98" height="22" fill="white" stroke="black"/></svg>'
+    )
+    for name in ("username", "password"):
+        (docs / "procedure" / f"{name}.svg").write_text(field_image, encoding="utf-8")
     (docs / "guide.md").write_text(
         """---
 is_appendix: true

@@ -131,7 +131,7 @@ def _without_html_comments(line: str, in_comment: bool) -> tuple[str, bool]:
     return "".join(visible), in_comment
 
 
-def _uses_table_convention(attrs: list[tuple[str, str]]) -> bool:
+def _uses_table_convention(attrs: Sequence[Sequence[str | None]]) -> bool:
     return any(
         key in _TABLE_ATTRIBUTES or (key == "." and value in _TABLE_CLASSES)
         for key, value in attrs
