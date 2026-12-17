@@ -1512,7 +1512,18 @@ Table before the tabs.
     Location map.
     ///
 
-See \ref{tab-table} outside the tabs.
+    1. Inspect the output.
+
+        ![Screenshot](../assets/map.png){ width="40%" }
+        /// figure-caption
+            attrs: {id: tab-list-figure}
+
+        Screenshot in a numbered item.
+        ///
+
+    2. Finish the procedure.
+
+See \ref{tab-table} and \ref{tab-list-figure} outside the tabs.
 
 | After |
 | --- |
@@ -1533,16 +1544,22 @@ Table after the tabs.
     assert actual.select(selector) == expected.select(selector)
     assert [(link["href"], link.get_text()) for link in actual.select(selector)] == [
         ("#tab-table", "Table 1.2"), ("#tab-figure", "Figure 1.1"), ("#tab-table", "Table 1.2"),
+        ("#tab-list-figure", "Figure 1.2"),
     ]
     assert actual.select_one(".tabbed-set #tab-table").find(recursive=False).name == "figcaption"
     assert actual.select_one(".tabbed-set #tab-table table") == expected.select_one("#tab-table table")
     assert actual.select_one(".tabbed-set #tab-figure img") == expected.select_one("#tab-figure img")
+    nested = actual.select_one(".tabbed-set figure#tab-list-figure")
+    assert nested.find_parent("ol") is not None
+    assert nested.select_one("img") == expected.select_one("#tab-list-figure img")
+    assert nested.get("style") == expected.select_one("#tab-list-figure").get("style")
     assert [
         prefix.get_text(strip=True) for prefix in expected.select("figcaption .caption-prefix")
-    ] == ["1.", "2.", "1.", "3."]
+    ] == ["1.", "2.", "1.", "2.", "3."]
     assert [caption.get_text(" ", strip=True) for caption in actual.select("figcaption")] == [
         "Table 1.1. Table before the tabs.", "Table 1.2. Results table.",
-        "Figure 1.1. Location map.", "Table 1.3. Table after the tabs.",
+        "Figure 1.1. Location map.", "Figure 1.2. Screenshot in a numbered item.",
+        "Table 1.3. Table after the tabs.",
     ]
     assert r"\ref{literal}" in actual.select_one(".tabbed-set pre").get_text()
     assert actual.select_one("#literal") is None
@@ -1550,7 +1567,9 @@ Table after the tabs.
     assert [
         authored[span["source_start"]["offset"]:span["source_end"]["offset"]]
         for span in source_map if span["kind"] in {"ref", "autoref"}
-    ] == [r"\ref{tab-table}", r"\autoref{tab-figure}", r"\ref{tab-table}"]
+    ] == [
+        r"\ref{tab-table}", r"\autoref{tab-figure}", r"\ref{tab-table}", r"\ref{tab-list-figure}",
+    ]
     validate(prepared, require_receipt=True)
     assert guide.read_bytes() == authored.encode("utf-8")
 

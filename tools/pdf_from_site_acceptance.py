@@ -432,6 +432,13 @@ Return to \\ref{home} or visit the [guide website](https://example.test/guide).
     Shell settings.
     ///
 
+    1. Inspect the platform map.
+
+        ![Platform map](map.svg)
+        /// figure-caption | #tab-platform-map
+        Platform map.
+        ///
+
 </div>
 
 ![Map](map.svg)
@@ -532,6 +539,8 @@ docs/
             raise AcceptanceError("glossary link inside the native tab missing from a build")
         if b'class="prodockit-ref" href="#terminal-options"' not in rendered:
             raise AcceptanceError("table reference inside the native tab missing from a build")
+        if b'id="tab-platform-map"' not in rendered:
+            raise AcceptanceError("figure caption in a numbered list inside a tab is missing")
         if b'class="filename">Example command<' not in rendered:
             raise AcceptanceError("native code title missing from a build")
     theme = b'<meta name="pdk-parity-theme" content="captured">'

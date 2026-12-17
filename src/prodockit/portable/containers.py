@@ -30,6 +30,14 @@ _OPENINGS = {
 }
 
 
+def _numbered_item_indent(state: Any, item: Any) -> int | None:
+    if item is None or item.markup != ".":
+        return None
+    line = item.map[0]
+    marker = _ORDERED_ITEM.match(state.src, state.bMarks[line], state.eMarks[line])
+    return len(marker["indent"]) if marker is not None else None
+
+
 def _is_numbered_list_block(state: Any, first: int, indent: int) -> bool:
     """Require a separate block at the native indentation of its numbered list item."""
     if not first or not state.isEmpty(first - 1):
@@ -39,13 +47,10 @@ def _is_numbered_list_block(state: Any, first: int, indent: int) -> bool:
          if token.type == "list_item_open" and token.level == state.level - 1),
         None,
     )
-    if item is None or item.markup != "." or item.map[0] >= first:
+    if item is None or item.map[0] >= first:
         return False
-    line = item.map[0]
-    marker = _ORDERED_ITEM.match(state.src, state.bMarks[line], state.eMarks[line])
-    if marker is None:
-        return False
-    return indent == len(marker["indent"]) + 4
+    marker_indent = _numbered_item_indent(state, item)
+    return marker_indent is not None and indent == marker_indent + 4
 
 
 def register_container_rule(parser: Any, extensions: Collection[str]) -> None:
@@ -115,6 +120,12 @@ def register_container_rule(parser: Any, extensions: Collection[str]) -> None:
                     token.meta["admonition_indent"] = indent + 4
                 elif extension == "pymdownx.tabbed" and (direct_inline or direct_caption):
                     token.meta["tab_indent"] = indent + 4
+                elif (
+                    extension == "pymdownx.tabbed"
+                    and token.type == "list_item_open" and token.level == opening.level + 2
+                    and _numbered_item_indent(state, token) == indent + 4
+                ):
+                    token.meta["tab_item_indent"] = indent + 8
         state.push("pdk_container_close", "", -1)
         state.line = last
         return True

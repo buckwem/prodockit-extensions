@@ -45,6 +45,7 @@ def register_caption_rule(parser: Any) -> None:
                     token = state.push("pdk_caption", "", 0)
                     token.map = [first, close + 1]
                     token.markup = opening["fence"]
+                    token.meta["kind"] = opening["kind"]
                     state.line = close + 1
                 return True
             close += 1
