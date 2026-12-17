@@ -118,6 +118,7 @@ from prodockit.pdf.runtime_prepare import (
     RuntimeProviderUnavailableError,
     current_runtime_environment,
     prepare_runtime_components,
+    standalone_weasyprint_available,
 )
 from prodockit.pdf.runtime_store import RuntimeStoreError
 from prodockit.pdf.site import BuiltSiteError
@@ -388,12 +389,38 @@ def _echo_captured_stderr(error: Exception) -> None:
     click.echo(stderr, err=True)
 
 
+def _show_inventory(ctx: click.Context, option: click.Parameter, enabled: bool) -> None:
+    if not enabled or ctx.resilient_parsing:
+        return
+    import json
+
+    from prodockit.inventory import cyclonedx, licence_lines
+
+    try:
+        bom = cyclonedx()
+    except (OSError, ValueError, RuntimeStoreError, RuntimeProviderUnavailableError) as error:
+        raise click.ClickException(str(error)) from error
+    if option.name == "sbom":
+        click.echo(json.dumps(bom, indent=2))
+    else:
+        click.echo("\n".join(licence_lines(bom)))
+    ctx.exit()
+
+
 # `message="%(version)s"` prints the bare version, matching what
 # `zensical --version` does - these two are normally installed and
 # reported together, and click's own default ("prodockit, version X.Y.Z")
 # would need parsing to compare them.
 @click.group(context_settings={"help_option_names": ["-h", "--help"]})
 @click.version_option(__version__, "--version", message="%(version)s")
+@click.option(
+    "--license", is_flag=True, is_eager=True, expose_value=False, callback=_show_inventory,
+    help="List component licences and exit.",
+)
+@click.option(
+    "--sbom", is_flag=True, is_eager=True, expose_value=False, callback=_show_inventory,
+    help="Write a CycloneDX JSON software bill of materials and exit.",
+)
 @click.option(
     "--portable", "-p", is_flag=True,
     help="Use experimental source preparation for build/serve.",
@@ -2935,18 +2962,25 @@ def pdf(
                 include_index = resolve_index_settings(
                     project_config.markdown_extensions.get("prodockit.index")
                 ).include
-            if (sys.platform != "win32" and requested.intersection({"weasyprint", "all"})) or (
-                "all" in requested and include_index
-            ):
+            standalone = sys.platform == "win32" or standalone_weasyprint_available()
+            if not standalone and requested.intersection({"weasyprint", "all"}):
                 python_prepared = (
                     prepare_pdf_python_requirements(config_file, include_index=include_index)
                     if "all" in requested
                     else prepare_pdf_python_requirements(config_file)
                 )
+            elif include_index:
+                if sys.platform == "win32":
+                    python_prepared = prepare_pdf_python_requirements(
+                        config_file, include_index=True
+                    )
+                else:
+                    python_prepared = prepare_pdf_python_requirements(
+                        config_file, include_index=True, standalone_renderer=True
+                    )
             runtime_request = tuple(
-                component
-                for component in prepare_components
-                if not (sys.platform != "win32" and component.lower() == "weasyprint")
+                component for component in prepare_components
+                if standalone or component.lower() != "weasyprint"
             )
             prepared = prepare_runtime_components(config_file, runtime_request)
         except (

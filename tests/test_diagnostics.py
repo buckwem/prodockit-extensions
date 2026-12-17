@@ -1300,14 +1300,6 @@ def test_missing_downloadable_renderers_are_deferred_until_first_use(
             pango_command in detail
             for detail in required_by_id["renderer.weasyprint"].details
         )
-    node_command = (
-        "brew install node"
-        if sys.platform == "darwin"
-        else "winget install OpenJS.NodeJS.LTS"
-        if sys.platform == "win32"
-        else "sudo apt update && sudo apt install -y nodejs"
-    )
-    assert any(node_command in detail for detail in required_by_id["renderer.node"].details)
     for check_id in (
         "renderer.pandoc",
         "renderer.fonts",
@@ -1820,10 +1812,12 @@ def test_mathjax_diagnostic_rejects_a_cached_runtime_that_cannot_render(
             assert component == "mathjax"
             return prepared
 
-    def failed_probe(_path: Path) -> str:
+    def failed_probe(_path: Path, *, node: str) -> str:
+        assert node == str(tmp_path / "node")
         raise RuntimeStoreError("Cannot render expression")
 
     monkeypatch.setattr(diagnostics, "RuntimeStore", Store)
+    monkeypatch.setattr(diagnostics, "cached_node", lambda *_args: tmp_path / "node")
     monkeypatch.setattr(diagnostics, "probe_mathjax_runtime", failed_probe)
 
     check = diagnostics._project_cached_runtime_check(

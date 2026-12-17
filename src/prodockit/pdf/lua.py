@@ -46,6 +46,7 @@ def build_lua_filter(
     math_dir: str,
     tex2svg_script: str,
     mathjax_runtime: str = "",
+    node_executable: str = "node",
 ) -> str:
     """Returns the complete Lua filter source for a PDF build.
 
@@ -76,12 +77,13 @@ def build_lua_filter(
         f"local math_dir = \"{_lua_string_escape(math_dir)}\"\n"
         f"local tex2svg_script = \"{_lua_string_escape(tex2svg_script)}\"\n"
         f"local mathjax_runtime = \"{_lua_string_escape(mathjax_runtime)}\"\n"
+        f'local node_executable = "{_lua_string_escape(node_executable)}"\n'
         "local math_counter = 0\n\n"
         "local function render_math(mode, source)\n"
         "  local args = {tex2svg_script}\n"
         "  if mathjax_runtime ~= '' then table.insert(args, mathjax_runtime) end\n"
         "  table.insert(args, mode)\n"
-        "  local ok, svg = pcall(pandoc.pipe, 'node', args, source)\n"
+        "  local ok, svg = pcall(pandoc.pipe, node_executable, args, source)\n"
         "  if not ok then error('MathJax ' .. mode .. ' rendering failed: ' .. tostring(svg)) end\n"
         "  if not svg or svg == '' then error('MathJax ' .. mode .. ' rendering produced no SVG') end\n"
         "  return svg\n"

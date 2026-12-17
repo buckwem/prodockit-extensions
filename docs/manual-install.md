@@ -1286,15 +1286,13 @@ Website mathematics is configured separately using the
 
 <span id="install-nodejs"></span>
 
-Install the native software for the current platform. The commands include
-Node.js because eager `--prepare all` preparation includes the MathJax SVG
-adapter. For a document without PDF mathematics, ordinary lazy `pdk pdf`
-preparation lets you omit `node` or `nodejs`.
+Install the native renderer libraries for the current platform. Prodockit
+prepares Node.js alongside MathJax.
 
 === ":material-apple: macOS"
 
     ``` bash
-    brew install pango node
+    brew install pango
     export DYLD_FALLBACK_LIBRARY_PATH="$(brew --prefix)/lib"
     ```
 
@@ -1304,28 +1302,15 @@ preparation lets you omit `node` or `nodejs`.
     install Pango or MSYS2 and do not change `PATH`, the registry, or
     `WEASYPRINT_DLL_DIRECTORIES`.
 
-    ``` powershell
-    winget install OpenJS.NodeJS.LTS
-    ```
-
-    Close and reopen PowerShell, return to the project, and reactivate its
-    virtual environment.
-
 === ":material-linux: Linux (Ubuntu)"
 
     ``` bash
     sudo apt update
-    sudo apt install -y libpango-1.0-0 libpangoft2-1.0-0 libharfbuzz-subset0 nodejs
+    sudo apt install -y libpango-1.0-0 libpangoft2-1.0-0 libharfbuzz-subset0
     ```
 
     `libharfbuzz-subset0` does not exist on older releases. Upgrade the
     distribution rather than substituting an unqualified package.
-
-When PDF mathematics is enabled, verify Node.js after installation:
-
-``` bash
-node --version
-```
 
 ////
 

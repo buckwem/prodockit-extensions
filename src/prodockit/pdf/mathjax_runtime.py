@@ -159,6 +159,9 @@ def probe_runtime(
 class MathJaxProvider:
     """Resolve and verify the official prebuilt MathJax 4 distribution."""
 
+    def __init__(self, *, node: str | None = None) -> None:
+        self.node = node
+
     def resolve(
         self, policy: ComponentPolicy, environment: RuntimeEnvironment
     ) -> ArtifactDescriptor:
@@ -205,7 +208,7 @@ class MathJaxProvider:
     def probe(self, descriptor: ArtifactDescriptor, runtime: Path) -> None:
         if descriptor.version != MATHJAX_VERSION:
             raise RuntimeStoreError("refusing to probe an unsupported MathJax runtime")
-        probe_runtime(runtime)
+        probe_runtime(runtime, node=self.node)
 
 
 __all__ = [

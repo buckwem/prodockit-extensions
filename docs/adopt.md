@@ -83,9 +83,9 @@ ship the component file with both enabled.
 
 When either option is selected, Adoption records that choice and configures the
 project without installing its renderer. `pdk pdf` transparently prepares and
-verifies the selected project-local runtime on first use. Mermaid is Python-only;
-PDF mathematics requires Node.js on `PATH`, installed separately with the
-operating-system package manager, but does not require npm.
+verifies the selected project-local runtime on first use. Mermaid is Python-only.
+MathJax preparation includes the pinned Node.js runtime and requires no npm
+installation.
 
 The command never commits, pushes, changes a remote, or writes editor settings.
 

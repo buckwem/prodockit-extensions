@@ -78,6 +78,7 @@ _ALL_RUNTIME_FILES = {
     "src/prodockit/__init__.py",
     "src/prodockit/__main__.py",
     "src/prodockit/cli.py",
+    "src/prodockit/inventory.py",
     # Portable commands share the CLI entry point used by every wheel consumer.
     "src/prodockit/portable/__init__.py",
     "src/prodockit/portable/cli.py",
@@ -172,6 +173,8 @@ _COMPONENT_FILES: dict[str, frozenset[str]] = {
     "tools/_diagnostics_repair_acceptance_driver.py": frozenset({"diagnostics"}),
     "tools/diagnostics_repair_acceptance.py": frozenset({"diagnostics"}),
     "tools/check_shared_file_wheel.py": frozenset({"pdf"}),
+    "tools/build_standalone_weasyprint.py": frozenset({"pdf"}),
+    "tools/qualify_standalone_weasyprint.py": frozenset({"pdf"}),
     "tools/pdf_from_site_acceptance.py": frozenset({"pdf"}),
     "tools/pdf_runtime_g4_acceptance.py": frozenset({"pdf"}),
     "tools/pdf_runtime_g5_acceptance.py": frozenset({"pdf"}),

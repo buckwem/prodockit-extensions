@@ -174,7 +174,7 @@ Do not add `[project.markdown_extensions."prodockit.pdf"]` to `zensical.toml`:
 === ":material-apple: macOS"
 
     ```bash
-    brew install pango node
+    brew install pango
     export DYLD_FALLBACK_LIBRARY_PATH="$(brew --prefix)/lib"
     pdk pdf --prepare all
     ```
@@ -182,8 +182,6 @@ Do not add `[project.markdown_extensions."prodockit.pdf"]` to `zensical.toml`:
 === ":fontawesome-brands-windows: Windows x64"
 
     ```powershell
-    winget install OpenJS.NodeJS.LTS
-    # Close and reopen PowerShell, then reactivate the project environment.
     pdk pdf --prepare all
     ```
 
@@ -191,7 +189,7 @@ Do not add `[project.markdown_extensions."prodockit.pdf"]` to `zensical.toml`:
 
     ```bash
     sudo apt update
-    sudo apt install -y libpango-1.0-0 libpangoft2-1.0-0 libharfbuzz-subset0 nodejs
+    sudo apt install -y libpango-1.0-0 libpangoft2-1.0-0 libharfbuzz-subset0
     pdk pdf --prepare all
     ```
 
@@ -206,9 +204,9 @@ On first use, `pdk pdf --prepare all` makes these changes:
   downloads the PDF tools into the project's `.prodockit/cache/pdf/` directory.
   A later run reuses the prepared files and cache when they are current.
 
-`--prepare all` does not build a PDF or install host software such as Pango
-or Node.js; the platform command above installs those prerequisites. Review
-the project-file changes with `git status` before committing them.
+`--prepare all` prepares the PDF cache, including Node.js for MathJax. The
+platform commands above install any required host Pango libraries. Review the
+project-file changes with `git status` before committing them.
 
 ////
 

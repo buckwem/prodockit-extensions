@@ -196,8 +196,8 @@ to force preparation before a build.
 
 The first PDF build downloads and verifies project-local Pandoc, fonts,
 Mermaid and MathJax as needed. Windows x64 also uses a project-local
-WeasyPrint runtime. Mermaid needs no Node.js, npm or browser; MathJax currently
-requires Node.js on `PATH`, but does not use npm or `node_modules`. On macOS
+WeasyPrint runtime. MathJax preparation includes a pinned Node.js executable.
+Neither renderer needs npm, `node_modules` or a browser. On macOS
 and Linux, system-backed WeasyPrint still needs the documented native
 libraries. Adopt reports those genuine prerequisites without installing them.
 

@@ -1715,6 +1715,8 @@ def test_used_maths_prepares_project_mathjax_and_passes_cached_runtime(
     monkeypatch.setattr(config, "prepare_runtime_components", prepare)
     monkeypatch.setattr(config, "mathjax_component_root", lambda path: path / "MathJax")
     monkeypatch.setattr(config, "mathjax_adapter_path", lambda: Path("adapter.cjs"))
+    node = root / "managed node" / "node"
+    monkeypatch.setattr(config, "cached_node", lambda *_args: node)
     monkeypatch.setattr(
         config, "build_pdf", lambda _pages, _output_path, **kwargs: captured.update(kwargs)
     )
@@ -1724,4 +1726,5 @@ def test_used_maths_prepares_project_mathjax_and_passes_cached_runtime(
     assert prepared == [("mathjax",)]
     assert captured["tex2svg_script"] == "adapter.cjs"
     assert captured["mathjax_runtime"] == str(cached / "MathJax")
+    assert captured["node_executable"] == str(node)
     assert captured["mathjax_available"] is True

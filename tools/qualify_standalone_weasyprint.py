@@ -1,0 +1,155 @@
+#!/usr/bin/env python3
+# Copyright (c) 2026 Mark Buckwell and contributors
+# SPDX-License-Identifier: MIT
+
+"""Qualify the installed Prodockit wheel on a clean Linux or macOS guest."""
+
+from __future__ import annotations
+
+import argparse
+import ctypes
+import importlib.util
+import json
+import os
+import platform
+import shutil
+import subprocess
+from pathlib import Path
+
+from pypdf import PdfReader
+
+from prodockit.pdf.node_runtime import cached_node
+from prodockit.pdf.runtime_config import ComponentPolicy
+from prodockit.pdf.runtime_prepare import current_runtime_environment
+from prodockit.pdf.runtime_store import RuntimeStore
+from prodockit.pdf.weasyprint_runtime import unix_weasyprint_provider
+
+LIBRARIES = {
+    "Linux": ("libpango-1.0.so.0", "libharfbuzz.so.0", "libfontconfig.so.1"),
+    "Darwin": ("libpango-1.0.dylib", "libharfbuzz.0.dylib", "libfontconfig.1.dylib"),
+}
+
+CONFIG = """[project]
+site_name = "Standalone PDF qualification"
+nav = ["index.md"]
+
+[project.markdown_extensions.pymdownx.arithmatex]
+generic = true
+
+[project.extra]
+pdf_math_dir = "formulae"
+"""
+
+MARKDOWN = r"""# Standalone PDF qualification
+
+This PDF exercises inline maths $\sqrt{x^2+1}$.
+
+$$
+\int_0^1 x^2\,dx = \frac{1}{3}
+$$
+"""
+
+
+def require_clean_guest() -> None:
+    if platform.system() not in LIBRARIES or os.geteuid() == 0:
+        raise ValueError("run as an unprivileged user on Linux or macOS")
+    if shutil.which("node") or importlib.util.find_spec("weasyprint"):
+        raise ValueError("the test environment already exposes Node.js or Python WeasyPrint")
+    if os.environ.get("SUDO_UID"):
+        raise ValueError("run directly as the test user")
+    for library in LIBRARIES[platform.system()]:
+        try:
+            ctypes.CDLL(library)
+        except OSError:
+            continue
+        raise ValueError(f"the host dynamic loader can already load {library}")
+
+
+def verify_inventory(bundle: Path) -> None:
+    """Require reviewed component coverage for shipped native binaries."""
+    data = json.loads((bundle / "inventory.json").read_text(encoding="utf-8"))
+    if not isinstance(data, list) or not data:
+        raise ValueError("the runtime is missing its component inventory")
+    covered = set()
+    for component in data:
+        name = component.get("name", "Unnamed component")
+        if not component.get("version") or not component.get("licenses"):
+            raise ValueError(f"{name} lacks a version or licence")
+        notices = [
+            item["value"]
+            for item in component.get("properties", [])
+            if item.get("name") == "prodockit:licence-notice"
+        ]
+        for notice in notices:
+            path = (bundle / notice).resolve()
+            if not path.is_relative_to(bundle.resolve()) or not path.is_file():
+                raise ValueError(f"{name} refers to a missing or external licence notice")
+        if not notices:
+            raise ValueError(f"{name} has no bundled licence notice")
+        for item in component.get("evidence", {}).get("occurrences", []):
+            path = (bundle / item["location"]).resolve()
+            if not path.is_relative_to(bundle.resolve()) or not path.is_file():
+                raise ValueError(f"{name} refers to a missing or external file")
+            covered.add(path)
+    native = {bundle / "renderer", *bundle.glob("fonts/*.ttf"), *bundle.glob("fonts/*.otf")}
+    for path in (bundle / "_internal").rglob("*"):
+        if path.is_file() and (
+            path.suffix in {".so", ".dylib"} or ".so." in path.name or path.name == "Python"
+        ):
+            native.add(path)
+    missing = sorted(
+        str(path.relative_to(bundle)) for path in native if path.resolve() not in covered
+    )
+    if missing:
+        raise ValueError("inventory has no owner for: " + ", ".join(missing))
+
+
+def qualify(root: Path) -> None:
+    require_clean_guest()
+    environment = current_runtime_environment()
+    provider = unix_weasyprint_provider(environment)
+    if provider is None:
+        raise ValueError("the installed wheel has no standalone bundle for this host")
+    descriptor = provider.resolve(ComponentPolicy("supported"), environment)
+    root.mkdir()
+    docs = root / "docs"
+    docs.mkdir()
+    (root / "zensical.toml").write_text(CONFIG, encoding="utf-8")
+    (docs / "index.md").write_text(MARKDOWN, encoding="utf-8")
+    subprocess.run(["zensical", "build", "--strict"], cwd=root, check=True)
+    subprocess.run(["pdk", "pdf"], cwd=root, check=True)
+
+    output = docs / "site_documentation.pdf"
+    document = PdfReader(output)
+    text = "\n".join(page.extract_text() for page in document.pages)
+    if "Standalone PDF qualification" not in text or "exercises inline maths" not in text:
+        raise ValueError("the qualification document is missing from the generated PDF")
+    formulae = sorted((root / "formulae").glob("formula_*.svg"))
+    if len(formulae) != 2 or any(
+        "<path" not in path.read_text(encoding="utf-8") for path in formulae
+    ):
+        raise ValueError("expected two rendered MathJax SVGs")
+    store = RuntimeStore(root)
+    renderer = store.active_for(descriptor)
+    if renderer is None or cached_node(store, environment) is None:
+        raise ValueError("the expected managed WeasyPrint and Node.js caches were not activated")
+    verify_inventory(renderer.path / "weasyprint")
+    report = subprocess.check_output(["pdk", "--sbom"], cwd=root, encoding="utf-8")
+    (root / "qualification.cdx.json").write_text(report, encoding="utf-8")
+    require_clean_guest()
+    print(f"Qualified {descriptor.sha256} on {platform.platform()}")
+    print(output)
+
+
+def main() -> None:
+    parser = argparse.ArgumentParser(description=__doc__)
+    parser.add_argument("new_project_directory", type=Path)
+    args = parser.parse_args()
+    try:
+        qualify(args.new_project_directory.resolve())
+    except (OSError, ValueError, subprocess.SubprocessError) as error:
+        parser.exit(1, f"{error}\n")
+
+
+if __name__ == "__main__":
+    main()

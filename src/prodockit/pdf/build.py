@@ -228,6 +228,7 @@ def build_pdf(
     math_dir: str | None = None,
     tex2svg_script: str = "",
     mathjax_runtime: str = "",
+    node_executable: str = "node",
     include_table_of_contents: bool = True,
     table_of_contents_title: str = "Table of Contents",
     include_index: bool = False,
@@ -530,6 +531,7 @@ def build_pdf(
                     math_dir=math_dir or resolved_work_dir,
                     tex2svg_script=tex2svg_script,
                     mathjax_runtime=mathjax_runtime,
+                    node_executable=node_executable,
                 )
             )
 

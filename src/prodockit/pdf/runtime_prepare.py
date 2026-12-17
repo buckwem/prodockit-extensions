@@ -86,11 +86,15 @@ def default_runtime_providers(
         "mermaid": MermaidProvider(),
         "pandoc": PandocProvider(),
     }
-    if environment.system != "windows":
-        return providers
-    from prodockit.pdf.weasyprint_runtime import WindowsWeasyPrintProvider
+    from prodockit.pdf.weasyprint_runtime import (
+        WindowsWeasyPrintProvider,
+        unix_weasyprint_provider,
+    )
 
-    providers["weasyprint"] = WindowsWeasyPrintProvider()
+    if environment.system == "windows":
+        providers["weasyprint"] = WindowsWeasyPrintProvider()
+    elif (provider := unix_weasyprint_provider(environment)) is not None:
+        providers["weasyprint"] = provider
     return providers
 
 
@@ -158,6 +162,12 @@ def prepare_runtime_components(
                 f"the {component} provider returned incompatible environment identity "
                 f"{descriptor.environment_identity!r}"
             )
+        if component == "mathjax" and providers is None:
+            from prodockit.pdf.mathjax_runtime import MathJaxProvider
+            from prodockit.pdf.node_runtime import prepare_node
+
+            node = prepare_node(store, runtime_environment)
+            provider = MathJaxProvider(node=str(node))
         results.append(
             store.prepare(
                 descriptor,
@@ -168,16 +178,23 @@ def prepare_runtime_components(
     return tuple(results)
 
 
+def standalone_weasyprint_available(environment: RuntimeEnvironment | None = None) -> bool:
+    from prodockit.pdf.weasyprint_runtime import unix_weasyprint_provider
+
+    selected = environment or current_runtime_environment()
+    return selected.system == "windows" or unix_weasyprint_provider(selected) is not None
+
+
 def prepare_windows_weasyprint_runtime(
     config_file: str | Path,
     *,
     providers: Mapping[str, RuntimeProvider] | None = None,
     environment: RuntimeEnvironment | None = None,
 ) -> PreparationResult | None:
-    """Prepare Windows x64 WeasyPrint; other platforms keep their system CLI."""
+    """Prepare the release bundle when one is published for the current host."""
 
     runtime_environment = environment or current_runtime_environment()
-    if runtime_environment.system != "windows":
+    if not standalone_weasyprint_available(runtime_environment):
         return None
     prepared = prepare_runtime_components(
         config_file,

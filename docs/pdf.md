@@ -171,8 +171,9 @@ and turns diagrams into static SVG before \index{Pandoc} assembles the
 document. It needs no Node.js, npm, browser, MSYS2 or virtual-environment
 package installation.
 
-TeX maths uses a verified project-local MathJax 4 distribution. Its adapter
-currently requires Node.js on `PATH`, but it needs no npm package installation.
+TeX maths uses a verified project-local MathJax 4 distribution and a pinned
+Node.js runtime. Prodockit runs the cached Node executable directly on supported
+platforms. An explicitly configured legacy adapter uses Node.js on `PATH`.
 Both renderers are prepared transparently only when the built content uses
 them. Prepare them in advance when required:
 
@@ -695,9 +696,9 @@ Repeat the platform-appropriate check before retrying `prodockit pdf`.
 ### A diagram or formula remains as source {: #pdf-unrendered-source }
 
 Run `pdk pdf --prepare mermaid` or `pdk pdf --prepare mathjax` to validate or
-repair the relevant project cache, then rebuild. MathJax also requires Node.js
-on `PATH`; neither renderer requires npm, Puppeteer, Chrome/Chromium or MSYS2
-in production.
+repair the relevant project cache, then rebuild. Preparing MathJax also
+prepares Node.js. Both renderers work without npm, Puppeteer, Chrome/Chromium
+or MSYS2.
 
 Browser-level website checks are test-only. Configure website mathematics
 using Zensical's own authoring instructions rather than the private PDF cache.
@@ -717,3 +718,24 @@ for the confirmed limitations this shapes in `prodockit.pdf.html`/`.lua`/
 
 For supported tool versions, platforms, and the pre-1.0 stability boundary,
 see [Support and compatibility](about/support.md).
+
+### Inspect runtime licences and components
+
+Run `pdk --license` for a readable licence inventory or write a CycloneDX 1.6
+JSON bill of materials with `pdk --sbom > prodockit.cdx.json`. Both commands
+inspect the current Python environment and the managed runtime metadata
+without downloading anything. Run them from the project root to include
+metadata from its prepared standalone renderer.
+
+The report marks the inventory as incomplete where upstream bundles or
+installed packages lack a complete component and licence inventory. A
+missing licence entry means the metadata is unavailable.
+
+For release maintainers, the standalone WeasyPrint bundle builder takes a
+reviewed CycloneDX component list with `--inventory`. A release that ships a
+standalone renderer includes `src/prodockit/pdf/weasyprint_bundles.json` in
+its wheel. The manifest maps keys such as `linux-x86_64` and `darwin-arm64`
+to the published archive's `url`, `sha256` and byte `size`. Prodockit
+selects that archive automatically for both `pdk pdf` and
+`pdk pdf --prepare weasyprint`. Enter a platform in the manifest after
+qualifying its archive on a clean system.

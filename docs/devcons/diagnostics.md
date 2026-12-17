@@ -130,7 +130,8 @@ project-local cache and runs a real fresh-process render probe without
 downloading or changing it. A clean missing cache is explicitly deferred to
 the first PDF build; an incompatible or corrupt cache points to
 `pdk pdf --prepare mermaid` or `pdk pdf --prepare mathjax`. Mermaid requires
-only its reviewed Python wheels; MathJax additionally requires Node.js on `PATH`.
+only its reviewed Python wheels. For the standard MathJax adapter,
+`renderer.node` reports the managed Node.js executable and version.
 Neither production path uses npm, Puppeteer or a browser.
 If `project.extra.pdf_tex2svg_script` explicitly selects a legacy MathJax
 script, `renderer.mathjax` probes that script instead and reports its selected

@@ -35,6 +35,7 @@ from prodockit.pdf.mathjax_runtime import MathJaxProvider, node_install_guidance
 from prodockit.pdf.mathjax_runtime import probe_runtime as probe_mathjax_runtime
 from prodockit.pdf.mermaid_runtime import MermaidProvider
 from prodockit.pdf.mermaid_runtime import probe_runtime as probe_mermaid_runtime
+from prodockit.pdf.node_runtime import NODE_VERSION, cached_node
 from prodockit.pdf.pandoc_runtime import PandocProvider
 from prodockit.pdf.pandoc_runtime import probe_runtime as probe_pandoc_runtime
 from prodockit.pdf.python_requirements import (
@@ -43,9 +44,17 @@ from prodockit.pdf.python_requirements import (
     pdf_python_requirements_prepared,
 )
 from prodockit.pdf.runtime_config import PDF_SETTING_PATHS, load_pdf_runtime_config
-from prodockit.pdf.runtime_prepare import RuntimeProvider, current_runtime_environment
+from prodockit.pdf.runtime_prepare import (
+    RuntimeProvider,
+    current_runtime_environment,
+    standalone_weasyprint_available,
+)
 from prodockit.pdf.runtime_store import RuntimeStore
-from prodockit.pdf.weasyprint_runtime import WindowsWeasyPrintProvider, probe_runtime
+from prodockit.pdf.weasyprint_runtime import (
+    WindowsWeasyPrintProvider,
+    probe_runtime,
+    unix_weasyprint_provider,
+)
 from prodockit.pins import (
     DEFAULT_PACKAGES,
     TESTED_VERSIONS,
@@ -3149,13 +3158,17 @@ def _project_cached_runtime_check(
                 "deferred": deferred,
             },
         )
+    node = None
     try:
         if component == "pandoc":
             version = probe_pandoc_runtime(active.path, environment)
         elif component == "fonts":
             version = probe_font_runtime(active.path)
         elif component == "mathjax":
-            version = probe_mathjax_runtime(active.path)
+            node = cached_node(store, environment)
+            if node is None:
+                raise ValueError("Run `pdk pdf --prepare mathjax` to prepare managed Node.js.")
+            version = probe_mathjax_runtime(active.path, node=str(node))
         else:
             probe_mermaid_runtime(active.path)
             version = active.version
@@ -3187,6 +3200,7 @@ def _project_cached_runtime_check(
             "path": _display_path(active.path, root),
             "version": version,
             "sha256": active.sha256,
+            **({"node_path": _display_path(node, root)} if node is not None else {}),
         },
     )
 
@@ -3232,7 +3246,7 @@ def _windows_cached_weasyprint_check(
     required: bool,
 ) -> DiagnosticResult:
     environment = current_runtime_environment()
-    if environment.architecture in {"arm64", "aarch64"}:
+    if environment.system == "windows" and environment.architecture in {"arm64", "aarch64"}:
         return DiagnosticResult(
             "renderer.weasyprint",
             "Rendering toolchain",
@@ -3255,9 +3269,8 @@ def _windows_cached_weasyprint_check(
         policy = load_pdf_runtime_config(
             config.path if config is not None else root / "zensical.toml"
         ).policy_for("weasyprint")
-        descriptor = WindowsWeasyPrintProvider().resolve(
-            policy, environment
-        )
+        provider = unix_weasyprint_provider(environment) or WindowsWeasyPrintProvider()
+        descriptor = provider.resolve(policy, environment)
         store = RuntimeStore(root)
         active = store.active_for(descriptor)
         incompatible = store.active("weasyprint") if active is None else None
@@ -3540,7 +3553,7 @@ def _renderer_checks(
 
     checks.append(
         _windows_cached_weasyprint_check(config, root, required=pdf_required)
-        if sys.platform == "win32"
+        if sys.platform == "win32" or standalone_weasyprint_available()
         else _system_weasyprint_check(
             root,
             required=pdf_required,
@@ -3550,31 +3563,36 @@ def _renderer_checks(
         )
     )
 
-    node = _tool_result(
-        "renderer.node",
-        "Node",
-        "node",
-        root=root,
-        required=local_maths_required and not mathjax_deferred,
-        timeout_retries=1 if sys.platform == "win32" else 0,
-    )
-    if mathjax_deferred and node.status != "pass":
+    node_path = mathjax.data.get("node_path")
+    if mathjax.data.get("backend") == "explicit-script":
+        node = _tool_result(
+            "renderer.node",
+            "Node",
+            "node",
+            root=root,
+            required=local_maths_required,
+            timeout_retries=1 if sys.platform == "win32" else 0,
+        )
+    else:
         node = DiagnosticResult(
             "renderer.node",
             "Rendering toolchain",
-            "warn",
-            "Node will be checked on first MathJax use",
-            (
-                "PDF maths requires Node.js on PATH; pdk boot and pdk adopt do not "
-                "install this optional host prerequisite.",
-                f"{node_install_guidance()} Verify with `node --version`, then run "
-                "`pdk pdf` or `pdk pdf --prepare mathjax`. No npm packages, "
-                "node_modules, browser or MSYS2 are required.",
-            ),
+            "pass"
+            if node_path
+            else "fail"
+            if local_maths_required and not mathjax_deferred
+            else "warn",
+            f"Managed Node.js {NODE_VERSION} is healthy"
+            if node_path
+            else "Managed Node.js has not passed the MathJax health check",
+            (f"path: {node_path}",)
+            if node_path
+            else ("Run `pdk pdf --prepare mathjax` or let the next maths build prepare Node.js.",),
             {
-                **node.data,
-                "required": True,
-                "deferred": True,
+                "required": local_maths_required,
+                "deferred": mathjax_deferred,
+                "path": node_path,
+                "version": NODE_VERSION if node_path else None,
             },
         )
     checks.extend((node, mermaid, mathjax))

@@ -476,10 +476,8 @@ Both default to **No** for a new site. Existing installations or saved choices
 may already enable them; check before accepting.
 
 Adopt records the selection without installing a renderer. The first `pdk pdf`
-prepares the selected project-local cache. Mermaid needs only Python; PDF
-mathematics also needs Node.js on `PATH`, installed separately, but not npm.
-The optional installation steps in Stage 6 prepare those requirements when
-this machine will generate PDFs locally.
+prepares the selected project-local cache, including Node.js when the PDF uses
+MathJax. Stage 6 covers the remaining requirements for local PDFs.
 
 ////
 
@@ -688,40 +686,25 @@ Complete this step only when this machine will generate PDFs locally. Skip it
 for website-only work and on Windows ARM64, where the GitLab pipeline generates
 the PDFs.
 
-A PDF containing mathematics needs both Pango and Node.js on macOS or Ubuntu;
-the supported Windows x64 PDF runtime needs only Node.js:
+Local PDFs use host Pango on macOS and Ubuntu. Windows x64 uses the
+standalone renderer.
 
 === ":material-apple: macOS"
 
     ```bash
-    brew install pango node
+    brew install pango
     export DYLD_FALLBACK_LIBRARY_PATH="$(brew --prefix)/lib"
     ```
-
-=== ":fontawesome-brands-windows: Windows x64"
-
-    ```powershell
-    winget install OpenJS.NodeJS.LTS
-    ```
-
-    Close and reopen PowerShell, return to the project, and reactivate its
-    virtual environment.
 
 === ":material-linux: Linux (Ubuntu)"
 
     ```bash
     sudo apt update
-    sudo apt install -y libpango-1.0-0 libpangoft2-1.0-0 libharfbuzz-subset0 nodejs
+    sudo apt install -y libpango-1.0-0 libpangoft2-1.0-0 libharfbuzz-subset0
     ```
 
-For a PDF without mathematics, omit `node` or `nodejs`. Verify Node when it is
-needed:
-
-```bash
-node --version
-```
-
-No npm packages, browser or MSYS2 installation is required.
+Prodockit prepares Node.js when PDF maths needs it. No npm packages, browser
+or MSYS2 installation is required.
 
 ////
 
