@@ -372,7 +372,6 @@ See \\ref{installation} and \\autoref{map}.
 {% endif %}
 """,
         docs / "guide/install.md": """{{ pdk_heading_counter_reset(page) }}
-
 {{ pdk_reference_style() }}
 
 # Guide

@@ -2147,7 +2147,8 @@ def test_portable_heading_counter_and_native_styling_match(
     source = root / "docs/guide/install.md"
     source.write_text(
         ("---\nis_appendix: true\n---\n\n" if appendix else "")
-        + "{{ heading_counter_reset(page) }}\n\n"
+        + "{{ pdk_glossary_style() }}\n"
+        + "{{ heading_counter_reset(page) }}\n"
         + "{{ pdk_reference_style() }}\n\n"
         + "`{% raw %}{{ pdk_heading_counter_reset(page) }}{% endraw %}`\n\n"
         + source.read_text(encoding="utf-8"),
@@ -2182,7 +2183,12 @@ macros.prescan = forbidden
     assert [node.get_text() for node in portable.select("article > style")] == normal_styles
     assert portable.find("code", string="{{ pdk_heading_counter_reset(page) }}") is not None
     generated = (prepared.config.parent / "docs/guide/install.md").read_text(encoding="utf-8")
+    assert "{{ pdk_glossary_style() }}" in generated
     assert "{{ pdk_reference_style() }}" in generated
+    spans = read_manifest(prepared.manifest)["pages"]["guide/install.md"]["source_map"]
+    span, = [item for item in spans if item["kind"] == "heading-counter-style"]
+    begin, end = span["source_start"]["offset"], span["source_end"]["offset"]
+    assert originals[source].decode("utf-8")[begin:end] == "{{ heading_counter_reset(page) }}\n"
     assert "{{ heading_counter_reset(page) }}" not in generated
     assert read_manifest(prepared.manifest)["generated_hashes"]["macros.py"]
     assert all(path.read_bytes() == data for path, data in originals.items())

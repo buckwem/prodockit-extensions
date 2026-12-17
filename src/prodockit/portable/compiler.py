@@ -452,10 +452,19 @@ def scan(
             top_level = token.level == 1 and paragraph
             raw = text[start:end]
             if start in macro_calls:
-                if not top_level or "\n" in raw.rstrip("\n"):
+                if not top_level:
                     raise _error(page, start, "put portable styling calls in a top-level paragraph")
-                if macro_calls.pop(start) in macros.HEADING_NAMES:
-                    page.edits.append(Edit(start, end, "heading-counter-style", ""))
+                offset = start
+                for line in raw.splitlines(keepends=True):
+                    call_name = macro_calls.pop(offset, None)
+                    if call_name is None:
+                        raise _error(
+                            page, offset, "put portable styling calls in a top-level paragraph"
+                        )
+                    next_offset = offset + len(line)
+                    if call_name in macros.HEADING_NAMES:
+                        page.edits.append(Edit(offset, next_offset, "heading-counter-style", ""))
+                    offset = next_offset
                 continue
             children = token.children or []
             for child in children:

@@ -196,7 +196,8 @@ the same numbering plan as portable references. With website numbering
 enabled, use continuous numbering, explicit navigation and the default
 `is_appendix` flag. The reference, acronym, glossary and festive styling
 calls still run through native Zensical macros when used in their own
-top-level paragraphs. Use a Jinja raw block inside code to show a literal
+top-level paragraphs. Put each call on its own line. Consecutive styling
+calls can share a paragraph. Use a Jinja raw block inside code to show a literal
 template example.
 
 Portable preparation selects `if`, `elif` and `else` branches before
