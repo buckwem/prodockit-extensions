@@ -445,7 +445,7 @@ route shown by each check in \ref{tab-first-site-diagnostic-corrections}:
 | Diagnostic finding | Where to correct it |
 | --- | --- |
 | Starter site title, example website address, or missing repository link | Run `pdk adopt --apply` and answer the final questions. If an existing remote has changed, use `pdk sync-repo --create-readme`. |
-| Missing PDF libraries, fonts, or renderer prerequisites | Let `pdk pdf` prepare project-local runtimes on first use, or run `pdk pdf --prepare COMPONENT`. Install only a specifically reported host prerequisite such as Node or macOS/Linux Pango. |
+| Missing PDF libraries, fonts, or renderer prerequisites | Let `pdk pdf` prepare project-local runtimes on first use, or run `pdk pdf --prepare COMPONENT`. If diagnostics specifically reports missing Pango on macOS or Linux, follow its guidance for that platform. |
 | Missing ignore rules for local or generated files | Run `pdk adopt --apply` for the baseline rules. Custom output paths need matching ignore rules. |
 | Generated files already tracked by Git | Review them before removing them from Git tracking, retaining local copies. Ignore rules alone do not fix this; diagnostics never deletes files. |
 | A stock workflow installs only Zensical | Run `pdk adopt --apply` to review its repair. |
