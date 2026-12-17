@@ -120,6 +120,7 @@ jobs:
           useradd --create-home pdfcheck
       - uses: actions/checkout@v5
       - name: Build and qualify the installed wheel as an unprivileged user
+        id: qualify
         run: |
           output="$RUNNER_TEMP/standalone-pdf"
           install -d -o pdfcheck -g pdfcheck "$output"
@@ -132,13 +133,17 @@ jobs:
             python -m pip install wheel/*.whl pypdf
             python "$2/tools/qualify_standalone_weasyprint.py" "$output/project"
           ' sh "$output" "$GITHUB_WORKSPACE"
+          evidence="$output/evidence"
+          install -d "$evidence"
+          install -m 644 "$output/project/docs/site_documentation.pdf" \
+            "$output/project/qualification.cdx.json" \
+            "$output/project/qualification-licences.tsv" "$evidence"
+          echo "evidence=$evidence" >> "$GITHUB_OUTPUT"
       - uses: actions/upload-artifact@v4
         with:
           name: standalone-linux-${{ matrix.architecture }}
-          path: |
-            ${{ runner.temp }}/standalone-pdf/project/docs/site_documentation.pdf
-            ${{ runner.temp }}/standalone-pdf/project/qualification.*
-            ${{ runner.temp }}/standalone-pdf/project/qualification-licences.tsv
+          path: ${{ steps.qualify.outputs.evidence }}
+          if-no-files-found: error
 
   standalone-macos:
     name: Published bundle on macOS 26 ARM64
@@ -165,3 +170,4 @@ jobs:
             ${{ runner.temp }}/standalone-pdf/docs/site_documentation.pdf
             ${{ runner.temp }}/standalone-pdf/qualification.*
             ${{ runner.temp }}/standalone-pdf/qualification-licences.tsv
+          if-no-files-found: error

@@ -117,8 +117,8 @@ pdk pdf --prepare pandoc --prepare fonts --prepare weasyprint
 
 ### Standalone renderer compatibility {: #pdf-prerequisites }
 
-Prodockit automatically prepares the standalone WeasyPrint renderer for these
-platforms.
+\ref{tab-pdf-standalone-platforms} shows where Prodockit automatically prepares
+the standalone WeasyPrint renderer.
 
 | Platform | Minimum version |
 | --- | --- |
@@ -126,13 +126,17 @@ platforms.
 | macOS ARM64 (Apple Silicon) | macOS 26 |
 | Linux x64 | glibc 2.39 |
 | Linux ARM64 | glibc 2.43 |
+/// table-caption | <
+    attrs: {id: tab-pdf-standalone-platforms}
+
+Standalone WeasyPrint platform requirements
+///
 
 On these systems, the first PDF build prepares the renderer in the project's
 `.prodockit/cache/pdf/` directory. You can prepare and smoke-test it in advance
 with `pdk pdf --prepare weasyprint`.
 
-On other supported macOS and Linux systems, install the host PDF libraries
-for the Python WeasyPrint renderer.
+Use the instructions for your platform if it needs additional PDF libraries.
 
 === ":material-apple: macOS"
 
@@ -143,6 +147,10 @@ for the Python WeasyPrint renderer.
     ```bash
     brew install pango
     ```
+
+=== ":fontawesome-brands-windows: Windows"
+
+    Windows x64 uses the standalone renderer without extra PDF libraries.
 
 === ":material-linux: Linux (Ubuntu)"
 
@@ -687,6 +695,11 @@ library location.
     ```
 
     Use `/usr/local/lib` instead on an Intel Mac.
+
+=== ":fontawesome-brands-windows: Windows"
+
+    Run `pdk pdf --prepare weasyprint` to verify the bundled renderer and its
+    libraries.
 
 === ":material-linux: Linux (Ubuntu)"
 
