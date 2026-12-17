@@ -115,6 +115,7 @@ def test_shared_packaging_and_command_files_select_every_matrix() -> None:
     for path in (
         "pyproject.toml",
         "src/prodockit/cli.py",
+        "src/prodockit/branding.py",
         "src/prodockit/portable/__init__.py",
         "src/prodockit/portable/cli.py",
         "src/prodockit/portable/compiler.py",
