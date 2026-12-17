@@ -48,13 +48,14 @@ set -eu
 bundle=$(CDPATH= cd -- "$(dirname -- "$0")" && pwd)
 {library_environment}
 export FONTCONFIG_FILE="$bundle/fonts.conf"
+export XDG_DATA_HOME="$bundle"
 exec "$bundle/renderer" "$@"
 """
 
 
 FONTCONFIG = """<?xml version="1.0"?>
 <fontconfig>
-  <dir prefix="relative">fonts</dir>
+  <dir prefix="xdg">fonts</dir>
   <cachedir prefix="xdg">fontconfig</cachedir>
 </fontconfig>
 """

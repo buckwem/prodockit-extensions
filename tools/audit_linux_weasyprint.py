@@ -45,7 +45,7 @@ def audit(bundle: Path, evidence: Path) -> None:
     def record(name, version, licences, notices, provenance):
         ref = f"{provenance}:{name}@{version}"
         if ref not in components:
-            notices = sorted(set(path for path in notices if path.is_file()))
+            notices = sorted({path for path in notices if path.is_file()})
             if not notices or not licences:
                 raise ValueError(f"{name} {version} has incomplete licence evidence")
             target = bundle / "licences" / re.sub(r"[^a-zA-Z0-9_.-]", "-", ref)
@@ -55,11 +55,18 @@ def audit(bundle: Path, evidence: Path) -> None:
                 copied = target / f"{index:02d}-{source.name}"
                 shutil.copyfile(source, copied)
                 properties.append(
-                    {"name": "prodockit:licence-notice", "value": copied.relative_to(bundle).as_posix()}
+                    {
+                        "name": "prodockit:licence-notice",
+                        "value": copied.relative_to(bundle).as_posix(),
+                    }
                 )
             components[ref] = {
-                "type": "library", "name": name, "version": version, "bom-ref": ref,
-                "licenses": licences, "properties": properties,
+                "type": "library",
+                "name": name,
+                "version": version,
+                "bom-ref": ref,
+                "licenses": licences,
+                "properties": properties,
             }
         return ref
 
@@ -70,12 +77,15 @@ def audit(bundle: Path, evidence: Path) -> None:
         name = dist.metadata["Name"]
         declared = dist.metadata.get("License-Expression")
         classifiers = (
-            label.rsplit(" :: ", 1)[-1] for label in dist.metadata.get_all("Classifier", [])
+            label.rsplit(" :: ", 1)[-1]
+            for label in dist.metadata.get_all("Classifier", [])
             if label.startswith("License ::") and label != "License :: OSI Approved"
         )
         licences = [{"expression": declared}] if declared else labels(classifiers)
         licences = licences or labels([dist.metadata.get("License", "").strip()])
-        notices = [Path(dist.locate_file(path)) for path in dist.files or () if NOTICE.search(path.name)]
+        notices = [
+            Path(dist.locate_file(path)) for path in dist.files or () if NOTICE.search(path.name)
+        ]
         return record(name, dist.version, licences, notices, "PyPI wheel")
 
     def deb(package):
@@ -87,18 +97,16 @@ def audit(bundle: Path, evidence: Path) -> None:
         if not declared:
             declared = [f"See Ubuntu {name} copyright notice"]
         common = Path("/usr/share/common-licenses")
-        supplements = [common / name for name in re.findall(
-            r"/usr/share/common-licenses/([A-Za-z0-9.-]+)", licence_text
-        )]
+        supplements = [
+            common / name
+            for name in re.findall(r"/usr/share/common-licenses/([A-Za-z0-9.-]+)", licence_text)
+        ]
         return record(name, version, labels(declared), [notice, *supplements], "Ubuntu dpkg")
 
     frozen = CArchiveReader(str(bundle / "renderer")).open_embedded_archive("PYZ.pyz").toc
     wheel_files = {}
     for dist in metadata.distributions():
-        sources = [
-            path for path in dist.files or ()
-            if path.suffix == ".py" or ".so" in path.name
-        ]
+        sources = [path for path in dist.files or () if path.suffix == ".py" or ".so" in path.name]
         code = {".".join(path.with_suffix("").parts).removesuffix(".__init__") for path in sources}
         if code.intersection(frozen):
             wheel(dist)
@@ -106,24 +114,41 @@ def audit(bundle: Path, evidence: Path) -> None:
 
     version = output("dpkg-query", "-W", "-f=${Version}", "python3.10").strip()
     python = record(
-        "CPython", version, [{"license": {"id": "Python-2.0"}}],
-        [Path("/usr/share/doc", package, "copyright") for package in (
-            "python3.10", "libpython3.10-stdlib", "libpython3.10-minimal",
-        )], "Ubuntu dpkg",
+        "CPython",
+        version,
+        [{"license": {"id": "Python-2.0"}}],
+        [
+            Path("/usr/share/doc", package, "copyright")
+            for package in (
+                "python3.10",
+                "libpython3.10-stdlib",
+                "libpython3.10-minimal",
+            )
+        ],
+        "Ubuntu dpkg",
     )
     files[python].add("_internal/base_library.zip")
     files[wheel(metadata.distribution("pyinstaller"))].add("renderer")
     for name, version in (("Inter", "4.1"), ("JetBrainsMono", "2.304")):
         font = record(
-            name, version, [{"license": {"id": "OFL-1.1"}}],
-            [bundle / "fonts" / f"{name}-OFL.txt"], "Prodockit managed fonts",
+            name,
+            version,
+            [{"license": {"id": "OFL-1.1"}}],
+            [bundle / "fonts" / f"{name}-OFL.txt"],
+            "Prodockit managed fonts",
         )
-        files[font].update(path.relative_to(bundle).as_posix() for path in (bundle / "fonts").glob(f"{name}*.ttf"))
+        files[font].update(
+            path.relative_to(bundle).as_posix() for path in (bundle / "fonts").glob(f"{name}*.ttf")
+        )
 
-    native = [bundle / "renderer", *(
-        path for path in (bundle / "_internal").rglob("*")
-        if path.is_file() and ".so" in path.name
-    )]
+    native = [
+        bundle / "renderer",
+        *(
+            path
+            for path in (bundle / "_internal").rglob("*")
+            if path.is_file() and ".so" in path.name
+        ),
+    ]
     for path in sorted(native):
         relative = path.relative_to(bundle).as_posix()
         info = output("readelf", "--file-header", "--version-info", str(path))
@@ -146,7 +171,10 @@ def audit(bundle: Path, evidence: Path) -> None:
                     continue
                 for location in {str(candidate), str(candidate).removeprefix("/usr")}:
                     result = subprocess.run(
-                        ["dpkg-query", "-S", location], text=True, capture_output=True, check=False,
+                        ["dpkg-query", "-S", location],
+                        text=True,
+                        capture_output=True,
+                        check=False,
                     )
                     if result.returncode == 0:
                         owners.update(line.split(": ", 1)[0] for line in result.stdout.splitlines())
@@ -156,7 +184,9 @@ def audit(bundle: Path, evidence: Path) -> None:
         files[ref].add(relative)
 
     for ref, paths in files.items():
-        components[ref]["evidence"] = {"occurrences": [{"location": path} for path in sorted(paths)]}
+        components[ref]["evidence"] = {
+            "occurrences": [{"location": path} for path in sorted(paths)]
+        }
         components[ref]["properties"].extend(
             {"name": "prodockit:file-sha256", "value": f"{path} {digest(bundle / path)}"}
             for path in sorted(paths)
@@ -164,7 +194,9 @@ def audit(bundle: Path, evidence: Path) -> None:
     inventory = [components[ref] for ref in sorted(components)]
     (bundle / "inventory.json").write_text(json.dumps(inventory, indent=2) + "\n", encoding="utf-8")
     evidence.write_text(json.dumps(elf_versions, indent=2) + "\n", encoding="utf-8")
-    print(f"Inventoried {len(inventory)} components and checked {len(elf_versions)} AArch64 ELF files")
+    print(
+        f"Inventoried {len(inventory)} components and checked {len(elf_versions)} AArch64 ELF files"
+    )
 
 
 if __name__ == "__main__":

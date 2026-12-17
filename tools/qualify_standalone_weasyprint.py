@@ -25,7 +25,15 @@ from prodockit.pdf.runtime_store import RuntimeStore
 from prodockit.pdf.weasyprint_runtime import unix_weasyprint_provider
 
 LIBRARIES = {
-    "Linux": ("libpango-1.0.so.0", "libharfbuzz.so.0", "libfontconfig.so.1"),
+    "Linux": (
+        "libglib-2.0.so.0",
+        "libgobject-2.0.so.0",
+        "libpango-1.0.so.0",
+        "libpangoft2-1.0.so.0",
+        "libharfbuzz.so.0",
+        "libharfbuzz-subset.so.0",
+        "libfontconfig.so.1",
+    ),
     "Darwin": ("libpango-1.0.dylib", "libharfbuzz.0.dylib", "libfontconfig.1.dylib"),
 }
 
@@ -157,9 +165,7 @@ def qualify(root: Path, *, multi_page: bool = False) -> None:
     bom = json.loads(report)
     if bom.get("bomFormat") != "CycloneDX" or bom.get("specVersion") != "1.6":
         raise ValueError("expected a CycloneDX 1.6 SBOM")
-    installed = next(
-        (item for item in bom["components"] if item["name"] == "weasyprint"), {}
-    )
+    installed = next((item for item in bom["components"] if item["name"] == "weasyprint"), {})
     if installed.get("components") != inventory:
         raise ValueError("the application SBOM differs from the audited archive inventory")
     licences = subprocess.check_output(["pdk", "--license"], cwd=root, encoding="utf-8")
