@@ -37,6 +37,7 @@ from collections.abc import Callable, Iterable, Mapping
 from typing import Any
 from urllib.parse import urlparse, urlunparse
 
+from prodockit.branding import resolve_branding
 from prodockit.headings import prescan
 from prodockit.project_config import find_project_config, load_project_config
 from prodockit.settings import flatten_nav, reference_style_values, validate_extra_settings
@@ -111,7 +112,7 @@ def _compute_site_word_count(config: dict[str, Any]) -> str:
     return f"{compute_word_count(counted_texts):,}"
 
 
-def _get_repo_url() -> str:
+def _get_repo_url(*, cwd: pathlib.Path | None = None) -> str:
     """Returns the fully-qualified https:// URL for the repo's origin
     remote (converting from `git@host:path.git` SSH syntax if necessary).
     Returns `""` if there's no git remote configured (e.g. the project
@@ -127,6 +128,7 @@ def _get_repo_url() -> str:
             subprocess.check_output(
                 [find("git"), "config", "--get", "remote.origin.url"],
                 stderr=subprocess.DEVNULL,
+                cwd=cwd,
             )
             .decode("utf-8")
             .strip()
@@ -327,6 +329,10 @@ def define_env(env: Any) -> None:
     # Retain old variable names until the Template and User Guide migrations land.
     for name in ("word_count", "repo_url", "applied_release"):
         env.variables[name] = env.variables[f"pdk_{name}"]
+
+    branding = resolve_branding(config, env.variables["pdk_repo_url"])
+    if branding is not None:
+        env.variables.update(branding.variables)
 
     @env.macro  # type: ignore[untyped-decorator]
     def pdk_festive() -> str:

@@ -209,6 +209,34 @@ checkout. Put a `{{ git.short_tag }}` release label in the text of a standalone
 HTML paragraph. A tag change makes an existing generation stale. Use the
 `keep`, `silent` or `strict` undefined policy for portable conditions.
 
+To share branding between normal and portable builds, re-export
+`prodockit.zensical_macros.define_env` and declare the build variables and
+asset replacements in the project configuration. Asset paths are relative
+to the documentation directory. Use `pdk build` or `pdk serve` so Prodockit
+can put the selected files in place before Zensical inventories the
+documentation.
+
+```toml
+[project.extra.pdk_branding.default.variables]
+audience = "public"
+
+[project.extra.pdk_branding.default.assets]
+"assets/brand.svg" = "assets/public.svg"
+
+[project.extra.pdk_branding.hosts."example.net".variables]
+audience = "partner"
+
+[project.extra.pdk_branding.hosts."example.net".assets]
+"assets/brand.svg" = "assets/partner.svg"
+```
+
+A hostname profile overrides the defaults for that hostname and its
+subdomains. Selection checks the CI hostname, the checkout's Git origin
+and the configured repository and site URLs in that order. Selected
+variables are available in conditionals. Portable builds copy the selected
+assets into the generated documentation, and a change in the selected
+profile makes the previous generation stale.
+
 Native admonitions, collapsible details and content tabs can contain ordinary
 Markdown, including nested admonitions, links, inline code and aligned, closed
 SuperFences blocks. Preparation leaves these containers in the Markdown for

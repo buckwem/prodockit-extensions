@@ -318,6 +318,12 @@ nav = [{Home = "index.md"}, {Guide = "guide/install.md"}]
 [project.extra]
 release_ready = true
 
+[project.extra.pdk_branding.default.variables]
+show_mark = true
+
+[project.extra.pdk_branding.default.assets]
+"guide/brand.svg" = "guide/map.svg"
+
 [project.theme]
 font = false
 custom_dir = "theme"
@@ -374,6 +380,10 @@ See \\ref{installation} and \\autoref{map}.
 ## {% if release_ready %}Installation{% else %}Draft installation{% endif %}
 
 Return to \\ref{home} or visit the [guide website](https://example.test/guide).
+
+{% if show_mark %}
+![Project mark](brand.svg)
+{% endif %}
 
 /// steps
     start: 4
@@ -496,6 +506,8 @@ docs/
     guide = Path("guide/install/index.html")
     for site in (project / "site", manifest.parent / "site"):
         rendered = (site / guide).read_bytes()
+        if b'alt="Project mark"' not in rendered or not (site / "guide/brand.svg").is_file():
+            raise AcceptanceError("selected branding asset missing from a build")
         if b"counter-reset: h1-count 0" not in rendered:
             raise AcceptanceError("heading-counter styling missing from a build")
         if b"p.reference + p.reference" not in rendered:

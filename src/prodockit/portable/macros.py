@@ -8,7 +8,7 @@ from __future__ import annotations
 import ast
 import re
 from collections.abc import Callable, Mapping
-from dataclasses import dataclass
+from dataclasses import dataclass, field
 from pathlib import Path
 from typing import Any
 
@@ -157,16 +157,18 @@ class ConditionalContext:
     extra: Mapping[str, Any]
     undefined: str = "keep"
     git_short_tag: str | None = None
+    branding_variables: Mapping[str, Any] = field(default_factory=dict)
 
     @classmethod
     def from_config(
         cls, project: dict[str, Any], extensions: dict[str, dict[str, Any]],
-        *, git_short_tag: str | None = None,
+        *, git_short_tag: str | None = None, branding_variables: Mapping[str, Any] | None = None,
     ) -> ConditionalContext:
         return cls(
             project.get("extra") or {},
             extensions.get(EXTENSION, {}).get("on_undefined", "keep"),
             git_short_tag,
+            branding_variables or {},
         )
 
 
@@ -257,6 +259,7 @@ def conditional_removals(
             if not isinstance(meta, dict):
                 raise PortableError(f"{here}: conditional metadata must be a mapping")
             variables.update(meta)
+            variables.update(context.branding_variables)
             if context.git_short_tag is not None:
                 if "git" in variables:
                     raise PortableError(f"{here}: portable macros require the native git variable")

@@ -2351,6 +2351,67 @@ def test_conditional_diagnostics_keep_original_line(portable_project: Path) -> N
         prepare(str(portable_project))
 
 
+def test_portable_branding_matches_native_and_captures_profile(
+    portable_project: Path, monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    root = portable_project.parent
+    _configure_portable_macros(portable_project)
+    assets = root / "docs/assets"
+    (assets / "default.svg").write_text('<svg xmlns="http://www.w3.org/2000/svg"/>')
+    (assets / "partner.svg").write_text(
+        '<svg xmlns="http://www.w3.org/2000/svg" width="12" height="12"/>'
+    )
+    default_bytes = (assets / "default.svg").read_bytes()
+    (assets / "brand.svg").write_bytes(default_bytes)
+    with portable_project.open("a", encoding="utf-8") as config:
+        config.write("""
+[project.extra.pdk_branding.default.variables]
+audience = "public"
+
+[project.extra.pdk_branding.default.assets]
+"assets/brand.svg" = "assets/default.svg"
+
+[project.extra.pdk_branding.hosts."example.net".variables]
+audience = "partner"
+
+[project.extra.pdk_branding.hosts."example.net".assets]
+"assets/brand.svg" = "assets/partner.svg"
+""")
+    home = root / "docs/index.md"
+    with home.open("a", encoding="utf-8") as source:
+        source.write("""
+{% if audience == "partner" %}
+Partner readers.
+{% else %}
+Public readers.
+{% endif %}
+
+![Brand](assets/brand.svg)
+""")
+    runner = CliRunner()
+    args = ["build", "--clean", "--strict", "-f", str(portable_project)]
+    monkeypatch.setenv("CI_SERVER_HOST", "docs.notexample.net")
+    unbranded = build(str(portable_project))
+    assert "Public readers." in _article(unbranded.site / "index.html").get_text()
+    assert (assets / "brand.svg").read_bytes() == default_bytes
+    monkeypatch.setenv("CI_SERVER_HOST", "git.example.net")
+    with pytest.raises(PortableError, match="portable output is stale"):
+        validate(unbranded, require_receipt=True)
+    prepared = build(str(portable_project))
+    assert "Partner readers." in _article(prepared.site / "index.html").get_text()
+    assert (assets / "brand.svg").read_bytes() == default_bytes
+    ordinary = runner.invoke(main, args)
+    assert ordinary.exit_code == 0, ordinary.output
+    assert _article(root / "site/index.html") == _article(prepared.site / "index.html")
+    assert (root / "site/assets/brand.svg").read_bytes() == (
+        prepared.site / "assets/brand.svg"
+    ).read_bytes() == (assets / "partner.svg").read_bytes()
+    assert (prepared.config.parent / ".inputs/docs/assets/brand.svg").read_bytes() == (
+        assets / "partner.svg"
+    ).read_bytes()
+    validate(prepared, require_receipt=True)
+
+
 def test_portable_refuses_project_macro_initialisation(portable_project: Path) -> None:
     module = _configure_portable_macros(portable_project)
     with module.open("a", encoding="utf-8") as file:

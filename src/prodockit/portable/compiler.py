@@ -723,6 +723,7 @@ def compile_pages(
     inputs: MaterializedInputs,
     pandoc: Path | None = None,
     git_short_tag: str | None = None,
+    branding_variables: dict[str, Any] | None = None,
 ) -> tuple[dict[str, str], dict[str, Any], set[Path]]:
     """Compile the supported slice with explicit ownership and two passes."""
     extensions = (
@@ -732,6 +733,7 @@ def compile_pages(
     caption_options = config.markdown_extensions.get(CAPTION_EXTENSION)
     macro_context = macros.ConditionalContext.from_config(
         config.project, config.markdown_extensions, git_short_tag=git_short_tag,
+        branding_variables=branding_variables,
     )
     pages = {
         source: scan(

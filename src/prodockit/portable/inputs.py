@@ -6,10 +6,12 @@
 from __future__ import annotations
 
 import hashlib
+import json
 from collections.abc import Mapping
 from dataclasses import dataclass
 from pathlib import Path
 
+from prodockit.branding import Branding
 from prodockit.portable import PortableError
 from prodockit.project_config import ProjectConfig
 
@@ -41,14 +43,22 @@ class InputSnapshot:
     snippets: frozenset[Path] = frozenset()
     macro_module: Path | None = None
     git_short_tag: str | None = None
+    branding: Branding | None = None
 
     @property
     def hashes(self) -> dict[str, str]:
         return {str(path): digest(data) for path, data in sorted(self.files.items())}
 
     @property
-    def identity(self) -> tuple[dict[str, str], str | None]:
-        return self.hashes, self.git_short_tag
+    def branding_hash(self) -> str | None:
+        if self.branding is None:
+            return None
+        contents = json.dumps((self.branding.variables, self.branding.assets), sort_keys=True)
+        return digest(contents.encode("utf-8"))
+
+    @property
+    def identity(self) -> tuple[dict[str, str], str | None, str | None]:
+        return self.hashes, self.git_short_tag, self.branding_hash
 
     @property
     def documents(self) -> dict[str, bytes]:

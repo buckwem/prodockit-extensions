@@ -30,6 +30,7 @@ from bs4 import BeautifulSoup
 
 from prodockit import __version__
 from prodockit._zensical_defaults import DOCUMENTED_MARKDOWN_DEFAULTS
+from prodockit.branding import SETTINGS, Branding, resolve_branding
 from prodockit.headings import PREPARED_CAPTION_NUMBER_ATTR, PREPARED_CAPTION_PREFIX
 from prodockit.pdf.site import output_path
 from prodockit.portable import PortableError, macros, snippets
@@ -55,6 +56,7 @@ from prodockit.project_config import (
     load_project_config,
     parse_project_config,
 )
+from prodockit.zensical_macros import _get_repo_url
 
 HEADING_AND_BIBLIOGRAPHY = {"prodockit.headings", "prodockit.refs", "prodockit.bibliography"}
 MIGRATED = HEADING_AND_BIBLIOGRAPHY | set(DEFINITION_EXTENSIONS.values())
@@ -195,6 +197,19 @@ def capture_inputs(config_file: Path) -> InputSnapshot:
             config.root, config.markdown_extensions[macros.EXTENSION], files
         )
     _capture_tree(config.docs_dir, files)
+    branding = None
+    if SETTINGS in config.extra:
+        if macro_module is None:
+            raise PortableError(f"{SETTINGS} requires the standard Prodockit macro module")
+        try:
+            branding = resolve_branding(config.project, _get_repo_url(cwd=config.root))
+        except ValueError as error:
+            raise PortableError(str(error)) from error
+        if branding is not None:
+            for dest, source in branding.assets.items():
+                if config.docs_dir / source not in files:
+                    raise PortableError(f"branding asset does not exist: {source}")
+                files.pop(config.docs_dir / dest, None)
     sources = {
         path.relative_to(config.docs_dir).as_posix(): _decode(path, data)
         for path, data in files.items()
@@ -217,6 +232,7 @@ def capture_inputs(config_file: Path) -> InputSnapshot:
     git_short_tag = macros.capture_git_tag(config.root, sources) if macro_module else None
     macro_context = macros.ConditionalContext.from_config(
         config.project, config.markdown_extensions, git_short_tag=git_short_tag,
+        branding_variables=branding.variables if branding else None,
     )
     for source, text in sources.items():
         page = scan(
@@ -243,13 +259,17 @@ def capture_inputs(config_file: Path) -> InputSnapshot:
         raise PortableError(f"cannot read build input: {error}") from error
     return InputSnapshot(
         config, MappingProxyType(files), theme, frozenset(snippet_paths),
-        macro_module=macro_module, git_short_tag=git_short_tag,
+        macro_module=macro_module, git_short_tag=git_short_tag, branding=branding,
     )
 
 
-def _generated_config(config: ProjectConfig, theme: Path | None) -> dict[str, Any]:
+def _generated_config(
+    config: ProjectConfig, theme: Path | None, branding: Branding | None = None,
+) -> dict[str, Any]:
     project = copy.deepcopy(config.project)
     project.update(docs_dir="docs", site_dir="site")
+    if branding is not None:
+        project["extra"][SETTINGS] = {"default": {"variables": branding.variables}}
     if theme is not None:
         project["theme"]["custom_dir"] = theme.as_posix()
     extensions = copy.deepcopy(config.markdown_extensions)
@@ -295,9 +315,21 @@ def _prepare(snapshot: InputSnapshot, *, pandoc: Path | None = None) -> Prepared
         output, pages, _dependencies = compile_pages(
             config, snapshot.sources, inputs=inputs, pandoc=pandoc,
             git_short_tag=snapshot.git_short_tag,
+            branding_variables=snapshot.branding.variables if snapshot.branding else None,
         )
         (generation / "docs").mkdir()
-        for name, data in snapshot.documents.items():
+        documents = snapshot.documents
+        if snapshot.branding is not None:
+            replacements = {
+                dest: documents[source] for dest, source in snapshot.branding.assets.items()
+            }
+            documents.update(replacements)
+            # The PDF renderer reads source CSS and its linked assets from this view.
+            for name, data in replacements.items():
+                asset = inputs.docs_dir / name
+                asset.parent.mkdir(parents=True, exist_ok=True)
+                asset.write_bytes(data)
+        for name, data in documents.items():
             target = generation / "docs" / name
             target.parent.mkdir(parents=True, exist_ok=True)
             target.write_bytes(output[name].encode("utf-8") if name in output else data)
@@ -307,7 +339,9 @@ def _prepare(snapshot: InputSnapshot, *, pandoc: Path | None = None) -> Prepared
             )
         generated_config = generation / "zensical.toml"
         generated_config.write_bytes(
-            tomlkit.dumps(_generated_config(config, inputs.theme_dir)).encode("utf-8")
+            tomlkit.dumps(
+                _generated_config(config, inputs.theme_dir, snapshot.branding)
+            ).encode("utf-8")
         )
         if snapshot.identity != capture_inputs(config.path).identity:
             raise PortableError(
@@ -321,6 +355,7 @@ def _prepare(snapshot: InputSnapshot, *, pandoc: Path | None = None) -> Prepared
             "original_docs_dir": str(config.docs_dir),
             "input_hashes": snapshot.hashes,
             "git_short_tag": snapshot.git_short_tag,
+            "branding_hash": snapshot.branding_hash,
             "generation": generation.name,
             "toolchain": compiler_toolchain,
             "directory_urls": bool(config.project.get("use_directory_urls", True)),
@@ -371,7 +406,7 @@ def _validate_prepared(prepared: Prepared, *, fresh: bool = True) -> dict[str, A
     validate_inputs(root, manifest)
     if fresh and (
         capture_inputs(Path(manifest["original_config"])).identity
-        != (manifest["input_hashes"], manifest.get("git_short_tag"))
+        != (manifest["input_hashes"], manifest.get("git_short_tag"), manifest.get("branding_hash"))
     ):
         raise PortableError("portable output is stale; prepare and build again")
     return manifest
@@ -672,7 +707,7 @@ def serve(
             process = _start(prepared, address)
         try:
             report(f"Portable preview: http://{address}/ (watching original sources)")
-            rejected: tuple[dict[str, str], str | None] | None = None
+            rejected: tuple[dict[str, str], str | None, str | None] | None = None
             retry_at = 0.0
             last_error = ""
             while True:
