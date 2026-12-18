@@ -49,8 +49,8 @@ using undocumented Zensical Python interfaces.
 
 All three architectures use the completed Zensical site as input to the PDF
 pipeline. They differ in how the PDF runtimes reach the project. Prodockit
-0.100.0 is pursuing the managed approach. The fully bundled distribution is
-being considered for a future release.
+0.100.0 uses managed runtimes on compatible systems. A fully bundled
+distribution is being considered for a future release.
 
 \ref{tab-pdf-runtime-architectures} compares installation, offline use and
 release maintenance.

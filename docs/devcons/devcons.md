@@ -35,8 +35,8 @@ Read these after the public task guides when you need to change the package
 itself:
 
 1. **[Development and code map](development.md)** - install an editable
-   checkout, run the contributor checks, and find the code responsible for a
-   feature.
+   checkout, find the code responsible for a feature, and run the
+   [rendering catalogue tests](development.md#rendering-catalogue-tests).
 2. **[Extension integration](extension-internals.md)** - shared registries,
    cross-page pre-scans, bibliography delegation, index passes, and block
    output contracts.
