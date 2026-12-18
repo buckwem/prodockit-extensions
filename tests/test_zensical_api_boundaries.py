@@ -30,7 +30,7 @@ LEGACY_PAGE_CONTEXT_CONSUMERS = {"_zensical.py", "image_hotspots.py"}
 def _imported_modules(path: Path) -> set[str]:
     tree = ast.parse(path.read_text(encoding="utf-8"), filename=str(path))
     package = ".".join(("prodockit", *path.relative_to(SOURCE).parent.parts))
-    direct_import_module_names = {
+    direct_import_module_names = {"__import__"} | {
         alias.asname or alias.name
         for node in ast.walk(tree)
         if isinstance(node, ast.ImportFrom) and node.module == "importlib"
@@ -59,8 +59,7 @@ def _imported_modules(path: Path) -> set[str]:
             and isinstance(node.args[0], ast.Constant)
             and isinstance(node.args[0].value, str)
             and (
-                (isinstance(node.func, ast.Name)
-                 and node.func.id in direct_import_module_names | {"__import__"})
+                (isinstance(node.func, ast.Name) and node.func.id in direct_import_module_names)
                 or (
                     isinstance(node.func, ast.Attribute)
                     and node.func.attr == "import_module"
@@ -102,6 +101,7 @@ def test_page_context_adapter_is_only_imported_by_legacy_rendering() -> None:
         for path in SOURCE.rglob("*.py")
         if PAGE_CONTEXT_ADAPTER in _imported_modules(path)
     }
-    assert actual <= LEGACY_PAGE_CONTEXT_CONSUMERS, (
-        "Only the legacy Markdown callbacks may import the private page-context adapter."
+    assert actual == LEGACY_PAGE_CONTEXT_CONSUMERS, (
+        "Only the existing legacy consumers may import the private page-context adapter. "
+        "Remove a consumer from the inventory when its dependency is retired."
     )

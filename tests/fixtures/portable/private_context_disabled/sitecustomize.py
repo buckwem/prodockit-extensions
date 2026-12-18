@@ -5,34 +5,42 @@
 
 import sys
 from importlib import import_module
-
-from prodockit import _zensical_page_context
-from prodockit.headings import HeadingsTreeprocessor
+from importlib.util import find_spec
 
 
 def _forbidden(*args, **kwargs):
     raise AssertionError("portable rendering called the legacy Zensical page-context API")
 
 
-_zensical_page_context._rendering_context = _forbidden
-HeadingsTreeprocessor.run = _forbidden
+def _disable_private_context():
+    from prodockit import _zensical_page_context
+    from prodockit.headings import HeadingsTreeprocessor
 
-try:
-    _context = import_module("zensical.extensions.context")
-except ModuleNotFoundError as error:
-    if error.name != "zensical.extensions.context":
-        raise
-else:
-    _preprocessor = getattr(_context, "ContextPreprocessor", None)
-    _original = getattr(_preprocessor, "from_markdown", None)
-    if _original is not None:
-        def _from_markdown(cls, md):
+    _zensical_page_context._rendering_context = _forbidden
+    HeadingsTreeprocessor.run = _forbidden
+
+    try:
+        context = import_module("zensical.extensions.context")
+    except ModuleNotFoundError as error:
+        if error.name != "zensical.extensions.context":
+            raise
+    else:
+        preprocessor = getattr(context, "ContextPreprocessor", None)
+        original = getattr(preprocessor, "from_markdown", None)
+        if original is None:
+            return
+
+        def from_markdown(cls, md):
             caller = sys._getframe(1).f_globals.get("__name__", "")
             if caller == "prodockit" or caller.startswith("prodockit."):
                 _forbidden()
-            return _original(md)
+            return original(md)
 
         # Zensical's native extensions may still use their own renderer state.
-        _preprocessor.from_markdown = classmethod(_from_markdown)
+        preprocessor.from_markdown = classmethod(from_markdown)
 
-PRIVATE_CONTEXT_DISABLED = True
+
+# The inherited PYTHONPATH can also reach separate PDF runtime interpreters.
+if find_spec("prodockit") is not None:
+    _disable_private_context()
+    PRIVATE_CONTEXT_DISABLED = True
