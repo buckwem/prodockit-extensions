@@ -35,7 +35,7 @@ Run `pdk build --clean --strict` before `pdk pdf`, or use `pdk serve` for a live
 /// figure-caption
     attrs: {id: fig-portable-opt-in-rendering}
 
-The portable build, preview and PDF workflow
+The portable website and PDF workflow
 ///
 
 In ordinary mode, the dotted outline sits inside Zensical, which invokes the Prodockit Markdown extensions as it renders each page. In portable mode, the dotted outline groups the build steps Prodockit orchestrates. **1 Prodockit Markdown preprocessor** resolves cross-references and numbering and writes the prepared generation. Prodockit then calls **2 Zensical** through its public CLI as an external renderer. Zensical builds the website from the prepared Markdown.
@@ -57,7 +57,7 @@ Run `pdk -p serve` for preview. The supervisor watches the original files and pr
 
 ## Portable rendering in detail {: #how-the-prodockit-markdown-preprocessor-works }
 
-The overview and detailed diagram use the same left-to-right layout and numbered components. The detailed view adds what each component reads or writes. Follow **1a–1c** for source preparation, **2a–2b** for website rendering and validation, and **3a–3b** for PDF generation. The preview branch uses the verified website and loops back to step 1 when the authored inputs change.
+The detailed diagram keeps the overview's three stages in the same left-to-right positions. It adds **1a–1c** for source preparation, **2a–2b** for website rendering and validation, and **3a–3b** for PDF generation. The preview branch uses the verified website and loops back to step 1 when the authored inputs change.
 
 ![Prodockit captures the project, resolves cross-page semantics, and writes a prepared generation. Zensical builds the candidate. Validation records a receipt before the website is used for preview or PDF rendering. On a failed preview update the previous generation remains available.](../assets/diagrams/portable-rendering-architecture.png){ .documentation-diagram }
 /// figure-caption
