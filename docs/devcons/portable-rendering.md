@@ -16,6 +16,8 @@ The Prodockit Markdown preprocessor reads page paths from the project and passes
 
 ## What changes for an author
 
+The green puzzle piece identifies a Prodockit component. Zensical's own logo identifies its renderer. [Lucide puzzle icon](https://lucide.dev/icons/puzzle), [Zensical logo](https://github.com/zensical/docs/blob/master/docs/assets/zensical.svg).
+
 ### Ordinary workflow
 
 ![The pdk build or serve command calls Zensical, whose Markdown renderer invokes the Prodockit Markdown extensions. The extensions use an undocumented Zensical API to obtain the current source page path for cross-references and numbering. The PDF pipeline reads the website HTML.](../assets/diagrams/portable-ordinary-rendering.png){ .documentation-diagram }
