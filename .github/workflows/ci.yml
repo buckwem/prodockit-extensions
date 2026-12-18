@@ -336,10 +336,35 @@ jobs:
           fi
           python tools/portable_pages_ci.py "$PROJECT" "$checkout"
 
+  windows-preview:
+    name: Portable live preview (Windows)
+    needs: package
+    runs-on: windows-2025
+    timeout-minutes: 10
+    permissions:
+      contents: read
+    steps:
+      - uses: actions/checkout@v5
+        with:
+          persist-credentials: false
+      - uses: actions/setup-python@v5
+        with:
+          python-version-file: .python-version
+      - uses: actions/download-artifact@v4
+        with:
+          name: candidate-wheel
+          path: dist
+      - name: Install the candidate wheel and preview dependencies
+        run: |
+          $wheel = Get-ChildItem dist -Filter *.whl | Select-Object -First 1
+          python -m pip install "$($wheel.FullName)[portable]" pytest "zensical==0.1.3" "Markdown==3.10.3" "pymdown-extensions==12.0.1"
+      - name: Exercise live preview rebuilds, recovery and shutdown
+        run: python -m pytest -q tests/test_portable.py::test_live_preview_rebuild_recovery_and_switching
+
   result:
     name: CI result
     if: always()
-    needs: [scope, test, docs, package, pages-parity]
+    needs: [scope, test, docs, package, pages-parity, windows-preview]
     runs-on: ubuntu-24.04
     steps:
       - name: Require every selected CI layer
@@ -349,8 +374,9 @@ jobs:
           DOCS_RESULT: ${{ needs.docs.result }}
           PACKAGE_RESULT: ${{ needs.package.result }}
           PAGES_PARITY_RESULT: ${{ needs.pages-parity.result }}
+          WINDOWS_PREVIEW_RESULT: ${{ needs.windows-preview.result }}
         run: |
-          for result in "$SCOPE_RESULT" "$TEST_RESULT" "$DOCS_RESULT" "$PACKAGE_RESULT" "$PAGES_PARITY_RESULT"; do
+          for result in "$SCOPE_RESULT" "$TEST_RESULT" "$DOCS_RESULT" "$PACKAGE_RESULT" "$PAGES_PARITY_RESULT" "$WINDOWS_PREVIEW_RESULT"; do
             if [ "$result" != success ]; then
               echo "A required CI layer did not pass: $result"
               exit 1
