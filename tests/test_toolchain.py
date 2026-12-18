@@ -49,6 +49,21 @@ def test_dependency_graph_detects_missing_nested_package_and_ignores_unused_extr
     assert toolchain.dependency_repairs(("weasyprint",)) == ()
 
 
+def test_dependency_graph_checks_explicit_constraints_on_transitive_packages(monkeypatch):
+    graph = {"zensical": ["markdown>=3"], "markdown": []}
+    monkeypatch.setattr(
+        toolchain.importlib.metadata,
+        "distribution",
+        lambda name: SimpleNamespace(requires=graph[name]),
+    )
+    monkeypatch.setattr(toolchain.importlib.metadata, "version", lambda name: "3.11")
+
+    assert toolchain.dependency_repairs(("zensical",)) == ()
+    assert toolchain.dependency_repairs(
+        ("zensical",), constraints={"markdown": [toolchain.Requirement("Markdown<3.11")]}
+    ) == ("zensical",)
+
+
 def test_matching_version_with_broken_dependencies_gets_resolving_repair(tmp_path, monkeypatch):
     _supported(monkeypatch)
     monkeypatch.setattr(toolchain, "dependency_repairs", lambda packages, **_kwargs: ("zensical",))

@@ -246,7 +246,10 @@ def pip_install_requirements_command(
 
 
 def dependency_repairs(
-    packages: Sequence[str], *, selected_extras: Mapping[str, frozenset[str]] | None = None
+    packages: Sequence[str],
+    *,
+    selected_extras: Mapping[str, frozenset[str]] | None = None,
+    constraints: Mapping[str, Sequence[Requirement]] | None = None,
 ) -> tuple[str, ...]:
     """Check each installed runtime's dependency graph, excluding unused extras."""
 
@@ -272,8 +275,11 @@ def dependency_repairs(
                 version = importlib.metadata.version(requirement.name)
             except importlib.metadata.PackageNotFoundError:
                 return True
-            if version not in requirement.specifier or broken(
-                requirement.name, visited, frozenset(requirement.extras)
+            inherited = (constraints or {}).get(canonicalize_name(requirement.name), ())
+            if (
+                version not in requirement.specifier
+                or any(not item.specifier.contains(version, prereleases=True) for item in inherited)
+                or broken(requirement.name, visited, frozenset(requirement.extras))
             ):
                 return True
         return False
@@ -297,15 +303,10 @@ def requirement_actions(
     required: dict[str, list[Requirement]] = {
         package: [Requirement(package)] for package in missing
     }
+    constraints: dict[str, list[Requirement]] = {}
     for item in requirements_plan:
-        if not item.constraint:
-            required.setdefault(canonicalize_name(item.requirement.name), []).append(
-                item.requirement
-            )
-    for item in requirements_plan:
-        name = canonicalize_name(item.requirement.name)
-        if item.constraint and name in required:
-            required[name].append(item.requirement)
+        target = constraints if item.constraint else required
+        target.setdefault(canonicalize_name(item.requirement.name), []).append(item.requirement)
     installed = (
         _fresh_distribution_versions(tuple(required))
         if fresh
@@ -315,7 +316,7 @@ def requirement_actions(
         ToolAction(package, version, str(requirement), "install" if version is None else "resolve")
         for package, items in required.items()
         for version in (installed[package],)
-        for requirement in items
+        for requirement in (*items, *constraints.get(package, ()))
         if version is None
         or (requirement.specifier and not requirement.specifier.contains(version, prereleases=True))
     ]
@@ -326,7 +327,9 @@ def requirement_actions(
         }
         actions.extend(
             ToolAction(package, installed[package], package, "repair")
-            for package in dependency_repairs(tuple(required), selected_extras=extras)
+            for package in dependency_repairs(
+                tuple(required), selected_extras=extras, constraints=constraints
+            )
         )
     return tuple(actions)
 
