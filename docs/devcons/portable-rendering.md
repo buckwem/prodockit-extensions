@@ -18,14 +18,14 @@ The Prodockit Markdown preprocessor reads page paths from the project and passes
 
 ### Ordinary workflow
 
-![Zensical runs the Prodockit Markdown extensions during rendering. The extensions use an undocumented Zensical API to obtain the current source page path for cross-references and numbering. Zensical produces the website HTML and the PDF pipeline reads it.](../assets/diagrams/portable-ordinary-rendering.png){ .documentation-diagram }
+![The pdk build or serve command calls Zensical, whose Markdown renderer invokes the Prodockit Markdown extensions. The extensions use an undocumented Zensical API to obtain the current source page path for cross-references and numbering. The PDF pipeline reads the website HTML.](../assets/diagrams/portable-ordinary-rendering.png){ .documentation-diagram }
 /// figure-caption
     attrs: {id: fig-portable-ordinary-rendering}
 
 The ordinary build, preview and PDF workflow
 ///
 
-Run `pdk build --clean --strict` before `pdk pdf`. The PDF command reads the completed site from the configured site directory. Run `pdk serve` for a live website preview. Prodockit obtains page context while the authoring extensions run inside Zensical.
+Run `pdk build --clean --strict` before `pdk pdf`, or use `pdk serve` for a live website preview. `pdk build` and `pdk serve` call Zensical, whose Markdown renderer invokes the configured Prodockit extensions as it renders each page. The PDF command reads the completed site from the configured site directory.
 
 ### Opt-in portable workflow
 
