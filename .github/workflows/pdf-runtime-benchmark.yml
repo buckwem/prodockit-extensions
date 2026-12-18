@@ -1,0 +1,54 @@
+name: PDF runtime Windows and Linux benchmark
+on:
+  push:
+    branches: [codex/pdf-runtime-benchmark-matrix]
+
+permissions:
+  contents: read
+
+jobs:
+  benchmark:
+    name: Benchmark on ${{ matrix.os }}
+    runs-on: ${{ matrix.os }}
+    timeout-minutes: 26
+    strategy:
+      fail-fast: false
+      matrix:
+        os: [ubuntu-24.04, windows-2025]
+    steps:
+      - uses: actions/checkout@v5
+        with:
+          persist-credentials: false
+      - uses: actions/checkout@v5
+        with:
+          ref: f7760c002dc5b776cb52f85b3202180dd67e297d
+          path: candidate
+          persist-credentials: false
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.14.8"
+          architecture: x64
+      - name: Provision the released Linux path
+        if: runner.os == 'Linux'
+        run: |
+          sudo apt-get update -q
+          sudo apt-get install -y --no-install-recommends libpango-1.0-0 libpangoft2-1.0-0 libharfbuzz-subset0
+          ldd --version | head -1
+          dpkg-query -W libpango-1.0-0
+      - name: Install measurement tools
+        run: python -m pip install psutil pypdf
+      - name: Prepare identical inputs
+        run: python benchmarks/prepare.py "${{ runner.temp }}/pdk-bench" candidate
+      - name: Measure both releases
+        run: python benchmarks/pdf_runtime.py "${{ runner.temp }}/pdk-bench"
+      - name: Retain data, logs and qualification PDFs
+        uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: benchmark-${{ matrix.os }}
+          path: |
+            ${{ runner.temp }}/pdk-bench/benchmark.json
+            ${{ runner.temp }}/pdk-bench/trial-*.json
+            ${{ runner.temp }}/pdk-bench/pdf-*.pdf
+            ${{ runner.temp }}/pdk-bench/trials/*/*.log
+          if-no-files-found: warn
