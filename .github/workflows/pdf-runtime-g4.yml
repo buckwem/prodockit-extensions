@@ -112,29 +112,77 @@ jobs:
       - name: Build and install the candidate wheel in a fresh environment
         shell: pwsh
         run: |
-          python -m pip wheel --no-deps --wheel-dir "$env:RUNNER_TEMP/pdf-wheels" .
+          $work = Join-Path $env:RUNNER_TEMP "windows-pdf-check"
+          python -m pip wheel --no-deps --wheel-dir "$work/wheels" .
           if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
-          python -m venv "$env:RUNNER_TEMP/pdf-venv"
+          python -m venv "$work/venv"
           if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
-          $wheel = (Get-ChildItem "$env:RUNNER_TEMP/pdf-wheels/prodockit-*.whl").FullName
-          & "$env:RUNNER_TEMP/pdf-venv/Scripts/python.exe" -m pip install $wheel pypdf
-      - name: Build from an empty runtime cache and verify both inventories
+          $wheel = (Get-ChildItem "$work/wheels/prodockit-*.whl").FullName
+          & "$work/venv/Scripts/python.exe" -m pip install $wheel pypdf cyclonedx-python-lib
+      - name: Qualify a cold build as a standard local user
         shell: pwsh
         run: |
-          $venv = "$env:RUNNER_TEMP/pdf-venv/Scripts"
-          $env:PATH = "$venv;$env:SystemRoot/System32;$env:SystemRoot"
-          $env:PYTHONUTF8 = "1"
-          & "$venv/python.exe" tools/qualify_standalone_weasyprint.py --hosted-windows "$env:RUNNER_TEMP/windows-pdf"
-      - name: Retain the actual PDF, formulas and inventories
+          $work = Join-Path $env:RUNNER_TEMP "windows-pdf-check"
+          $name = "pdk-pdf-check"
+          $password = ConvertTo-SecureString ("aA1!" + [guid]::NewGuid().ToString("N")) -AsPlainText -Force
+          $account = New-LocalUser -Name $name -Password $password
+          try {
+            Add-LocalGroupMember -SID "S-1-5-32-545" -Member $account
+            & icacls.exe $work /grant "*$($account.SID.Value):(OI)(CI)M"
+            if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
+            Copy-Item tools/qualify_standalone_weasyprint.py "$work/qualify.py"
+            @'
+          @echo off
+          set "PATH=%~dp0venv\Scripts;%SystemRoot%\System32;%SystemRoot%"
+          set "PYTHONUTF8=1"
+          "%~dp0venv\Scripts\python.exe" "%~dp0qualify.py" "%~dp0project"
+          '@ | Set-Content "$work/qualify.cmd" -Encoding ascii
+            $launch = @{
+              FilePath = "$env:SystemRoot/System32/cmd.exe"
+              ArgumentList = "/d /c qualify.cmd"
+              WorkingDirectory = $work
+              Credential = [pscredential]::new(".\$name", $password)
+              LoadUserProfile = $true
+              Wait = $true
+              PassThru = $true
+              RedirectStandardOutput = "$work/stdout.log"
+              RedirectStandardError = "$work/stderr.log"
+            }
+            $run = Start-Process @launch
+            Get-Content "$work/stdout.log", "$work/stderr.log"
+            if ($run.ExitCode -ne 0) { exit $run.ExitCode }
+          } finally {
+            Remove-LocalUser -Name $name
+          }
+      - name: Validate the generated report against CycloneDX 1.6
+        shell: pwsh
+        run: |
+          $work = Join-Path $env:RUNNER_TEMP "windows-pdf-check"
+          @'
+          from pathlib import Path
+          from cyclonedx.schema import SchemaVersion
+          from cyclonedx.validation.json import JsonStrictValidator
+
+          report = Path("project/qualification.cdx.json").read_text(encoding="utf-8")
+          error = JsonStrictValidator(SchemaVersion.V1_6).validate_str(report)
+          if error is not None:
+              raise ValueError(error)
+          print("CycloneDX 1.6 schema validation passed")
+          '@ | Set-Content "$work/verify.py" -Encoding ascii
+          Push-Location $work
+          & "$work/venv/Scripts/python.exe" verify.py
+      - name: Retain the actual PDF, formulas, inventories and qualification log
         if: always()
         uses: actions/upload-artifact@v4
         with:
           name: standalone-weasyprint-windows-x64
           path: |
-            ${{ runner.temp }}/windows-pdf/docs/site_documentation.pdf
-            ${{ runner.temp }}/windows-pdf/formulae/*.svg
-            ${{ runner.temp }}/windows-pdf/qualification-licences.tsv
-            ${{ runner.temp }}/windows-pdf/qualification.cdx.json
+            ${{ runner.temp }}/windows-pdf-check/project/docs/site_documentation.pdf
+            ${{ runner.temp }}/windows-pdf-check/project/formulae/*.svg
+            ${{ runner.temp }}/windows-pdf-check/project/qualification-licences.tsv
+            ${{ runner.temp }}/windows-pdf-check/project/qualification.cdx.json
+            ${{ runner.temp }}/windows-pdf-check/stdout.log
+            ${{ runner.temp }}/windows-pdf-check/stderr.log
           if-no-files-found: warn
 
   standalone-linux:

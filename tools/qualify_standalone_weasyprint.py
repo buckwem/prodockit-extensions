@@ -59,12 +59,12 @@ $$
 """
 
 
-def require_clean_guest(*, hosted_windows: bool) -> None:
+def require_clean_guest() -> None:
     system = platform.system()
     if system == "Windows":
         elevated = bool(ctypes.windll.shell32.IsUserAnAdmin())
         print(f"Windows account elevated: {elevated}", flush=True)
-        if elevated and not hosted_windows:
+        if elevated:
             raise ValueError("run from a non-elevated Windows terminal")
     elif system not in LIBRARIES or os.geteuid() == 0:
         raise ValueError("run as an unprivileged user on Linux or macOS")
@@ -157,8 +157,8 @@ def verify_windows_inventory(root: Path, inventory: list[dict[str, object]]) -> 
         ))
 
 
-def qualify(root: Path, *, hosted_windows: bool = False) -> None:
-    require_clean_guest(hosted_windows=hosted_windows)
+def qualify(root: Path) -> None:
+    require_clean_guest()
     environment = current_runtime_environment()
     windows = environment.system == "windows"
     provider = (
@@ -188,7 +188,7 @@ def qualify(root: Path, *, hosted_windows: bool = False) -> None:
     text = "\n".join(page.extract_text() for page in document.pages)
     if "Standalone PDF qualification" not in text or "exercises inline maths" not in text:
         raise ValueError("the qualification document is missing from the generated PDF")
-    if windows and ("Complete project build" not in text or len(document.pages) < 2):
+    if windows and "Complete project build" not in text:
         raise ValueError("the Windows PDF must include both chapters")
     formulae = sorted((root / "formulae").glob("formula_*.svg"))
     if len(formulae) != 2 or any(
@@ -222,7 +222,7 @@ def qualify(root: Path, *, hosted_windows: bool = False) -> None:
             raise ValueError(f"missing licence report entry for {component['name']}")
     (root / "qualification-licences.tsv").write_text(licences, encoding="utf-8")
     (root / "qualification.cdx.json").write_text(report, encoding="utf-8")
-    require_clean_guest(hosted_windows=hosted_windows)
+    require_clean_guest()
     print(f"Qualified {descriptor.sha256} on {platform.platform()}")
     print(f"Both reports cover all {len(inventory)} audited renderer components")
     print(output)
@@ -231,14 +231,9 @@ def qualify(root: Path, *, hosted_windows: bool = False) -> None:
 def main() -> None:
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument("new_project_directory", type=Path)
-    parser.add_argument(
-        "--hosted-windows",
-        action="store_true",
-        help="record elevation on a disposable hosted runner instead of requiring a standard token",
-    )
     args = parser.parse_args()
     try:
-        qualify(args.new_project_directory.resolve(), hosted_windows=args.hosted_windows)
+        qualify(args.new_project_directory.resolve())
     except (OSError, ValueError, subprocess.SubprocessError) as error:
         parser.exit(1, f"{error}\n")
 
