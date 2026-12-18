@@ -6,19 +6,19 @@ icon: lucide/workflow
 
 # Portable rendering {: #portable-rendering }
 
-Portable rendering is an opt-in way to build and preview a Prodockit project. The same Markdown, configuration and styles drive both paths. The portable path prepares selected authoring features before Zensical renders the site, then hands the completed website to the existing PDF renderer.
+Portable rendering is an opt-in way to build and preview a Prodockit project. The **Prodockit Markdown preprocessor** resolves cross-references and establishes heading and caption numbering for both the website and the PDF. Zensical renders the prepared Markdown into website HTML, which the existing PDF renderer then uses. Both workflows start from the same Markdown, configuration and styles.
 
 ## Why prepare the source first
 
-Cross-page links, chapter and caption numbering, and other features that collect targets need to know which source page owns each heading or definition. The ordinary Markdown extension receives a renderer instance. To discover its page, Prodockit currently uses the undocumented Zensical page-context adapter described in [Zensical coupling](zensical-coupling.md#coupling-remaining-api). A change to that adapter can leave links unresolved or numbering incorrect even when a build completes.
+Cross-page links, chapter and caption numbering, and other features that collect targets need to know which source page owns each heading or definition. In the ordinary path, the Markdown extension receives a renderer instance. Prodockit's adapter calls the undocumented `ContextPreprocessor.from_markdown(markdown).page.path` API to get the current source page path. The extensions use that path to select the page's chapter or appendix numbering and to resolve references as same-page anchors or relative links to other pages. A change to that API can affect links or numbering even when a build completes. See [Zensical coupling](zensical-coupling.md#coupling-remaining-api).
 
-Portable preparation reads page paths from the project and passes them explicitly to shared collection and numbering rules. It resolves affected features before calling Zensical through its public CLI. This limits the migration to features that need the private context and gives the project a way to qualify newer Markdown toolchains, including the planned Rust-based path. The prototype still uses the supported Zensical and Markdown toolchain. Compatibility with a future renderer requires separate qualification. The migration is tracked in [issue #1072](https://github.com/buckwem/prodockit-extensions/issues/1072).
+The Prodockit Markdown preprocessor reads page paths from the project and passes them explicitly to shared collection and numbering rules. It resolves affected features before calling Zensical through its public CLI. This limits the migration to features that need the private context and gives the project a way to qualify newer Markdown toolchains, including the planned Rust-based path. The prototype still uses the supported Zensical and Markdown toolchain. Compatibility with a future renderer requires separate qualification. The migration is tracked in [issue #1072](https://github.com/buckwem/prodockit-extensions/issues/1072).
 
 ## What changes for an author
 
 ### Ordinary workflow
 
-![Markdown and project settings enter Zensical with the Prodockit authoring extensions. Zensical builds the website and the PDF pipeline reads that completed site.](../assets/diagrams/portable-ordinary-rendering.png){ .documentation-diagram }
+![Zensical runs the Prodockit Markdown extensions during rendering. The extensions use an undocumented Zensical API to obtain the current source page path for cross-references and numbering. Zensical produces the website HTML and the PDF pipeline reads it.](../assets/diagrams/portable-ordinary-rendering.png){ .documentation-diagram }
 /// figure-caption
     attrs: {id: fig-portable-ordinary-rendering}
 
@@ -29,14 +29,16 @@ Run `pdk build --clean --strict` before `pdk pdf`. The PDF command reads the com
 
 ### Opt-in portable workflow
 
-![Prodockit adds stable heading IDs and resolves cross-reference labels and links before Zensical builds the website. The manifest selects that completed website for the PDF pipeline.](../assets/diagrams/portable-opt-in-rendering.png){ .documentation-diagram }
+![The Prodockit Markdown preprocessor runs before Zensical and resolves cross-references and numbering. A solid arrow carries Zensical's website HTML into the PDF pipeline. A dashed arrow carries the manifest and captured inputs directly from the preprocessor to the PDF pipeline.](../assets/diagrams/portable-opt-in-rendering.png){ .documentation-diagram }
 /// figure-caption
     attrs: {id: fig-portable-opt-in-rendering}
 
 The portable build, preview and PDF workflow
 ///
 
-The numbers in this diagram carry through to the internal architecture. **1 Portable preparation** captures the project, compiles selected Markdown and writes a generation. **2 Zensical** builds the website from that generation. **3 Prodockit PDF** reads the verified website to produce the PDF. The preview supervisor uses the website output from step 2.
+The dotted boxes show where Prodockit runs. In the ordinary workflow, Zensical invokes the Prodockit Markdown extensions while it renders each page. In the portable workflow, **1 Prodockit Markdown preprocessor** runs before **2 Zensical**. It captures the project, resolves references and numbering, and writes the prepared generation. Zensical renders that generation with its native features and styles.
+
+**3 Prodockit PDF** takes two inputs. The solid arrow carries the completed website HTML from Zensical. The dashed arrow shows the separate file hand-off from step 1. The PDF command reads the manifest to select the generation, verifies the post-build receipt, and uses the captured project configuration, page front matter and assets. The resolved cross-reference links and labels arrive in the website HTML.
 
 Install the optional dependencies with `pip install 'prodockit[portable]'` alongside the project's normal renderers. Pass `--portable` or `-p` before each command that should use portable mode.
 
@@ -53,7 +55,7 @@ Run `pdk -p serve` for preview. The supervisor watches the original files and pr
 
 ### What changes in the prepared Markdown
 
-The example shows **Compile source** within **1 Portable preparation**. Here, `setup.md` is the second numbered chapter in the navigation. Prodockit records the heading's page, ID and chapter number, then writes an explicit `#install` ID and turns `\ref{install}` into a link labelled `2 Install`. In step 2, Zensical renders the prepared Markdown and turns `setup.md#install` into the website URL `setup/#install`. The authored files stay available for either workflow.
+The example shows **Compile source** within **1 Prodockit Markdown preprocessor**. Here, `setup.md` is the second numbered chapter in the navigation. The preprocessor records the heading's page, ID and chapter number, then writes an explicit `#install` ID and turns `\ref{install}` into a link labelled `2 Install`. In step 2, Zensical renders the prepared Markdown and turns `setup.md#install` into the website URL `setup/#install`. The PDF pipeline reads that same resolved link from the website HTML.
 
 ![Before preparation, index.md refers to Install with a ref command and setup.md contains a plain Install heading. After preparation, both headings have explicit IDs and the reference is an HTML link to setup.md#install labelled 2 Install.](../assets/diagrams/portable-markdown-transformation.png){ .documentation-diagram }
 /// figure-caption
@@ -62,26 +64,26 @@ The example shows **Compile source** within **1 Portable preparation**. Here, `s
 A cross-page reference in authored Markdown and the prepared generation
 ///
 
-## How portable preparation works
+## How the Prodockit Markdown preprocessor works
 
 ![Prodockit captures the project, resolves cross-page semantics, and writes a prepared generation. Zensical builds the candidate. Validation records a receipt before the website is used for preview or PDF rendering. On a failed preview update the previous generation remains available.](../assets/diagrams/portable-rendering-architecture.png){ .documentation-diagram }
 /// figure-caption
     attrs: {id: fig-portable-rendering-architecture}
 
-Portable preparation, build validation, preview recovery and PDF hand-off
+The Prodockit Markdown preprocessor, build validation, preview recovery and PDF hand-off
 ///
 
 1. `portable.project` and `portable.inputs` read the original configuration, navigation, Markdown, assets and supported dependencies. The captured inputs include supported cover values such as the template release, repository URL and word count. The workspace lock prevents overlapping portable operations in one project.
-2. `portable.compiler` collects page identities, targets and numbering in source order. `prodockit.semantics` supplies shared rules for headings, captions and cross-reference labels. Preparation resolves affected links and writes only the source transformations it owns. Native layout, styles, content tabs and other qualified features still render through Zensical.
+2. `portable.compiler` collects page identities, targets and numbering in source order. `prodockit.semantics` supplies shared rules for headings, captions and cross-reference labels. The preprocessor resolves affected links and writes only the source transformations it owns. Native layout, styles, content tabs and other qualified features still render through Zensical.
 3. Prodockit writes a generation containing prepared Markdown and configuration, snapshots of dependencies, and a manifest. Source maps connect transformed spans to their original files. Input and generated-file fingerprints let Prodockit detect changes and reject incomplete preparations.
 4. Zensical builds the candidate website. Prodockit checks the prepared inputs and rendered HTML, including expected headings, anchors and links, and writes a site receipt. The preview supervisor checks that the replacement server responds before making the candidate current. If a candidate fails, the previous preview is retained or restarted.
 5. The portable PDF command selects the completed build by manifest, verifies the site receipt and freshness, then passes its HTML and captured assets to the existing PDF pipeline. Prodockit rechecks the inputs before writing the PDF under that generation.
 
 ## Additional risks and controls
 
-| Area | Risk added by portable preparation | Control and remaining exposure |
+| Area | Risk added by the preprocessor | Control and remaining exposure |
 | --- | --- | --- |
-| Stability | The preparation parser and Zensical can interpret the same Markdown differently, particularly inside nested blocks, macros and plugin-generated content. Changes can affect link labels, numbering, search text and PDF pagination. | Preparation refuses unsupported constructs and validates anchors and resolved links in the built site. Compare HTML, search and PDF output on the extensions, User Guide and Template projects. Coverage remains bounded by the specimens and real projects tested. |
+| Stability | The preprocessor and Zensical can interpret the same Markdown differently, particularly inside nested blocks, macros and plugin-generated content. Changes can affect link labels, numbering, search text and PDF pagination. | Prodockit refuses unsupported constructs and validates anchors and resolved links in the built site. Compare HTML, search and PDF output on the extensions, User Guide and Template projects. Coverage remains bounded by the specimens and real projects tested. |
 | Resilience | An interrupted build can leave a workspace lock or old generations. A rapid edit or a change to a dependency can invalidate a prepared site or PDF request. | Candidate directories and fingerprints keep incomplete or stale output from becoming current. Preview can retain or restart the last working server. A failed restart can still interrupt preview, and abandoned generations use disk space. |
 | Maintainability | Contributors now support two build paths, source maps, generation metadata and a list of qualified Markdown features. A dependency update can require changes in either adapter. | Both paths share numbering, link and PDF logic. Keep transformations confined to the page-context features that need them. Use the standard regression suite, rendering catalogue, installed-wheel checks and cross-project comparisons before broadening support or changing runtime pins. |
 | Publication | CI can publish from the wrong directory or pair a PDF with a different build if it reuses a path from an earlier run. | Use the site path and manifest printed by the same build, retain generation provenance in CI and verify the published artefact. The build receipt checks consistency within the selected generation. |
