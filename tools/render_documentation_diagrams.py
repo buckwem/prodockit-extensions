@@ -1,11 +1,12 @@
-"""Export the documentation's editable draw.io diagrams as committed PNGs.
+"""Export the documentation's editable diagrams as committed PNGs.
 
 The generated files are raster images so the website and PDF use the same
-pixels. The draw.io files remain editable and are the maintained sources.
+pixels. The draw.io and SVG files are the maintained sources.
 
 Run ``python tools/render_documentation_diagrams.py`` after changing a source
 file under ``tools/documentation-diagrams``. The draw.io desktop application
-must be installed.
+exports draw.io sources. The ``cairosvg`` command exports SVG sources at their
+authored size.
 """
 
 from __future__ import annotations
@@ -39,6 +40,10 @@ DIAGRAMS = (
     "7.1-authoring-feature-map",
     "25.1-output-testing-layers",
     "29.2-downstream-release-cascade",
+    "portable-ordinary-rendering",
+    "portable-opt-in-rendering",
+    "portable-rendering-architecture",
+    "portable-markdown-transformation",
 )
 
 
@@ -65,8 +70,15 @@ def _drawio_command() -> list[str]:
 
 
 def render(name: str) -> None:
-    source = SOURCE / f"{name}.drawio"
     destination = OUTPUT / f"{name}.png"
+    vector_source = SOURCE / f"{name}.svg"
+    if vector_source.is_file():
+        subprocess.run(
+            ["cairosvg", str(vector_source), "-o", str(destination)], check=True, cwd=ROOT,
+        )
+        return
+
+    source = SOURCE / f"{name}.drawio"
     subprocess.run(
         [
             *_drawio_command(),

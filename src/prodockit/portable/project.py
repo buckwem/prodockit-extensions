@@ -26,11 +26,13 @@ from typing import Any
 from urllib.parse import unquote, urlsplit
 
 import tomlkit
-from bs4 import BeautifulSoup
+from bs4 import BeautifulSoup, Tag
 
 from prodockit import __version__
 from prodockit._zensical_defaults import DOCUMENTED_MARKDOWN_DEFAULTS
+from prodockit.branding import SETTINGS, Branding, resolve_branding
 from prodockit.headings import PREPARED_CAPTION_NUMBER_ATTR, PREPARED_CAPTION_PREFIX
+from prodockit.image_hotspots import PREPARED_HOTSPOTS_FENCE
 from prodockit.pdf.site import output_path
 from prodockit.portable import PortableError, macros, snippets
 from prodockit.portable.captions import CAPTION_EXTENSION
@@ -39,8 +41,16 @@ from prodockit.portable.compiler import (
     DEFINITION_EXTENSIONS,
     compile_pages,
     scan,
+    source_extensions,
 )
-from prodockit.portable.inputs import SNIPPETS_DIRECTORY, InputSnapshot, digest
+from prodockit.portable.inputs import (
+    EMOJI_EXTENSION,
+    SNIPPETS_DIRECTORY,
+    InputSnapshot,
+    MaterializedInputs,
+    SnapshotIdentity,
+    digest,
+)
 from prodockit.portable.manifest import (
     SCHEMA,
     generated_hashes,
@@ -55,6 +65,7 @@ from prodockit.project_config import (
     load_project_config,
     parse_project_config,
 )
+from prodockit.zensical_macros import _get_repo_url
 
 HEADING_AND_BIBLIOGRAPHY = {"prodockit.headings", "prodockit.refs", "prodockit.bibliography"}
 MIGRATED = HEADING_AND_BIBLIOGRAPHY | set(DEFINITION_EXTENSIONS.values())
@@ -101,7 +112,13 @@ def _check_config(config: ProjectConfig) -> None:
         raise PortableError("the prototype needs docs_dir inside the original project")
     if _workspace(config).is_relative_to(config.docs_dir):
         raise PortableError("docs_dir must not contain the portable workspace")
-    for key in ("plugins", "watch", "draft_docs", "exclude_docs", "not_in_nav"):
+    plugins = config.project.get("plugins") or {}
+    if (
+        not isinstance(plugins, dict) or plugins.keys() - {"mkdocstrings"}
+        or not isinstance(plugins.get("mkdocstrings", {}), dict)
+    ):
+        raise PortableError("plugins other than mkdocstrings are outside the feasibility prototype")
+    for key in ("watch", "draft_docs", "exclude_docs", "not_in_nav"):
         if config.project.get(key):
             raise PortableError(
                 f"{key} is outside the feasibility prototype; use the existing mode"
@@ -144,6 +161,12 @@ def _theme_directory(config: ProjectConfig) -> Path | None:
         return None
     if not isinstance(value, str):
         raise PortableError("portable theme.custom_dir must be a path")
+    return _source_directory(config, value, "theme.custom_dir")
+
+
+def _source_directory(
+    config: ProjectConfig, value: str, setting: str, *, allow_missing: bool = False,
+) -> Path:
     directory = config.root / value
     resolved = directory.resolve()
     if (
@@ -154,23 +177,36 @@ def _theme_directory(config: ProjectConfig) -> Path | None:
         or _workspace(config).is_relative_to(resolved)
         or resolved.is_relative_to(config.site_dir)
         or config.site_dir.is_relative_to(resolved)
-        or not resolved.is_dir()
+        or (not resolved.is_dir() and (not allow_missing or resolved.exists()))
     ):
-        raise PortableError("portable theme.custom_dir must be a project source directory")
+        raise PortableError(f"portable {setting} must be a project source directory")
     if any(
         path.is_symlink()
         for path in (directory, *directory.parents)
         if path.is_relative_to(config.root)
     ):
-        raise PortableError(f"symlinked theme directory: {directory}")
+        raise PortableError(f"symlinked {setting} directory: {directory}")
     return resolved
 
 
-def _capture_tree(directory: Path, files: dict[Path, bytes]) -> None:
+def _custom_icon_directories(config: ProjectConfig) -> tuple[Path, ...]:
+    options = config.markdown_extensions.get(EMOJI_EXTENSION, {}).get("options", {})
+    paths = options.get("custom_icons", []) if isinstance(options, dict) else []
+    setting = f"{EMOJI_EXTENSION}.options.custom_icons"
+    if not isinstance(paths, list) or any(not isinstance(path, str) or not path for path in paths):
+        raise PortableError(f"portable {setting} must be a list of directory paths")
+    return tuple(_source_directory(config, path, setting, allow_missing=True) for path in paths)
+
+
+def _capture_tree(directory: Path, files: dict[Path, bytes], *, suffix: str | None = None) -> None:
     for path in sorted(directory.rglob("*")):
         if path.is_symlink():
             raise PortableError(f"symlinked source is outside the feasibility prototype: {path}")
-        if path.is_file() and path not in files:
+        if (
+            path not in files
+            and (suffix is None or path.suffix.lower() == suffix)
+            and path.is_file()
+        ):
             files[path] = path.read_bytes()
 
 
@@ -195,6 +231,21 @@ def capture_inputs(config_file: Path) -> InputSnapshot:
             config.root, config.markdown_extensions[macros.EXTENSION], files
         )
     _capture_tree(config.docs_dir, files)
+    branding = None
+    repo_url = None
+    if SETTINGS in config.extra:
+        if macro_module is None:
+            raise PortableError(f"{SETTINGS} requires the standard Prodockit macro module")
+        try:
+            repo_url = _get_repo_url(cwd=config.root)
+            branding = resolve_branding(config.project, repo_url)
+        except ValueError as error:
+            raise PortableError(str(error)) from error
+        if branding is not None:
+            for dest, source in branding.assets.items():
+                if config.docs_dir / source not in files:
+                    raise PortableError(f"branding asset does not exist: {source}")
+                files.pop(config.docs_dir / dest, None)
     sources = {
         path.relative_to(config.docs_dir).as_posix(): _decode(path, data)
         for path, data in files.items()
@@ -202,17 +253,29 @@ def capture_inputs(config_file: Path) -> InputSnapshot:
     }
     if theme is not None:
         _capture_tree(theme, files)
+    icon_dirs = _custom_icon_directories(config)
+    for directory in icon_dirs:
+        _capture_tree(directory, files, suffix=".svg")
     bib_options = config.markdown_extensions.get("prodockit.bibliography", {})
     dependencies: set[Path] = set()
     for name in ("bib_file", "csl_style"):
         value = bib_options.get(name)
         if value:
             dependencies.add((config.root / str(value)).resolve())
-    extensions = config.markdown_extensions.keys()
+    extensions = source_extensions(config)
     caption_options = config.markdown_extensions.get(CAPTION_EXTENSION)
     snippet_paths: set[Path] = set()
+    git_short_tag = macros.capture_git_tag(config.root, sources) if macro_module else None
+    cover = macros.capture_cover(config, sources, repo_url) if macro_module else None
+    macro_context = macros.ConditionalContext.from_config(
+        config.project, config.markdown_extensions, git_short_tag=git_short_tag,
+        branding_variables=branding.variables if branding else None, cover=cover,
+    )
     for source, text in sources.items():
-        page = scan(source, text, extensions=extensions, caption_options=caption_options)
+        page = scan(
+            source, text, extensions=extensions, caption_options=caption_options,
+            macro_context=macro_context,
+        )
         for line, snippet_name in page.snippets.items():
             snippet_paths.add(
                 snippets.capture(
@@ -232,15 +295,21 @@ def capture_inputs(config_file: Path) -> InputSnapshot:
     except OSError as error:
         raise PortableError(f"cannot read build input: {error}") from error
     return InputSnapshot(
-        config, MappingProxyType(files), theme, frozenset(snippet_paths), macro_module
+        config, MappingProxyType(files), theme, frozenset(snippet_paths),
+        macro_module=macro_module, git_short_tag=git_short_tag, branding=branding,
+        icon_dirs=icon_dirs, cover=cover,
     )
 
 
-def _generated_config(config: ProjectConfig, theme: Path | None) -> dict[str, Any]:
+def _generated_config(
+    config: ProjectConfig, inputs: MaterializedInputs, branding: Branding | None = None,
+) -> dict[str, Any]:
     project = copy.deepcopy(config.project)
     project.update(docs_dir="docs", site_dir="site")
-    if theme is not None:
-        project["theme"]["custom_dir"] = theme.as_posix()
+    if branding is not None:
+        project["extra"][SETTINGS] = {"default": {"variables": branding.variables}}
+    if inputs.theme_dir is not None:
+        project["theme"]["custom_dir"] = inputs.theme_dir.as_posix()
     extensions = copy.deepcopy(config.markdown_extensions)
     if "markdown_extensions" not in project:
         extensions = copy.deepcopy(DOCUMENTED_MARKDOWN_DEFAULTS)
@@ -248,6 +317,10 @@ def _generated_config(config: ProjectConfig, theme: Path | None) -> dict[str, An
         extensions.pop(name, None)
     if snippets.EXTENSION in extensions:
         extensions[snippets.EXTENSION]["base_path"] = [SNIPPETS_DIRECTORY]
+    if inputs.icon_dirs:
+        extensions[EMOJI_EXTENSION]["options"]["custom_icons"] = [
+            path.as_posix() for path in inputs.icon_dirs
+        ]
     if macros.EXTENSION in extensions:
         extensions[macros.EXTENSION]["module_name"] = Path(macros.MODULE_FILENAME).stem
     if CAPTION_EXTENSION in extensions:
@@ -260,14 +333,14 @@ def _generated_config(config: ProjectConfig, theme: Path | None) -> dict[str, An
         extensions = {
             new if name == old else name: options for name, options in extensions.items()
         }
-    # Only the migrated custom formatter is removed; Mermaid and other fences stay.
-    superfences = extensions.get("pymdownx.superfences", {})
-    if "custom_fences" in superfences:
-        superfences["custom_fences"] = [
-            fence
-            for fence in superfences["custom_fences"]
-            if fence.get("format") != "prodockit.image_hotspots.format_hotspots"
-        ]
+    # Preserve other custom fences. The prepared formatter inserts existing
+    # HTML and never asks Zensical for the current source page or its paths.
+    for fence in extensions.get("pymdownx.superfences", {}).get("custom_fences", []):
+        if fence.get("format") == "prodockit.image_hotspots.format_hotspots":
+            fence.update(
+                name=PREPARED_HOTSPOTS_FENCE,
+                format="prodockit.image_hotspots.format_prepared_hotspot_html",
+            )
     project["markdown_extensions"] = extensions
     return {"project": project}
 
@@ -283,21 +356,44 @@ def _prepare(snapshot: InputSnapshot, *, pandoc: Path | None = None) -> Prepared
         inputs = snapshot.materialize(generation)
         output, pages, _dependencies = compile_pages(
             config, snapshot.sources, inputs=inputs, pandoc=pandoc,
+            git_short_tag=snapshot.git_short_tag,
+            branding_variables=snapshot.branding.variables if snapshot.branding else None,
+            cover=snapshot.cover,
         )
         (generation / "docs").mkdir()
-        for name, data in snapshot.documents.items():
+        documents = snapshot.documents
+        if snapshot.branding is not None:
+            replacements = {
+                dest: documents[source] for dest, source in snapshot.branding.assets.items()
+            }
+            documents.update(replacements)
+            # The PDF renderer reads source CSS and its linked assets from this view.
+            for name, data in replacements.items():
+                asset = inputs.docs_dir / name
+                asset.parent.mkdir(parents=True, exist_ok=True)
+                asset.write_bytes(data)
+        for name, data in documents.items():
             target = generation / "docs" / name
             target.parent.mkdir(parents=True, exist_ok=True)
             target.write_bytes(output[name].encode("utf-8") if name in output else data)
         if snapshot.macro_module is not None:
-            (generation / macros.MODULE_FILENAME).write_bytes(
-                snapshot.files[snapshot.macro_module]
-            )
+            module = generation / macros.MODULE_FILENAME
+            if snapshot.cover is None:
+                module.write_bytes(snapshot.files[snapshot.macro_module])
+            else:
+                module.write_text(
+                    "from prodockit.zensical_macros import define_env as _define_env\n\n"
+                    "def define_env(env):\n"
+                    f"    _define_env(env, captured_cover={snapshot.cover!r})\n",
+                    encoding="utf-8",
+                )
         generated_config = generation / "zensical.toml"
         generated_config.write_bytes(
-            tomlkit.dumps(_generated_config(config, inputs.theme_dir)).encode("utf-8")
+            tomlkit.dumps(
+                _generated_config(config, inputs, snapshot.branding)
+            ).encode("utf-8")
         )
-        if snapshot.hashes != capture_inputs(config.path).hashes:
+        if snapshot.identity != capture_inputs(config.path).identity:
             raise PortableError(
                 "source inputs changed during preparation; retry with a stable snapshot"
             )
@@ -308,6 +404,9 @@ def _prepare(snapshot: InputSnapshot, *, pandoc: Path | None = None) -> Prepared
             "original_config": str(config.path),
             "original_docs_dir": str(config.docs_dir),
             "input_hashes": snapshot.hashes,
+            "git_short_tag": snapshot.git_short_tag,
+            "branding_hash": snapshot.branding_hash,
+            "cover_hash": snapshot.cover_hash,
             "generation": generation.name,
             "toolchain": compiler_toolchain,
             "directory_urls": bool(config.project.get("use_directory_urls", True)),
@@ -357,7 +456,11 @@ def _validate_prepared(prepared: Prepared, *, fresh: bool = True) -> dict[str, A
     manifest = read_manifest(prepared.manifest.resolve())
     validate_inputs(root, manifest)
     if fresh and (
-        capture_inputs(Path(manifest["original_config"])).hashes != manifest["input_hashes"]
+        capture_inputs(Path(manifest["original_config"])).identity
+        != (
+            manifest["input_hashes"], manifest.get("git_short_tag"),
+            manifest.get("branding_hash"), manifest.get("cover_hash"),
+        )
     ):
         raise PortableError("portable output is stale; prepare and build again")
     return manifest
@@ -408,13 +511,27 @@ def validate(
         if article is None:
             raise PortableError(f"{source}: cannot find the built article")
         expected_captions = details.get("captions", [])
-        rendered_captions = article.select(f"figure[{PREPARED_CAPTION_NUMBER_ATTR}]")
-        if len(rendered_captions) != len(expected_captions):
-            raise PortableError(f"{source}: prepared captions did not survive rendering")
+        marked = article.select(f"figure[{PREPARED_CAPTION_NUMBER_ATTR}]")
+        native = all("prefix" in expected for expected in expected_captions)
+        rendered_captions: list[Tag | None]
+        if native:
+            if marked:
+                raise PortableError(f"{source}: caption preparation metadata leaked into HTML")
+            figures = {str(figure["id"]): figure for figure in article.select("figure[id]")}
+            rendered_captions = [figures.get(expected["id"]) for expected in expected_captions]
+        else:
+            # Existing completed generations still use a full label in the HTML.
+            rendered_captions = list(marked)
+            if len(rendered_captions) != len(expected_captions):
+                raise PortableError(f"{source}: prepared captions did not survive rendering")
         for caption, expected in zip(rendered_captions, expected_captions, strict=True):
-            prefix = caption.select_one(f"figcaption .{PREPARED_CAPTION_PREFIX}")
+            if caption is None:
+                raise PortableError(f"{source}: prepared caption anchor or number changed")
+            prefix_class = "caption-prefix" if native else PREPARED_CAPTION_PREFIX
+            prefix = caption.select_one(f":scope > figcaption .{prefix_class}")
+            expected_prefix = expected["prefix"] if native else expected["number"] + "."
             if (
-                prefix is None or prefix.get_text() != expected["number"] + "."
+                prefix is None or prefix.get_text() != expected_prefix
                 or (expected["id"] and caption.get("id") != expected["id"])
             ):
                 raise PortableError(f"{source}: prepared caption anchor or number changed")
@@ -653,12 +770,12 @@ def serve(
         raise PortableError("supervised preview currently requires docs/index.md")
     with workspace_lock(config):
         snapshot = capture_inputs(config.path)
-        active = snapshot.hashes
+        active = snapshot.identity
         with _built_candidate(snapshot, pandoc=pandoc) as prepared:
             process = _start(prepared, address)
         try:
             report(f"Portable preview: http://{address}/ (watching original sources)")
-            rejected: dict[str, str] | None = None
+            rejected: SnapshotIdentity | None = None
             retry_at = 0.0
             last_error = ""
             while True:
@@ -670,7 +787,7 @@ def serve(
                 observed = None
                 try:
                     snapshot = capture_inputs(config.path)
-                    observed = snapshot.hashes
+                    observed = snapshot.identity
                     if observed == active:
                         rejected = None
                         last_error = ""

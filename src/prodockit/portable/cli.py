@@ -12,10 +12,21 @@ from typing import Any, TypeVar
 
 import click
 
+from prodockit.branding import SETTINGS, apply_branding_assets, resolve_branding
 from prodockit.portable import PortableError
-from prodockit.project_config import load_project_config
+from prodockit.project_config import ProjectConfig, load_project_config
 
 F = TypeVar("F", bound=Callable[..., Any])
+
+
+def _prepare_ordinary_branding(config: ProjectConfig) -> None:
+    if SETTINGS not in config.extra:
+        return
+    from prodockit.zensical_macros import _get_repo_url
+
+    branding = resolve_branding(config.project, _get_repo_url(cwd=config.root))
+    if branding is not None:
+        apply_branding_assets(config.docs_dir, branding)
 
 
 def register_commands(group: click.Group) -> None:
@@ -81,6 +92,7 @@ def register_commands(group: click.Group) -> None:
                 if pandoc is not None:
                     raise PortableError("--pandoc applies only to --portable preparation")
                 config = load_project_config(config_file)
+                _prepare_ordinary_branding(config)
                 options = (["--clean"] if clean else []) + (["--strict"] if strict else [])
                 ctx.exit(
                     subprocess.run(
@@ -110,6 +122,7 @@ def register_commands(group: click.Group) -> None:
                 if pandoc is not None:
                     raise PortableError("--pandoc applies only to --portable preparation")
                 config = load_project_config(config_file)
+                _prepare_ordinary_branding(config)
                 process = subprocess.Popen(
                     command(config.path, "serve", "--dev-addr", dev_addr), cwd=config.root,
                     env=_environment(config.path),

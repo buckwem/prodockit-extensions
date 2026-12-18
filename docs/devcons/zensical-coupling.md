@@ -180,9 +180,16 @@ Its current slice covers top-level ATX headings and references, figure and
 table captions, global and page-local bibliographies, and image hotspots.
 Portable preparation can replace standalone heading-counter macro calls with
 CSS from the same numbering plan. The normal macro and preparation share the
-CSS formatter. Other supported presentation macros still use the native
+CSS formatter. Ordinary admonitions, collapsible details, content tabs and
+Prodockit step procedures pass through to their existing renderers after
+portable preparation checks their nested content for
+syntax that needs explicit page context. Direct step paragraphs can resolve
+references during preparation, and their figure and table captions use the
+page's numbering sequence. Other presentation macros use the native
 macro extension and a captured copy of the project's standard macro re-export.
-Project-specific macro initialisation, other generated content and future Rust
+Portable preparation selects conditional branches from captured configuration
+and page metadata before numbering headings or resolving references.
+Project-specific macro initialisation, render-time variables and future Rust
 renderer qualification remain in the issue.
 
 `pdk -p pdf --manifest PATH/TO/manifest.json` selects a completed `pdk -p build`.
@@ -288,12 +295,12 @@ in source order alongside headings, so forward links use the same chapter,
 appendix and caption counters as the ordinary build. Definitions without
 an explicit ID still advance the counter.
 
-The generated Markdown carries each label as a caption option. The existing
-PyMdown renderer lays out the figure or table, and a formatter applies the
-prepared label and existing figure-width rules without discovering the
-page. The full label in the prepared page replaces the chapter supplied by
-the ordinary build's CSS counters, including in list items. Site validation
-checks that the label, anchor and associated table or image survive rendering.
+The generated Markdown marks each prepared caption for figure-width
+formatting. The formatter removes that marker before rendering the site.
+PyMdown supplies the same page-local prefix in both modes, and the shared
+website CSS and PDF renderer supply the chapter or appendix. This also keeps
+the caption text in the search index identical. Site validation checks the
+native prefix, anchor and associated table or image against the manifest.
 
 ### Build and preview recovery {: #coupling-portable-preview-recovery }
 

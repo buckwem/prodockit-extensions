@@ -23,7 +23,7 @@ def test_top_level_sections_open_with_an_introduction() -> None:
         "Authoring reference": {"19. Overview": "authoring.md"},
         "Command reference": {"36. Command overview": "command-line.md"},
         "Contributor internals": {"49. Overview": "devcons/devcons.md"},
-        "About": {"56. About prodockit": "about/index.md"},
+        "About": {"57. About prodockit": "about/index.md"},
     }
 
     groups = {next(iter(item)): next(iter(item.values())) for item in nav if isinstance(item, dict)}
@@ -71,7 +71,8 @@ def test_contributor_internals_has_focused_reference_pages() -> None:
         {"52. PDF pipeline and API": "devcons/pdf-internals.md"},
         {"53. Bootstrap design": "devcons/bootstrap-internals.md"},
         {"54. Zensical coupling": "devcons/zensical-coupling.md"},
-        {"55. Implementation limitations": "devcons/limitations.md"},
+        {"55. Portable rendering": "devcons/portable-rendering.md"},
+        {"56. Implementation limitations": "devcons/limitations.md"},
     ]
 
 

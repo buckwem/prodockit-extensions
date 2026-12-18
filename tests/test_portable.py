@@ -27,7 +27,7 @@ from prodockit.cli import main
 from prodockit.portable import PortableError
 from prodockit.portable.compiler import scan
 from prodockit.portable.manifest import read_manifest, write_manifest
-from prodockit.portable.project import build, prepare, validate
+from prodockit.portable.project import Prepared, build, prepare, validate
 
 
 @pytest.fixture
@@ -102,6 +102,25 @@ hotspots:
 
 def _article(path: Path) -> BeautifulSoup:
     return BeautifulSoup(path.read_text(encoding="utf-8"), "html.parser")
+
+
+def test_portable_keeps_unused_mkdocstrings_configuration(portable_project: Path) -> None:
+    from prodockit.project_config import load_project_config
+
+    with portable_project.open("a", encoding="utf-8") as file:
+        file.write('\n[project.plugins.mkdocstrings.handlers.python]\npaths = ["src"]\n')
+    source = portable_project.parent / "docs/index.md"
+    authored = source.read_text(encoding="utf-8") + "\n```markdown\n::: example.api\n```\n"
+    source.write_text(authored, encoding="utf-8")
+    prepared = prepare(str(portable_project))
+    original = load_project_config(portable_project).project
+    generated = load_project_config(prepared.config).project
+    assert generated["plugins"] == original["plugins"]
+    assert "\n::: example.api\n" in (prepared.config.parent / "docs/index.md").read_text()
+    source.write_text(authored + "\n### ::: example.api\n", encoding="utf-8")
+    line = len(authored.splitlines()) + 2
+    with pytest.raises(PortableError, match=rf"index\.md:{line}: generated API documentation"):
+        prepare(str(portable_project))
 
 
 @pytest.mark.parametrize("directory_urls", [True, False])
@@ -259,6 +278,78 @@ def test_manual_citation_groups_match_in_both_build_modes(
     assert [path.read_bytes() for path in paths] == originals
 
 
+def test_citations_and_glossary_links_in_native_tabs_match_both_modes(portable_project: Path) -> None:
+    root = portable_project.parent
+    guide = root / "docs/guide/install.md"
+    with portable_project.open("a", encoding="utf-8") as config:
+        config.write(
+            '\n[project.markdown_extensions."prodockit.citations"]\n'
+            '[project.markdown_extensions."prodockit.glossary"]\n'
+            '[project.markdown_extensions.pymdownx.tabbed]\n'
+        )
+    authored = r"""# Guide
+
+## Installation
+
+=== "Markdown"
+
+    ```markdown
+    \citeref{literal} and \gls{literal}
+    {: #literal .reference data-cite-text="Literal" }
+    ```
+
+=== "Result"
+
+    A wrapped paragraph
+    uses a \gls{sheet}, citing \citeref{study} before their definitions.
+
+    **A study** with a wrapped
+    definition paragraph.
+    {: #study .reference data-cite-text="R&amp;D, 2026" }
+
+    **A style sheet** controls the
+    appearance of the document.
+    {: #sheet .glossary data-term="Styles &amp; colours" }
+""".replace("\n", "\r\n")
+    guide.write_bytes(authored.encode("utf-8"))
+    runner = CliRunner()
+    args = ["build", "--clean", "--strict", "-f", str(portable_project)]
+    ordinary = runner.invoke(main, args)
+    assert ordinary.exit_code == 0, ordinary.output
+    prepared = build(str(portable_project))
+    relpath = Path("guide/install/index.html")
+    expected = _article(root / "site" / relpath).select_one(".tabbed-set")
+    actual = _article(prepared.site / relpath).select_one(".tabbed-set")
+    assert actual == expected
+    citation = actual.select_one(".prodockit-cite-resolved")
+    assert citation["href"] == "#study"
+    assert citation.get_text() == "R&D, 2026"
+    assert actual.select_one("p#study.reference").get_text(" ", strip=True) == (
+        "A study with a wrapped\ndefinition paragraph."
+    )
+    assert actual.select_one("p#study")["class"] == ["reference"]
+    assert not actual.select_one("p#study").has_attr("data-cite-text")
+    term = actual.select_one("a.prodockit-gls")
+    assert term["href"] == "#sheet"
+    assert term.get_text() == "Styles & colours"
+    definition = actual.select_one("p#sheet.glossary")
+    assert definition.select_one("strong").get_text() == "A style sheet"
+    assert not definition.has_attr("data-term")
+    assert r"\citeref{literal} and \gls{literal}" in actual.select_one("pre").get_text()
+    entries = read_manifest(prepared.manifest)["pages"]["guide/install.md"]["source_map"]
+    assert [
+        authored[entry["source_start"]["offset"]:entry["source_end"]["offset"]]
+        for entry in entries
+        if entry["kind"] in {"citeref", "citation-definition", "gls", "glossary-definition"}
+    ] == [
+        r"\gls{sheet}", r"\citeref{study}",
+        '{: #study .reference data-cite-text="R&amp;D, 2026" }',
+        '{: #sheet .glossary data-term="Styles &amp; colours" }',
+    ]
+    validate(prepared, require_receipt=True)
+    assert guide.read_bytes() == authored.encode("utf-8")
+
+
 @pytest.mark.parametrize(
     ("authored", "message"),
     [
@@ -390,12 +481,11 @@ This is a code example.
     old = _article(root / "site" / guide_file)
     assert figures[1]["style"] == old.select_one("#fig-list-one")["style"]
     assert soup.select_one("#tab-results").find(recursive=False).name == "figcaption"
-    assert [p.get_text() for p in soup.select(".pdk-prepared-caption-prefix")] == [
-        f"Figure {chapter}.1.", f"Figure {chapter}.2.", f"Figure {chapter}.3.", f"Table {chapter}.1."
-    ]
+    assert soup.select("article figure") == old.select("article figure")
+    assert (prepared.site / "search.json").read_bytes() == (root / "site/search.json").read_bytes()
     assert soup.select_one("#literal") is None
     built = prepared.site / guide_file
-    prefix = soup.select_one(".pdk-prepared-caption-prefix")
+    prefix = soup.select_one(".caption-prefix")
     assert prefix is not None
     prefix.string = "Figure 99.99."
     built.write_text(str(soup), encoding="utf-8")
@@ -810,6 +900,21 @@ def test_portable_pdf_uses_selected_site_and_matches_ordinary_pdf(
         assert "Same page:" in text and "Unchanged table" not in text
 
 
+@pytest.mark.parametrize("spacing", ["", "\n", "\n\n"])
+def test_portable_hotspots_match_ordinary_block_boundaries(
+    portable_project: Path, spacing: str,
+) -> None:
+    root = portable_project.parent
+    with (root / "docs/guide/install.md").open("a", encoding="utf-8") as guide:
+        guide.write(f"{spacing}Text after the hotspot block.\n")
+    ordinary = CliRunner().invoke(main, ["build", "--clean", "--strict", "-f", str(portable_project)])
+    assert ordinary.exit_code == 0, ordinary.output
+    portable = build(str(portable_project))
+    page = "guide/install/index.html"
+    assert (root / "site" / page).read_bytes() == (portable.site / page).read_bytes()
+    assert (root / "site/search.json").read_bytes() == (portable.site / "search.json").read_bytes()
+
+
 def test_build_without_private_context_and_switch_back(
     portable_project: Path, monkeypatch: pytest.MonkeyPatch
 ) -> None:
@@ -1161,7 +1266,7 @@ def test_cli_aliases_and_opt_in(portable_project: Path, prefix: list[str]) -> No
 @pytest.mark.parametrize(
     "text",
     [
-        "- A nested \\ref{target}.\n",
+        "- A nested \\cite{target}.\n",
         "# Title\n\n{{ generated_heading() }}\n",
         '# Title\n\n--8<-- "snippet.md"\n',
         "# Title\n\n- Nested \\pagebibliography\n",
@@ -1173,6 +1278,883 @@ def test_cli_aliases_and_opt_in(portable_project: Path, prefix: list[str]) -> No
 def test_refuses_unproved_constructs(text: str) -> None:
     with pytest.raises(PortableError):
         scan("guide/page.md", text)
+
+
+
+
+_CONTAINER_EXTENSIONS = {
+    "admonition", "pymdownx.details", "pymdownx.tabbed",
+    "pymdownx.superfences", "prodockit.glossary", "prodockit.citations",
+}
+
+
+
+def test_literal_html_blocks_render_identically(portable_project: Path) -> None:
+    root = portable_project.parent
+    with portable_project.open("a", encoding="utf-8") as config:
+        config.write(
+            "\n[project.markdown_extensions.admonition]\n"
+            "[project.markdown_extensions.md_in_html]\n"
+        )
+    guide = root / "docs/guide/install.md"
+    literal = r"""
+!!! note "Restart message"
+
+    <pre style="white-space: pre-wrap;">========================
+    RESTART YOUR TERMINAL
+    ========================
+    <code>Literal &lt;example&gt;</code>
+    </pre>
+
+<div class="literal-example">
+<code>
+=== "Literal"
+////
+data-term="literal"
+</code>
+</div>
+
+Read \ref{installation} after the examples.
+"""
+    authored = guide.read_bytes() + literal.encode("utf-8")
+    guide.write_bytes(authored)
+    ordinary = CliRunner().invoke(main, ["build", "--strict", "-f", str(portable_project)])
+    assert ordinary.exit_code == 0, ordinary.output
+    prepared = build(str(portable_project))
+    original = _article(root / "site/guide/install/index.html")
+    portable = _article(prepared.site / "guide/install/index.html")
+    assert original.select(".admonition pre, .literal-example") == portable.select(
+        ".admonition pre, .literal-example"
+    )
+    assert "Literal <example>" in portable.select_one(".admonition pre").get_text()
+    assert '=== "Literal"' in portable.select_one(".literal-example").get_text()
+    assert portable.select(".prodockit-ref") == original.select(".prodockit-ref")
+    assert guide.read_bytes() == authored
+    validate(prepared, require_receipt=True)
+
+
+@pytest.mark.parametrize("html", [
+    "<pre>\\ref{inside}</pre>\\ref{outside}",
+    "<pre>\\ref{inside}</pre>",
+    "<pre>\\ref{unclosed}",
+    "<div>\n<code>\\ref{inside}</code>\n\\ref{outside}\n</div>",
+    '<div markdown="1">\n<pre>\\ref{ambiguous}</pre>\n</div>',
+    '<pre data-term="active">\\ref{inside}</pre>',
+    "<hr>\n<code>\\ref{not-in-block}</code>",
+])
+def test_literal_html_keeps_affected_syntax_checks(html: str) -> None:
+    with pytest.raises(PortableError, match=r"index\.md:3: affected syntax in HTML"):
+        scan("index.md", f"# Home\n\n{html}\n", extensions={"prodockit.glossary"})
+
+
+
+def test_portable_tree_blocks_preserve_the_native_renderer(portable_project: Path) -> None:
+    root = portable_project.parent
+    with portable_project.open("a", encoding="utf-8") as file:
+        file.write(
+            '\n[project.markdown_extensions."prodockit.tree"]\n'
+            '[project.markdown_extensions."prodockit.steps"]\n'
+            '[project.markdown_extensions.pymdownx.tabbed]\nalternate_style = true\n'
+        )
+    source = root / "docs/guide/install.md"
+    example = r"""
+/// tree
+    attrs: {id: example-tree}
+    indent: 4
+
+docs/ - The documentation
+    pages/
+        index.md - **Home**; see \cite{} for the citation syntax
+///
+
+=== "Result"
+
+    /// tree
+    src/
+      main.py
+    ///
+
+/// steps
+
+//// step | Check files
+
+/// tree
+assets/
+  map.png
+///
+
+////
+
+///
+
+```markdown
+/// tree
+example/
+///
+```
+
+## After the trees
+
+See \ref{installation}.
+"""
+    with source.open("a", encoding="utf-8") as file:
+        file.write(example)
+    authored = source.read_bytes()
+    runner = CliRunner()
+    args = ["build", "--clean", "--strict", "-f", str(portable_project)]
+    ordinary = runner.invoke(main, args)
+    assert ordinary.exit_code == 0, ordinary.output
+    prepared = build(str(portable_project))
+    page = "guide/install/index.html"
+    expected = _article(root / "site" / page)
+    actual = _article(prepared.site / page)
+    trees = actual.select(".prodockit-tree")
+    assert len(trees) == 3
+    assert trees == expected.select(".prodockit-tree")
+    assert trees[0]["id"] == "example-tree"
+    assert trees[0].select_one("li li li .tree-name").get_text() == "index.md"
+    assert r"\cite{}" in trees[0].select_one("li li li .tree-note").get_text()
+    assert actual.select_one(".tabbed-set .prodockit-tree") == trees[1]
+    assert actual.select_one(".prodockit-steps .prodockit-tree") == trees[2]
+    assert any("/// tree" in block.get_text() for block in actual.select("pre"))
+    assert actual.select_one("h2#after-the-trees") is not None
+    assert actual.select(".prodockit-ref") == expected.select(".prodockit-ref")
+    assert source.read_bytes() == authored
+    validate(prepared, require_receipt=True)
+
+
+@pytest.mark.parametrize(("body", "line", "message"), [
+    ("/// tree\ndocs/\n", 3, "unclosed tree block"),
+    ("/// tree\ndocs/ - \\ref{target}\n///\n", 4, "affected syntax in tree content"),
+    ("/// tree\n    indent: 0\n\ndocs/\n///", 3, "invalid tree options"),
+    ("/// tree\n    attrs: {data-term: Example}\n\ndocs/\n///", 3,
+     "affected syntax in tree attributes"),
+    ("/// steps\n//// step\n//// tree\ndocs/\n////\n////\n///", 5,
+     "different fence from its step"),
+])
+def test_portable_tree_boundaries_and_diagnostics(body: str, line: int, message: str) -> None:
+    with pytest.raises(PortableError, match=rf"index\.md:{line}: .*{message}"):
+        scan("index.md", f"# Home\n\n{body}\n", extensions={"prodockit.steps", "prodockit.tree"})
+
+
+
+def test_admonition_references_and_caption_render_in_both_modes(portable_project: Path) -> None:
+    root = portable_project.parent
+    with portable_project.open("a", encoding="utf-8") as file:
+        file.write("""
+[project.markdown_extensions.admonition]
+[project.markdown_extensions."pymdownx.blocks.caption"]
+types = [{name = "table-caption", prefix = "{}.", classes = "prodockit-table-caption"}]
+""")
+    guide = root / "docs/guide/install.md"
+    authored = r"""# Guide
+
+## Installation
+
+!!! note "Results"
+
+    Start with the recorded values.
+    See \ref{results} and \autoref{home} for context.
+
+    | Name | Value |
+    | --- | --- |
+    | Reading | 12 |
+    /// table-caption | <
+        attrs: {id: results}
+
+    Results table
+    ///
+
+See \ref{results} again.
+""".replace("\n", "\r\n")
+    guide.write_bytes(authored.encode("utf-8"))
+    runner = CliRunner()
+    args = ["build", "--clean", "--strict", "-f", str(portable_project)]
+    ordinary = runner.invoke(main, args)
+    assert ordinary.exit_code == 0, ordinary.output
+    prepared = build(str(portable_project))
+    expected, actual = (
+        _article(site / "guide/install/index.html") for site in (root / "site", prepared.site)
+    )
+    selector = ".admonition :is(.prodockit-ref, .prodockit-autoref)"
+    assert actual.select(selector) == expected.select(selector)
+    assert [link.get_text() for link in actual.select(selector)] == ["Table 1.1", "Home"]
+    assert actual.select_one(".admonition #results figcaption") == (
+        expected.select_one(".admonition #results figcaption")
+    )
+    assert actual.select_one(".admonition #results table") is not None
+    assert actual.select_one("#results").find(recursive=False).name == "figcaption"
+    assert actual.select("article > p .prodockit-ref") == expected.select("article > p .prodockit-ref")
+    details = read_manifest(prepared.manifest)["pages"]["guide/install.md"]
+    spans = [span for span in details["source_map"] if span["kind"] in {"ref", "autoref"}]
+    assert [
+        authored[span["source_start"]["offset"]:span["source_end"]["offset"]] for span in spans
+    ] == [r"\ref{results}", r"\autoref{home}", r"\ref{results}"]
+    validate(prepared, require_receipt=True)
+    assert guide.read_bytes() == authored.encode("utf-8")
+
+
+
+def test_tab_references_and_captions_match_both_build_modes(portable_project: Path) -> None:
+    root = portable_project.parent
+    with portable_project.open("a", encoding="utf-8") as file:
+        file.write("""
+[project.markdown_extensions.pymdownx.tabbed]
+[project.markdown_extensions."pymdownx.blocks.caption"]
+types = [
+  { name = "figure-caption", prefix = "{}.", classes = "prodockit-figure-caption" },
+  { name = "table-caption", prefix = "{}.", classes = "prodockit-table-caption" },
+]
+""")
+    guide = root / "docs/guide/install.md"
+    authored = r"""# Guide
+
+## Installation
+
+| Before |
+| --- |
+| Baseline |
+/// table-caption | #before-tab
+Table before the tabs.
+///
+
+=== "Markdown"
+
+    ```markdown
+    \ref{literal}
+    /// table-caption | #literal
+    A literal example.
+    ///
+    ```
+
+=== "Result"
+
+    Read the values
+    in \ref{tab-table} and see \autoref{tab-figure}.
+
+    | Name | Value |
+    | --- | --- |
+    | Reading | 12 |
+    /// table-caption | <
+        attrs: {id: tab-table}
+
+    Results table.
+    ///
+
+    ![Map](../assets/map.png)
+    /// figure-caption | #tab-figure
+    Location map.
+    ///
+
+    1. Inspect the output.
+
+        ![Screenshot](../assets/map.png){ width="40%" }
+        /// figure-caption
+            attrs: {id: tab-list-figure}
+
+        Screenshot in a numbered item.
+        ///
+
+    2. Finish the procedure.
+
+See \ref{tab-table} and \ref{tab-list-figure} outside the tabs.
+
+| After |
+| --- |
+| Follow-up |
+/// table-caption | #after-tab
+Table after the tabs.
+///
+""".replace("\n", "\r\n")
+    guide.write_bytes(authored.encode("utf-8"))
+    args = ["build", "--clean", "--strict", "-f", str(portable_project)]
+    ordinary = CliRunner().invoke(main, args)
+    assert ordinary.exit_code == 0, ordinary.output
+    prepared = build(str(portable_project))
+    expected, actual = (
+        _article(site / "guide/install/index.html") for site in (root / "site", prepared.site)
+    )
+    selector = "article :is(.prodockit-ref, .prodockit-autoref)"
+    assert actual.select(selector) == expected.select(selector)
+    assert [(link["href"], link.get_text()) for link in actual.select(selector)] == [
+        ("#tab-table", "Table 1.2"), ("#tab-figure", "Figure 1.1"), ("#tab-table", "Table 1.2"),
+        ("#tab-list-figure", "Figure 1.2"),
+    ]
+    assert actual.select_one(".tabbed-set #tab-table").find(recursive=False).name == "figcaption"
+    assert actual.select_one(".tabbed-set #tab-table table") == expected.select_one("#tab-table table")
+    assert actual.select_one(".tabbed-set #tab-figure img") == expected.select_one("#tab-figure img")
+    nested = actual.select_one(".tabbed-set figure#tab-list-figure")
+    assert nested.find_parent("ol") is not None
+    assert nested.select_one("img") == expected.select_one("#tab-list-figure img")
+    assert nested.get("style") == expected.select_one("#tab-list-figure").get("style")
+    assert [
+        prefix.get_text(strip=True) for prefix in expected.select("figcaption .caption-prefix")
+    ] == ["1.", "2.", "1.", "2.", "3."]
+    assert actual.select("article figure") == expected.select("article figure")
+    assert r"\ref{literal}" in actual.select_one(".tabbed-set pre").get_text()
+    assert actual.select_one("#literal") is None
+    source_map = read_manifest(prepared.manifest)["pages"]["guide/install.md"]["source_map"]
+    assert [
+        authored[span["source_start"]["offset"]:span["source_end"]["offset"]]
+        for span in source_map if span["kind"] in {"ref", "autoref"}
+    ] == [
+        r"\ref{tab-table}", r"\autoref{tab-figure}", r"\ref{tab-table}", r"\ref{tab-list-figure}",
+    ]
+    validate(prepared, require_receipt=True)
+    assert guide.read_bytes() == authored.encode("utf-8")
+
+
+def test_wrapped_list_references_match_both_build_modes(portable_project: Path) -> None:
+    root = portable_project.parent
+    guide = root / "docs/guide/install.md"
+    authored = r"""# Guide
+
+## Installation
+
+- Read the installation section
+  and then see \ref{home}.
+
+    See \autoref{installation} in a separate paragraph.
+
+    1. A nested item mentions \ref{installation}
+       and \autoref{home}.
+
+- A literal example: `\ref{not-a-target}`.
+
+After the list, see \ref{home}.
+""".replace("\n", "\r\n")
+    guide.write_bytes(authored.encode("utf-8"))
+    runner = CliRunner()
+    args = ["build", "--clean", "--strict", "-f", str(portable_project)]
+    ordinary = runner.invoke(main, args)
+    assert ordinary.exit_code == 0, ordinary.output
+    prepared = build(str(portable_project))
+    expected, actual = (
+        _article(site / "guide/install/index.html") for site in (root / "site", prepared.site)
+    )
+    selector = "article > ul"
+    assert actual.select_one(selector) == expected.select_one(selector)
+    assert [
+        link.get_text() for link in actual.select(f"{selector} :is(.prodockit-ref, .prodockit-autoref)")
+    ] == ["Home", "1.1 Installation", "1.1 Installation", "Home"]
+    assert actual.select_one("article ul ol li") is not None
+    assert actual.select_one(f"{selector} code").get_text() == r"\ref{not-a-target}"
+    details = read_manifest(prepared.manifest)["pages"]["guide/install.md"]
+    spans = [span for span in details["source_map"] if span["kind"] in {"ref", "autoref"}]
+    assert [
+        authored[span["source_start"]["offset"]:span["source_end"]["offset"]] for span in spans
+    ] == [r"\ref{home}", r"\autoref{installation}", r"\ref{installation}", r"\autoref{home}",
+          r"\ref{home}"]
+    validate(prepared, require_receipt=True)
+    assert guide.read_bytes() == authored.encode("utf-8")
+
+
+@pytest.mark.parametrize(("text", "message"), [
+    ("1) See \\ref{target}.", "cannot map the list marker"),
+    ("- [See \\ref{target}](https://example.test).", "references inside links"),
+    ("- A citation \\cite{target}.", "affected syntax in nested content"),
+])
+def test_list_reference_scope(text: str, message: str) -> None:
+    with pytest.raises(PortableError, match=rf"index\.md:3: .*{message}"):
+        scan("index.md", f"# Home\n\n{text}\n")
+
+
+def test_native_containers_render_the_same_in_both_modes(portable_project: Path) -> None:
+    root = portable_project.parent
+    with portable_project.open("a", encoding="utf-8") as file:
+        file.write(
+            '\n[project.markdown_extensions.admonition]\n'
+            '[project.markdown_extensions.pymdownx.details]\n'
+            '[project.markdown_extensions.pymdownx.tabbed]\nalternate_style = true\n'
+        )
+    source = root / "docs/guide/install.md"
+    containers = r"""
+!!! warning "Native warning"
+
+    Ordinary **formatted content** and a [link](../index.md#home).
+
+    ???+ tip "Read more"
+
+        A nested paragraph.
+
+=== "macOS"
+
+    !!! note "Literal examples"
+
+        ```markdown
+        ## Literal heading
+        \ref{literal-reference}
+        ```
+
+=== "Ubuntu"
+
+    Prose with an inline `\ref{literal-reference}` example.
+
+## After containers
+
+See \ref{installation}.
+"""
+    with source.open("a", encoding="utf-8") as page:
+        page.write(containers)
+    originals = {path: path.read_bytes() for path in (portable_project, source)}
+    runner = CliRunner()
+    args = ["build", "--strict", "--clean", "-f", str(portable_project)]
+    normal = runner.invoke(main, args)
+    assert normal.exit_code == 0, normal.output
+    prepared = build(str(portable_project))
+    generated = (prepared.config.parent / "docs/guide/install.md").read_text(encoding="utf-8")
+    native = containers.split("\n## After containers", maxsplit=1)[0]
+    assert native in generated
+    expected = _article(root / "site/guide/install/index.html")
+    rendered = _article(prepared.site / "guide/install/index.html")
+    for selector in ("article > .admonition", "article > .tabbed-set"):
+        ordinary_container = expected.select_one(selector)
+        portable_container = rendered.select_one(selector)
+        assert ordinary_container is not None and portable_container == ordinary_container
+    assert rendered.select_one("details[open] summary").get_text(strip=True) == "Read more"
+    assert "\\ref{literal-reference}" in rendered.select_one(".tabbed-set pre").get_text()
+    assert [heading["id"] for heading in rendered.select("article h2")] == [
+        "installation", "after-containers",
+    ]
+    validate(prepared, require_receipt=True)
+    assert all(path.read_bytes() == data for path, data in originals.items())
+    switched = runner.invoke(main, args)
+    assert switched.exit_code == 0, switched.output
+    assert _article(root / "site/guide/install/index.html").select_one("article") == (
+        expected.select_one("article")
+    )
+
+
+@pytest.mark.parametrize(
+    ("body", "line", "message"),
+    [
+        ("??? note\n\n    See \\ref{topic}.", 5, "nested content"),
+        ('!!! note "See \\ref{topic}"\n\n    Text.', 3, "nested content"),
+        ('=== "Tab"\n\n    !!! note\n\n        \\pagebibliography', 7, "nested content"),
+        ('???+ note "Summary"\n\n    ## New heading', 5, "top-level ATX"),
+        ('??? note "# Summary"\n\n    Text.', 3, "headings in collapsible titles"),
+        ('=== "Tab"\n\n    Entry\n    {: data-term="Term" }', 6, "direct tab paragraph"),
+        ('=== "Tab"\n\n    - See \\gls{term}.', 5, "nested content"),
+        ('=== "Tab"\n\n    See [\\gls{term}](https://example.test).', 5,
+         "references inside links"),
+        ('=== "Tab"\n\n    Entry\n    {: data-cite-text="Author" }', 6,
+         "direct tab paragraph"),
+        ('=== "Tab"\n\n    - See \\citeref{target}.', 5, "nested content"),
+        ('=== "Tab"\n\n    See \\citeref{target} and \\cite{term}.', 5, "nested content"),
+        ('=== "Tab"\n\n    See [\\citeref{target}](https://example.test).', 5,
+         "references inside links"),
+        ('!!! note\n\n    ```image-hotspots\n    image: map.svg\n    ```', 5, "nested hotspots"),
+        ('!!! note\n\n    ```markdown\n    \\ref{topic}', 5, "aligned, closed SuperFences"),
+        ('!!! note\n\n    ```markdown\n    \\ref{topic}\n     ```', 5,
+         "aligned, closed SuperFences"),
+        ('!!! note\n\n        \\ref{topic}', 5, "use a closed fence"),
+        ('??? note\n\n    ![Map](map.svg)\n    /// figure-caption\n    Map\n    ///', 6,
+         "numbered captions in native containers"),
+        ('!!! note\n\n    <div markdown="1">\n    ## Generated heading\n    </div>', 5,
+         "affected syntax in HTML"),
+    ],
+)
+def test_native_containers_report_affected_syntax(body: str, line: int, message: str) -> None:
+    with pytest.raises(PortableError, match=rf"index\.md:{line}: .*{message}"):
+        scan("index.md", f"# Home\n\n{body}\n", extensions=_CONTAINER_EXTENSIONS)
+
+
+
+
+def test_numbered_list_tabs_and_admonitions_match_both_modes(portable_project: Path) -> None:
+    root = portable_project.parent
+    with portable_project.open("a", encoding="utf-8") as file:
+        file.write(
+            '\n[project.markdown_extensions."prodockit.steps"]\n'
+            '[project.markdown_extensions.admonition]\n'
+            '[project.markdown_extensions.pymdownx.tabbed]\nalternate_style = true\n'
+        )
+    guide = root / "docs/guide/install.md"
+    authored = r"""# Guide
+
+## Installation
+
+/// steps
+
+//// step | Install Git
+
+1. Choose an installation method.
+
+    === "macOS"
+
+        See \ref{home}.
+
+        ```bash
+        brew install git
+        # \ref{literal}
+        ```
+
+    === "Windows"
+
+        ```powershell
+        winget install Git.Git
+        ```
+
+    !!! note "Check the setup"
+        The installed tools should match
+        the version in \autoref{installation}.
+
+2. Verify the installed version.
+
+////
+
+///
+""".replace("\n", "\r\n")
+    guide.write_bytes(authored.encode("utf-8"))
+    args = ["build", "--clean", "--strict", "-f", str(portable_project)]
+    ordinary = CliRunner().invoke(main, args)
+    assert ordinary.exit_code == 0, ordinary.output
+    prepared = build(str(portable_project))
+    expected, actual = (
+        _article(site / "guide/install/index.html") for site in (root / "site", prepared.site)
+    )
+    selector = ".prodockit-steps > li > ol"
+    expected_list = expected.select_one(selector)
+    actual_list = actual.select_one(selector)
+    assert actual_list is not None and actual_list == expected_list
+    first, second = actual_list.find_all("li", recursive=False)
+    tabs = actual_list.select_one(".tabbed-set")
+    assert tabs.find_previous_sibling("li") == first
+    assert tabs.find_next_sibling("li") == second
+    assert [label.get_text() for label in tabs.select(".tabbed-labels label")] == ["macOS", "Windows"]
+    assert tabs.select_one("a.prodockit-ref")["href"] == "../../#home"
+    assert r"\ref{literal}" in tabs.select_one("pre").get_text()
+    note = actual_list.select_one(".admonition.note")
+    assert note.select_one(".admonition-title").get_text() == "Check the setup"
+    assert note.select_one("a.prodockit-autoref")["href"] == "#installation"
+    assert second.get_text(strip=True) == "Verify the installed version."
+    spans = read_manifest(prepared.manifest)["pages"]["guide/install.md"]["source_map"]
+    assert [
+        authored[item["source_start"]["offset"]:item["source_end"]["offset"]]
+        for item in spans if item["kind"] in {"ref", "autoref"}
+    ] == [r"\ref{home}", r"\autoref{installation}"]
+    validate(prepared, require_receipt=True)
+    assert guide.read_bytes() == authored.encode("utf-8")
+
+
+@pytest.mark.parametrize("opening", ['=== "macOS"', '!!! note "macOS"'])
+@pytest.mark.parametrize(("marker", "indent"), [("1.", "   "), ("1)", "    "), ("-", "    ")])
+def test_portable_list_blocks_require_native_numbering_and_indentation(
+    marker: str, indent: str, opening: str,
+) -> None:
+    source = f'{marker} Install Git.\n\n{indent}{opening}\n\n{indent}    Use Homebrew.\n'
+    with pytest.raises(PortableError, match=r"index\.md:3: unsupported syntax"):
+        scan("index.md", source, extensions=_CONTAINER_EXTENSIONS)
+
+
+def test_steps_render_identically_after_portable_preparation(portable_project: Path) -> None:
+    root = portable_project.parent
+    with portable_project.open("a", encoding="utf-8") as file:
+        file.write(
+            '\n[project.markdown_extensions."prodockit.steps"]\n'
+            '[project.markdown_extensions.admonition]\n'
+            '[project.markdown_extensions.md_in_html]\n'
+            '[project.markdown_extensions.pymdownx.tabbed]\nalternate_style = true\n'
+        )
+    source = root / "docs/guide/install.md"
+    procedure = r"""
+[Jump to the first step](#first-step) or [the next one](#next-step).
+
+/// steps
+    start: 9
+    attrs: {id: procedure, style: 'font-size: 1.2em'}
+
+<span id="first-step"></span>
+
+//// step | Check **the environment**
+    attrs: {id: check}
+
+!!! note "Platforms"
+
+    Confirm the environment first.
+
+<div id="platforms" markdown="1" class="platform-options">
+
+=== "macOS"
+
+    A [normal link](../index.md#home).
+
+=== "Example"
+
+    ```markdown title='Literal step example'
+    //// step | Literal step
+    \ref{literal}
+    </div>
+    ////
+    ```
+
+</div>
+
+////
+
+<a id='next-step'></a>
+
+//// step
+Continue with the next step.
+
+```python title="An image-hotspots example.py"
+print(r"\ref{also-literal}")
+```
+
+////
+
+///
+
+=== "Nested procedure"
+
+    /// steps
+
+    //// step | Check the result
+    This is a separate procedure.
+    ////
+
+    ///
+
+## After the procedure
+
+See \ref{installation}.
+"""
+    with source.open("a", encoding="utf-8") as page:
+        page.write(procedure)
+    originals = {path: path.read_bytes() for path in (portable_project, source)}
+    runner = CliRunner()
+    args = ["build", "--strict", "--clean", "-f", str(portable_project)]
+    ordinary = runner.invoke(main, args)
+    assert ordinary.exit_code == 0, ordinary.output
+    standard_page = root / "site/guide/install/index.html"
+    expected = _article(standard_page)
+    prepared = build(str(portable_project))
+    generated = (prepared.config.parent / "docs/guide/install.md").read_text(encoding="utf-8")
+    assert procedure.split("\n## After the procedure", maxsplit=1)[0] in generated
+    actual = _article(prepared.site / "guide/install/index.html")
+    wanted = expected.select("ol.prodockit-steps")
+    assert len(wanted) == 2
+    assert actual.select("ol.prodockit-steps") == wanted
+    for article in (expected, actual):
+        for anchor_id in ("first-step", "next-step"):
+            assert article.select_one(f'#{anchor_id}').get_text(strip=True) == ""
+            assert article.select_one(f'a[href="#{anchor_id}"]') is not None
+    assert wanted[0]["start"] == "9"
+    assert wanted[0]["style"] == "counter-reset: list-item 8; font-size: 1.2em"
+    assert wanted[0].select_one("#check strong").get_text() == "the environment"
+    wrapper = actual.select_one("ol.prodockit-steps #platforms.platform-options")
+    assert wrapper.select_one(".tabbed-set") is not None
+    assert [label.get_text() for label in wrapper.select(".tabbed-labels label")] == [
+        "macOS", "Example",
+    ]
+    assert wrapper.select_one("a")["href"] == "../../#home"
+    assert r"\ref{literal}" in wrapper.select_one("pre").get_text()
+    assert "</div>" in wrapper.select_one("pre").get_text()
+    assert [title.get_text() for title in actual.select("ol.prodockit-steps .filename")] == [
+        "Literal step example", "An image-hotspots example.py",
+    ]
+    assert r"\ref{also-literal}" in actual.select("ol.prodockit-steps pre")[1].get_text()
+    assert actual.select_one("h2#after-the-procedure") is not None
+    validate(prepared, require_receipt=True)
+    assert all(path.read_bytes() == data for path, data in originals.items())
+    switched = runner.invoke(main, args)
+    assert switched.exit_code == 0, switched.output
+    assert _article(standard_page).select("ol.prodockit-steps") == wanted
+
+
+@pytest.mark.parametrize(("body", "extensions", "line", "message"), [
+    (
+        '<div markdown="1">\n\n=== "Platform"\n\n    Native tabs.\n\n</div>',
+        set(), 6, "affected syntax in HTML",
+    ),
+    (
+        '<div markdown="1">\n\n=== "Platform"\n\n    Native tabs.',
+        {"md_in_html"}, 6, "affected syntax in HTML",
+    ),
+    (
+        '<div markdown="1">\n\nA paragraph outside the tabs.\n\n</div>',
+        {"md_in_html"}, 6, "affected syntax in HTML",
+    ),
+    (
+        '<div markdown="1">\n\n=== "Platform"\n\n    Text <em>with HTML</em>.\n\n</div>',
+        {"md_in_html"}, 6, "affected syntax in HTML",
+    ),
+    (
+        '<div markdown="1">\n\n=== "Platform"\n\n    See \\cite{active}.\n\n</div>',
+        {"md_in_html"}, 10, "affected syntax in nested content",
+    ),
+])
+def test_markdown_tab_wrapper_requires_balanced_native_tabs(
+    body: str, extensions: set[str], line: int, message: str,
+) -> None:
+    text = f"# Home\n\n/// steps\n//// step | Platform\n\n{body}\n\n////\n///\n"
+    with pytest.raises(PortableError, match=rf"index\.md:{line}: .*{message}"):
+        scan("index.md", text, extensions={*_CONTAINER_EXTENSIONS, "prodockit.steps", *extensions})
+
+
+
+
+@pytest.mark.parametrize("directory_urls", [True, False])
+def test_portable_step_references_and_caption_order(
+    portable_project: Path, directory_urls: bool,
+) -> None:
+    root = portable_project.parent
+    config = portable_project.read_text(encoding="utf-8").replace(
+        "[project]", f"[project]\nuse_directory_urls = {str(directory_urls).lower()}"
+    )
+    portable_project.write_text(config + """
+[project.markdown_extensions."prodockit.steps"]
+[project.markdown_extensions."pymdownx.blocks.caption"]
+types = [
+  { name = "figure-caption", prefix = "{}.", classes = "prodockit-figure-caption" },
+  { name = "table-caption", prefix = "{}.", classes = "prodockit-table-caption" },
+]
+""", encoding="utf-8")
+    home = root / "docs/index.md"
+    home.write_text(
+        r"# Home {: #home .unnumbered }" + "\n\n" + r"See \ref{map-in-step}." + "\n",
+        encoding="utf-8",
+    )
+    guide = root / "docs/guide/install.md"
+    body = r"""# Guide
+
+![Before](../assets/map.png)
+/// figure-caption
+Before the procedure
+///
+
+/// steps
+
+//// step | Inspect the map
+
+See \ref{map-in-step},
+then inspect \autoref{table-in-step} and \ref{map-after}.
+
+![Within](../assets/map.png){ width="65%" }
+/// figure-caption
+    attrs: {id: map-in-step}
+
+Inside the procedure
+///
+
+| Name | Value |
+| --- | --- |
+| Reading | 12 |
+/// table-caption | < #table-in-step
+Procedure results
+///
+
+```markdown
+\ref{untouched}
+/// figure-caption | #literal
+///
+```
+
+////
+
+///
+
+![After](../assets/map.png)
+/// figure-caption | #map-after
+After the procedure
+///
+"""
+    guide.write_text(body, encoding="utf-8")
+    originals = {path: path.read_bytes() for path in (portable_project, home, guide)}
+    args = ["build", "--strict", "--clean", "-f", str(portable_project)]
+    runner = CliRunner()
+    ordinary = runner.invoke(main, args)
+    assert ordinary.exit_code == 0, ordinary.output
+    prepared = build(str(portable_project))
+
+    def links(site: Path, page: str, selector: str) -> list[tuple[str, str]]:
+        return [(link["href"], link.get_text()) for link in _article(site / page).select(selector)]
+
+    chapter_links = [
+        ("#map-in-step", "Figure 1.2"), ("#table-in-step", "Table 1.1"),
+        ("#map-after", "Figure 1.3"),
+    ]
+    target = "guide/install/" if directory_urls else "guide/install.html"
+    for site in (root / "site", prepared.site):
+        assert links(site, "index.html", ".prodockit-ref") == [(target + "#map-in-step", "Figure 1.2")]
+        page = target + "index.html" if directory_urls else target
+        assert links(site, page, ".prodockit-steps :is(.prodockit-ref, .prodockit-autoref)") == (
+            chapter_links
+        )
+        soup = _article(site / page)
+        assert [figure["id"] for figure in soup.select(".prodockit-steps figure")] == [
+            "map-in-step", "table-in-step",
+        ]
+        assert soup.select_one("#map-in-step")["style"] == "width: 65%;"
+        assert soup.select_one("#table-in-step").find(recursive=False).name == "figcaption"
+        assert "\\ref{untouched}" in soup.select_one(".prodockit-steps pre").get_text()
+        assert soup.select_one("#literal") is None
+    assert soup.select("article figure") == _article(root / "site" / page).select("article figure")
+    manifest = read_manifest(prepared.manifest)["pages"]["guide/install.md"]
+    ref_spans = [span for span in manifest["source_map"] if span["kind"] in {"ref", "autoref"}]
+    assert [
+        body[span["source_start"]["offset"]:span["source_end"]["offset"]] for span in ref_spans
+    ] == [r"\ref{map-in-step}", r"\autoref{table-in-step}", r"\ref{map-after}"]
+    validate(prepared, require_receipt=True)
+    assert all(path.read_bytes() == data for path, data in originals.items())
+
+
+@pytest.mark.parametrize(
+    ("body", "line", "message"),
+    [
+        (r"See \cite{target}.", 5, "nested content"),
+        (r"\pagebibliography", 5, "nested content"),
+        ("## A heading", 5, "top-level ATX"),
+        ('Entry\n{: #term data-term="Term" }', 6, "top-level paragraph"),
+        ('Entry\n{: #ref data-cite-text="Citation" }', 6, "top-level paragraph"),
+        ("```image-hotspots\nimage: a.svg\n```", 5, "nested hotspots"),
+        ('=== "Tab"\n\n    See \\cite{target}.', 7, "unsupported syntax"),
+        ('![Image](a.svg)\n//// figure-caption | #figure\nCaption\n////', 6,
+         "different fence"),
+        ('??? note\n\n    ![Image](a.svg)\n    /// figure-caption\n    Caption\n    ///', 8,
+         "numbered captions"),
+        ('```text title=Example\n\\ref{literal}\n```', 5, "aligned, closed SuperFences"),
+        ("```text\nNo closing fence", 4, "unclosed step block"),
+    ],
+)
+def test_steps_refuse_affected_body_syntax(body: str, line: int, message: str) -> None:
+    text = f"# Home\n\n/// steps\n//// step | Title\n{body}\n////\n///\n"
+    with pytest.raises(PortableError, match=rf"index\.md:{line}: .*{message}"):
+        scan("index.md", text, extensions={*_CONTAINER_EXTENSIONS, "prodockit.steps"})
+
+
+@pytest.mark.parametrize("highlight", [{"use_pygments": False}, {"title_mode": "html"}])
+def test_titled_nested_fence_requires_literal_highlighting(highlight: dict[str, str | bool]) -> None:
+    body = r"""!!! note
+
+    ```markdown title="Example"
+    \ref{literal}
+    ```
+"""
+    extensions = {name: {} for name in _CONTAINER_EXTENSIONS} | {"pymdownx.highlight": highlight}
+    with pytest.raises(PortableError, match=r"index\.md:3: .*aligned, closed SuperFences"):
+        scan("index.md", body, extensions=extensions)
+
+
+@pytest.mark.parametrize(
+    ("text", "line", "message"),
+    [
+        ("//// step\nText\n////\n", 1, "must be inside"),
+        ("/// steps\n//// step\nText\n///\n////\n", 4, "unmatched steps fence"),
+        ("/// steps\n    start: broken\n\n//// step\nText\n////\n///\n", 1, "invalid steps options"),
+        ("/// steps\n//// step\n    attrs: {data-term: Example}\n\nText\n////\n///\n", 2,
+         "affected syntax in step attributes"),
+        ("/// steps\n//// step | See \\ref{target}\nText\n////\n///\n", 2, "nested content"),
+        ("/// steps\nBody outside a step.\n///\n", 2, "put procedure content"),
+        ('/// steps\n<span id="anchor">Text</span>\n///\n', 2, "put procedure content"),
+        ('/// steps\n<a id="anchor" href="#elsewhere"></a>\n///\n', 2, "put procedure content"),
+        ('/// steps\n<span id="anchor"></span>\nText.\n///\n', 2, "put procedure content"),
+        ('=== "Tab"\n\n    /// steps\n\nHeading elsewhere\n', 3, "unclosed steps"),
+    ],
+)
+def test_steps_report_invalid_boundaries(text: str, line: int, message: str) -> None:
+    with pytest.raises(PortableError, match=rf"index\.md:{line}: .*{message}"):
+        scan("index.md", text, extensions={*_CONTAINER_EXTENSIONS, "prodockit.steps"})
 
 
 
@@ -1212,7 +2194,8 @@ def test_portable_heading_counter_and_native_styling_match(
     source = root / "docs/guide/install.md"
     source.write_text(
         ("---\nis_appendix: true\n---\n\n" if appendix else "")
-        + "{{ heading_counter_reset(page) }}\n\n"
+        + "{{ pdk_glossary_style() }}\n"
+        + "{{ heading_counter_reset(page) }}\n"
         + "{{ pdk_reference_style() }}\n\n"
         + "`{% raw %}{{ pdk_heading_counter_reset(page) }}{% endraw %}`\n\n"
         + source.read_text(encoding="utf-8"),
@@ -1247,7 +2230,12 @@ macros.prescan = forbidden
     assert [node.get_text() for node in portable.select("article > style")] == normal_styles
     assert portable.find("code", string="{{ pdk_heading_counter_reset(page) }}") is not None
     generated = (prepared.config.parent / "docs/guide/install.md").read_text(encoding="utf-8")
+    assert "{{ pdk_glossary_style() }}" in generated
     assert "{{ pdk_reference_style() }}" in generated
+    spans = read_manifest(prepared.manifest)["pages"]["guide/install.md"]["source_map"]
+    span, = [item for item in spans if item["kind"] == "heading-counter-style"]
+    begin, end = span["source_start"]["offset"], span["source_end"]["offset"]
+    assert originals[source].decode("utf-8")[begin:end] == "{{ heading_counter_reset(page) }}\n"
     assert "{{ heading_counter_reset(page) }}" not in generated
     assert read_manifest(prepared.manifest)["generated_hashes"]["macros.py"]
     assert all(path.read_bytes() == data for path, data in originals.items())
@@ -1262,8 +2250,69 @@ macros.prescan = forbidden
         validate(prepared)
 
 
+def test_portable_empty_heading_attributes_match_ordinary_build(portable_project: Path) -> None:
+    root = portable_project.parent
+    guide = root / "docs/guide/install.md"
+    guide.write_text(
+        guide.read_text(encoding="utf-8").replace(
+            "## Installation",
+            "## Installation {: }\n\n"
+            "## Compact {:}\n\n"
+            "## Spaced { : }\n\n"
+            "## Empty {}\n\n"
+            "## Empty { }\n\n"
+            '## Explicit {: #named data-note="preserved" }',
+        ),
+        encoding="utf-8",
+    )
+    authored = guide.read_bytes()
+    ordinary = CliRunner().invoke(main, ["build", "--clean", "--strict", "-f", str(portable_project)])
+    assert ordinary.exit_code == 0, ordinary.output
+    prepared = build(str(portable_project))
+    for path in ("guide/install/index.html", "search.json"):
+        assert (prepared.site / path).read_bytes() == (root / "site" / path).read_bytes()
+    built = _article(prepared.site / "guide/install/index.html")
+    assert [tag["id"] for tag in built.select("article h2")] == [
+        "installation", "compact", "spaced", "empty", "empty_1", "named",
+    ]
+    assert built.select_one("article a.prodockit-ref")["href"] == "#installation"
+    assert guide.read_bytes() == authored
+    validate(prepared, require_receipt=True)
+
+
+def test_portable_heading_with_raw_html_matches_ordinary_build(portable_project: Path) -> None:
+    root = portable_project.parent
+    home = root / "docs/index.md"
+    heading = '# <span class="hero">Home</span> <br>User Guide'
+    home.write_text(
+        home.read_text().replace("# Home {: #home .unnumbered }", heading + " {: .unnumbered }"),
+        encoding="utf-8",
+    )
+    guide = root / "docs/guide/install.md"
+    guide.write_text(guide.read_text().replace("#home", "#home-user-guide").replace(
+        r"\ref{home}", r"\ref{home-user-guide}"
+    ), encoding="utf-8")
+
+    ordinary = CliRunner().invoke(main, ["build", "--clean", "--strict", "-f", str(portable_project)])
+    assert ordinary.exit_code == 0, ordinary.output
+    prepared = build(str(portable_project))
+    baseline = _article(root / "site/index.html").select_one("article h1")
+    portable = _article(prepared.site / "index.html").select_one("article h1")
+    assert portable == baseline
+    assert portable is not None
+    assert portable["id"] == "home-user-guide"
+    assert portable.select_one("br") is not None
+    assert heading in (prepared.config.parent / "docs/index.md").read_text()
+    path = "guide/install/index.html"
+    selector = 'article a[href$="#home-user-guide"]'
+    baseline_reference = _article(root / "site" / path).select_one(selector)
+    assert baseline_reference is not None
+    assert _article(prepared.site / path).select_one(selector) == baseline_reference
+    validate(prepared, require_receipt=True)
+
+
 @pytest.mark.parametrize("template", [
-    "{{ make_heading() }}", "{% if is_surrey %}\n# Heading\n{% endif %}",
+    "{{ make_heading() }}", "{% for item in data %}\n# Heading\n{% endfor %}",
     "```jinja\n{{ pdk_heading_counter_reset(page) }}\n```",
     "Inline {{ pdk_heading_counter_reset(page) }}",
     "{{ pdk_heading_counter_reset(page) }}\nSame paragraph",
@@ -1274,6 +2323,311 @@ def test_portable_refuses_unqualified_macro_rendering(portable_project: Path, te
     page.write_text(f"# Home\n\n{template}\n", encoding="utf-8")
     with pytest.raises(PortableError, match=r"index\.md:[34]: (unsupported template|put portable)"):
         prepare(str(portable_project))
+
+
+
+@pytest.mark.parametrize(("variant", "heading"), [
+    ("preview", "Preview installation"), ("stable", "Stable installation"),
+])
+def test_generic_capture_based_conditionals_match_native_output(
+    portable_project: Path, variant: str, heading: str,
+) -> None:
+    root = portable_project.parent
+    _configure_portable_macros(portable_project)
+    with portable_project.open("a", encoding="utf-8") as file:
+        file.write(
+            '\n[project.extra]\nvariant = "fallback"\n'
+            '[project.extra.features]\nready = true\n'
+        )
+    home = root / "docs/index.md"
+    home.write_text("# Home {: .unnumbered }\n\nSee \\ref{install}.\n", encoding="utf-8")
+    guide = root / "docs/guide/install.md"
+    body = """---
+variant: %s
+switch_label: off
+minimum_steps: 012
+---
+
+# Guide
+
+## {% if variant == "preview" and features.ready %}Preview{% elif variant in ["stable"] %}Stable{% else %}Unexpected{% endif %} installation {: #install }
+
+{% if extra.variant == "fallback" %}
+{% if not optional_feature and switch_label == "off" and minimum_steps == 12 %}
+See \\ref{install} from this branch.
+{% else %}
+A hidden \\ref{missing}.
+{% endif %}
+{% endif %}
+
+| Build |
+| --- |
+{% if variant == "preview" -%}
+| Preview row |
+{% else -%}
+| Stable row |
+{% endif -%}
+| Always |
+
+Current    {%- if variant == "preview" %} preview{% else %} stable{% endif %}.
+
+`{% raw %}{% if show_example %}{% endif %}{% endraw %}`
+""".replace("%s", variant)
+    authored = body.replace("\n", "\r\n")
+    guide.write_bytes(authored.encode("utf-8"))
+    args = ["build", "--strict", "--clean", "-f", str(portable_project)]
+    runner = CliRunner()
+    ordinary = runner.invoke(main, args)
+    assert ordinary.exit_code == 0, ordinary.output
+    prepared = build(str(portable_project))
+    for site in (root / "site", prepared.site):
+        page = _article(site / "guide/install/index.html")
+        assert page.select_one("h2#install").get_text().removesuffix("¶") == heading
+        assert page.select_one(".prodockit-ref").get_text() == f"1.1 {heading}"
+        assert page.select_one("code").get_text() == "{% if show_example %}{% endif %}"
+        assert "A hidden" not in page.select_one("article").get_text()
+        assert [cell.get_text() for cell in page.select("table td")] == [
+            f"{variant.title()} row", "Always",
+        ]
+        assert any(p.get_text() == f"Current {variant}." for p in page.select("article p"))
+    manifest = read_manifest(prepared.manifest)["pages"]["guide/install.md"]
+    span, = [span for span in manifest["source_map"] if span["kind"] == "ref"]
+    left, right = span["source_start"]["offset"], span["source_end"]["offset"]
+    assert authored[left:right] == r"\ref{install}"
+    assert guide.read_bytes() == authored.encode("utf-8")
+    validate(prepared, require_receipt=True)
+    switched = runner.invoke(main, args)
+    assert switched.exit_code == 0, switched.output
+
+
+
+def test_portable_raw_fenced_template_in_numbered_list(portable_project: Path) -> None:
+    _configure_portable_macros(portable_project)
+    root = portable_project.parent
+    guide = root / "docs/guide/install.md"
+    with guide.open("a", encoding="utf-8") as stream:
+        stream.write(r"""
+1. Add the template.
+
+    {% raw %}
+    ```html
+    {% extends "base.html" %}
+    <span>{{ config.extra.example }}</span>
+    \ref{literal-example}
+    ```
+    {% endraw %}
+
+    See \ref{installation}.
+""")
+
+    args = ["build", "--strict", "--clean", "-f", str(portable_project)]
+    ordinary = CliRunner().invoke(main, args)
+    assert ordinary.exit_code == 0, ordinary.output
+    prepared = build(str(portable_project))
+    output = "guide/install/index.html"
+    assert (root / "site" / output).read_bytes() == (prepared.site / output).read_bytes()
+    item = _article(prepared.site / output).select_one("article ol li")
+    literal = item.select_one("pre code").get_text()
+    assert '{% extends "base.html" %}' in literal
+    assert "{{ config.extra.example }}" in literal
+    assert r"\ref{literal-example}" in literal
+    assert item.select_one("a.prodockit-ref")["href"] == "#installation"
+
+
+def test_portable_cover_macros_use_authored_checkout_and_invalidate_output(
+    portable_project: Path,
+) -> None:
+    root = portable_project.parent
+    _configure_portable_macros(portable_project)
+    subprocess.run(["git", "init", "-q"], cwd=root, check=True)
+    url = "https://example.test/author/project"
+    subprocess.run(["git", "remote", "add", "origin", f"{url}.git"], cwd=root, check=True)
+    stamp = root / ".prodockit-template"
+    stamp.write_text('revision = "fixture"\napplied_release = "1.2.3"\n', encoding="utf-8")
+    source = root / "docs/index.md"
+    cover = source.read_text(encoding="utf-8") + (
+        "\n<p>{{ config.site_name }}</p>\n\n"
+        "<p>Word count: {{ pdk_word_count }}</p>\n\n"
+        "{% if pdk_applied_release or pdk_repo_url %}\n"
+        "<p>{% if pdk_applied_release %}Release: {{ pdk_applied_release }}{% endif %}"
+        "{% if pdk_applied_release and pdk_repo_url %}<br>{% endif %}"
+        '{% if pdk_repo_url %}Repo: <a href="{{ pdk_repo_url }}">{{ pdk_repo_url }}</a>{% endif %}</p>\n'
+        "{% endif %}\n"
+    )
+    source.write_text(cover, encoding="utf-8")
+    excluded = root / "docs/references.md"
+    excluded.write_text(
+        "---\nexclude_from_word_count: true\n---\n\n# References {: .unnumbered }\n\nIgnored words.\n",
+        encoding="utf-8",
+    )
+    args = ["build", "--clean", "--strict", "-f", str(portable_project)]
+    runner = CliRunner()
+    ordinary = runner.invoke(main, args)
+    assert ordinary.exit_code == 0, ordinary.output
+    prepared = build(str(portable_project))
+    ordinary_article = _article(root / "site/index.html").select_one("article")
+    article = _article(prepared.site / "index.html").select_one("article")
+    assert article == ordinary_article
+    assert article is not None
+    assert "Release: 1.2.3" in article.get_text()
+    assert article.select_one(f'a[href="{url}"]') is not None
+    assert source.read_text(encoding="utf-8") == cover
+    validate(prepared, require_receipt=True)
+
+    stamp.write_text('revision = "fixture"\napplied_release = "1.2.4"\n', encoding="utf-8")
+    with pytest.raises(PortableError, match="stale"):
+        validate(prepared)
+    updated = build(str(portable_project))
+    assert "Release: 1.2.4" in _article(updated.site / "index.html").get_text()
+    subprocess.run(["git", "remote", "remove", "origin"], cwd=root, check=True)
+    with pytest.raises(PortableError, match="stale"):
+        validate(updated)
+    switched = runner.invoke(main, args)
+    assert switched.exit_code == 0, switched.output
+    ordinary_article = _article(root / "site/index.html").select_one("article")
+    rebuilt = build(str(portable_project))
+    assert _article(rebuilt.site / "index.html").select_one("article") == ordinary_article
+
+
+def test_portable_git_short_tag_matches_native_and_invalidates_output(portable_project: Path) -> None:
+    root = portable_project.parent
+    _configure_portable_macros(portable_project)
+
+    def git(*args: str) -> None:
+        subprocess.run(
+            ["git", "-c", "user.name=Portable test", "-c", "user.email=test@example.test",
+             "-c", "commit.gpgsign=false", "-c", "tag.gpgsign=false", *args],
+            cwd=root, check=True, capture_output=True,
+        )
+
+    git("init")
+    git("commit", "--allow-empty", "-m", "Initial")
+    homepage = root / "docs/index.md"
+    authored = homepage.read_text(encoding="utf-8") + """
+{% if git.short_tag %}
+<p class="release">Release: {{ git.short_tag }}</p>
+{% endif %}
+"""
+    homepage.write_text(authored, encoding="utf-8")
+    args = ["build", "--strict", "--clean", "-f", str(portable_project)]
+    runner = CliRunner()
+
+    def check_release(tag: str) -> Prepared:
+        ordinary = runner.invoke(main, args)
+        assert ordinary.exit_code == 0, ordinary.output
+        prepared = build(str(portable_project))
+        expected = _article(root / "site/index.html").select_one(".release")
+        rendered = _article(prepared.site / "index.html").select_one(".release")
+        assert rendered == expected
+        if tag:
+            assert rendered.get_text() == f"Release: {tag}"
+        else:
+            assert rendered is None
+        assert read_manifest(prepared.manifest)["git_short_tag"] == tag
+        validate(prepared, require_receipt=True)
+        return prepared
+
+    untagged = check_release("")
+    git("tag", "v1.2.3")
+    git("commit", "--allow-empty", "-m", "After the tag")
+    with pytest.raises(PortableError, match="portable output is stale"):
+        validate(untagged)
+    tagged = check_release("v1.2.3")
+    source_map = read_manifest(tagged.manifest)["pages"]["index.md"]["source_map"]
+    release, = [entry for entry in source_map if entry["kind"] == "git-short-tag"]
+    assert authored[release["source_start"]["offset"]:release["source_end"]["offset"]] == (
+        "{{ git.short_tag }}"
+    )
+    assert homepage.read_text(encoding="utf-8") == authored
+
+
+@pytest.mark.parametrize(("conditional", "message"), [
+    ("{% if git.branch %}Text{% endif %}", "only git.short_tag is captured"),
+    ("{% if generate() %}Text{% endif %}", "unsupported conditional expression"),
+    ("{% if feature %}Text", "invalid macro template"),
+    ("{% if false %}{{ broken( }}{% endif %}", "invalid macro template"),
+])
+def test_portable_conditionals_reject_unavailable_context(
+    portable_project: Path, conditional: str, message: str,
+) -> None:
+    _configure_portable_macros(portable_project)
+    page = portable_project.parent / "docs/index.md"
+    page.write_text("# Home\n\n" + conditional + "\n", encoding="utf-8")
+    with pytest.raises(PortableError, match=rf"index\.md:3: .*{message}"):
+        prepare(str(portable_project))
+
+
+def test_conditional_diagnostics_keep_original_line(portable_project: Path) -> None:
+    _configure_portable_macros(portable_project)
+    page = portable_project.parent / "docs/index.md"
+    page.write_text(
+        "# Home\n\n{% if optional %}\nA hidden line.\nAnother line.\n"
+        "{% else %}\nSee \\ref{missing}.\n{% endif %}\n",
+        encoding="utf-8",
+    )
+    with pytest.raises(PortableError, match=r"index\.md:7: unresolved reference 'missing'"):
+        prepare(str(portable_project))
+
+
+def test_portable_branding_matches_native_and_captures_profile(
+    portable_project: Path, monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    root = portable_project.parent
+    _configure_portable_macros(portable_project)
+    assets = root / "docs/assets"
+    (assets / "default.svg").write_text('<svg xmlns="http://www.w3.org/2000/svg"/>')
+    (assets / "partner.svg").write_text(
+        '<svg xmlns="http://www.w3.org/2000/svg" width="12" height="12"/>'
+    )
+    default_bytes = (assets / "default.svg").read_bytes()
+    (assets / "brand.svg").write_bytes(default_bytes)
+    with portable_project.open("a", encoding="utf-8") as config:
+        config.write("""
+[project.extra.pdk_branding.default.variables]
+audience = "public"
+
+[project.extra.pdk_branding.default.assets]
+"assets/brand.svg" = "assets/default.svg"
+
+[project.extra.pdk_branding.hosts."example.net".variables]
+audience = "partner"
+
+[project.extra.pdk_branding.hosts."example.net".assets]
+"assets/brand.svg" = "assets/partner.svg"
+""")
+    home = root / "docs/index.md"
+    with home.open("a", encoding="utf-8") as source:
+        source.write("""
+{% if audience == "partner" %}
+Partner readers.
+{% else %}
+Public readers.
+{% endif %}
+
+![Brand](assets/brand.svg)
+""")
+    runner = CliRunner()
+    args = ["build", "--clean", "--strict", "-f", str(portable_project)]
+    monkeypatch.setenv("CI_SERVER_HOST", "docs.notexample.net")
+    unbranded = build(str(portable_project))
+    assert "Public readers." in _article(unbranded.site / "index.html").get_text()
+    assert (assets / "brand.svg").read_bytes() == default_bytes
+    monkeypatch.setenv("CI_SERVER_HOST", "git.example.net")
+    with pytest.raises(PortableError, match="portable output is stale"):
+        validate(unbranded, require_receipt=True)
+    prepared = build(str(portable_project))
+    assert "Partner readers." in _article(prepared.site / "index.html").get_text()
+    assert (assets / "brand.svg").read_bytes() == default_bytes
+    ordinary = runner.invoke(main, args)
+    assert ordinary.exit_code == 0, ordinary.output
+    assert _article(root / "site/index.html") == _article(prepared.site / "index.html")
+    assert (root / "site/assets/brand.svg").read_bytes() == (
+        prepared.site / "assets/brand.svg"
+    ).read_bytes() == (assets / "partner.svg").read_bytes()
+    assert (prepared.config.parent / ".inputs/docs/assets/brand.svg").read_bytes() == (
+        assets / "partner.svg"
+    ).read_bytes()
+    validate(prepared, require_receipt=True)
 
 
 def test_portable_refuses_project_macro_initialisation(portable_project: Path) -> None:
@@ -1332,6 +2686,52 @@ def test_custom_theme_build_parity_and_freshness(portable_project: Path, theme_p
     (captured / "partials/portable-marker.html").write_text("tampered", encoding="utf-8")
     with pytest.raises(PortableError, match="prepared input changed"):
         validate(prepared, fresh=False)
+
+
+def test_custom_icons_match_ordinary_build_and_are_captured(portable_project: Path) -> None:
+    root = portable_project.parent
+    config = portable_project.read_text().replace(
+        "[project.theme]", '[project.theme]\ncustom_dir = "theme-overrides"'
+    ) + """
+[project.markdown_extensions."pymdownx.emoji"]
+emoji_index = "zensical.extensions.emoji.twemoji"
+emoji_generator = "zensical.extensions.emoji.to_svg"
+options.custom_icons = ["theme-overrides/.icons", "assets/icon library", "optional-icons"]
+"""
+    portable_project.write_text(config, encoding="utf-8")
+    page = root / "docs/index.md"
+    page.write_text(
+        page.read_text() + "\n:tools-branch: :tools-merge: :material-home:\n", encoding="utf-8"
+    )
+    theme_icon = root / "theme-overrides/.icons/tools/branch.svg"
+    fallback = root / "assets/icon library/tools/branch.svg"
+    standalone = fallback.with_name("merge.svg")
+    for path, marker in ((theme_icon, "preferred"), (fallback, "fallback"), (standalone, "merge")):
+        path.parent.mkdir(parents=True, exist_ok=True)
+        path.write_text(
+            f'<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 16 16" data-icon="{marker}">'
+            '<path d="M0 0 L16 16"/></svg>', encoding="utf-8",
+        )
+
+    ordinary = CliRunner().invoke(main, ["build", "--strict", "-f", str(portable_project)])
+    assert ordinary.exit_code == 0, ordinary.output
+    prepared = build(str(portable_project))
+    selector = "article .twemoji > svg"
+    ordinary_icons = _article(root / "site/index.html").select(selector)
+    assert [icon.get("data-icon") for icon in ordinary_icons] == ["preferred", "merge", None]
+    assert _article(prepared.site / "index.html").select(selector) == ordinary_icons
+    manifest = read_manifest(prepared.manifest)
+    expected = manifest["captured_inputs"][str(standalone)]
+    assert (prepared.config.parent / expected).read_bytes() == standalone.read_bytes()
+    assert portable_project.read_text() == config
+    validate(prepared, require_receipt=True)
+
+    standalone.write_text(standalone.read_text().replace('data-icon="merge"', 'data-icon="revised"'))
+    with pytest.raises(PortableError, match="stale"):
+        validate(prepared)
+    updated = build(str(portable_project))
+    assert _article(updated.site / "index.html").select_one('article svg[data-icon="revised"]')
+    assert _article(prepared.site / "index.html").select_one('article svg[data-icon="merge"]')
 
 
 def test_custom_theme_rejects_symlinked_template(portable_project: Path) -> None:

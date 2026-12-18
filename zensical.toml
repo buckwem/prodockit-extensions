@@ -108,14 +108,15 @@ nav = [
     {"52. PDF pipeline and API" = "devcons/pdf-internals.md"},
     {"53. Bootstrap design" = "devcons/bootstrap-internals.md"},
     {"54. Zensical coupling" = "devcons/zensical-coupling.md"},
-    {"55. Implementation limitations" = "devcons/limitations.md"},
+    {"55. Portable rendering" = "devcons/portable-rendering.md"},
+    {"56. Implementation limitations" = "devcons/limitations.md"},
   ]},
   {"About" = [
-    {"56. About prodockit" = "about/index.md"},
-    {"57. Support and compatibility" = "about/support.md"},
-    {"58. Known limitations" = "about/limitations.md"},
-    {"59. Release notes" = "about/changelog.md"},
-    {"60. Licence" = "about/license.md"},
+    {"57. About prodockit" = "about/index.md"},
+    {"58. Support and compatibility" = "about/support.md"},
+    {"59. Known limitations" = "about/limitations.md"},
+    {"60. Release notes" = "about/changelog.md"},
+    {"61. Licence" = "about/license.md"},
   ]},
 ]
 
