@@ -138,6 +138,12 @@ types = [
 """,
         encoding="utf-8",
     )
+    field_image = (
+        '<svg xmlns="http://www.w3.org/2000/svg" width="100" height="24">'
+        '<rect x="1" y="1" width="98" height="22" fill="white" stroke="black"/></svg>'
+    )
+    for name in ("username", "password"):
+        (docs / "procedure" / f"{name}.svg").write_text(field_image, encoding="utf-8")
     (docs / "guide.md").write_text(
         """---
 is_appendix: true
@@ -285,6 +291,10 @@ with pymupdf.open(sys.argv[1]) as ordinary, pymupdf.open(sys.argv[2]) as candida
     assert "1.1 Installation" in text, "numbered section missing"
     assert "Figure 1.1" in text, "figure numbering or reference missing"
     assert "Captured snippet" in text, "fenced snippet missing"
+    assert "Rendered native note" in text, "admonition missing"
+    assert "Literal HTML example" in text, "preformatted HTML missing"
+    assert "fixture-tree.txt" in text, "tree listing missing"
+    assert "Verify the environment" in text, "step title missing"
     assert any(
         link.get("uri") == "https://example.test/guide"
         for page in candidate for link in page.get_links()
@@ -312,21 +322,40 @@ site_name = "Portable PDF acceptance"
 site_url = "https://example.test/manual/"
 nav = [{Home = "index.md"}, {Guide = "guide/install.md"}]
 
+[project.extra]
+release_ready = true
+
+[project.extra.pdk_branding.default.variables]
+show_mark = true
+
+[project.extra.pdk_branding.default.assets]
+"guide/brand.svg" = "guide/map.svg"
+
 [project.theme]
 font = false
 custom_dir = "theme"
+[project.markdown_extensions.admonition]
+[project.markdown_extensions.md_in_html]
+[project.markdown_extensions.pymdownx.tabbed]
+[project.markdown_extensions."prodockit.steps"]
+[project.markdown_extensions."prodockit.tree"]
 [project.markdown_extensions.attr_list]
 [project.markdown_extensions.toc]
+[project.markdown_extensions.tables]
 [project.markdown_extensions.pymdownx.snippets]
+[project.markdown_extensions.pymdownx.superfences]
 [project.markdown_extensions."zensical.extensions.macros"]
 module_name = "macros"
 on_error_fail = true
 [project.markdown_extensions."prodockit.headings"]
 numbering = "continuous"
 [project.markdown_extensions."prodockit.refs"]
+[project.markdown_extensions."prodockit.citations"]
+[project.markdown_extensions."prodockit.glossary"]
 [project.markdown_extensions."pymdownx.blocks.caption"]
 types = [
   { name = "figure-caption", prefix = "{}.", classes = "prodockit-figure-caption" },
+  { name = "table-caption", prefix = "{}.", classes = "prodockit-table-caption" },
 ]
 """,
         project / "theme/main.html": (
@@ -344,20 +373,101 @@ output = "output/site_documentation.pdf"
         docs / "index.md": """# Home {: #home .unnumbered }
 
 See \\ref{installation} and \\autoref{map}.
+
+{% if git.short_tag %}
+<p class="release">Release: {{ git.short_tag }}</p>
+{% endif %}
 """,
         docs / "guide/install.md": """{{ pdk_heading_counter_reset(page) }}
-
 {{ pdk_reference_style() }}
 
 # Guide
 
-## Installation
+## {% if release_ready %}Installation{% else %}Draft installation{% endif %}
 
 Return to \\ref{home} or visit the [guide website](https://example.test/guide).
+
+{% if show_mark %}
+![Project mark](brand.svg)
+{% endif %}
+
+/// steps
+    start: 4
+
+<span id="verify-environment"></span>
+
+//// step | Verify the environment
+
+1. [Verify the list item](#verify-environment)
+    and inspect \\ref{map} before continuing.
+
+    === "Shell check"
+
+        Run the shell's version command.
+
+    === "Git check"
+
+        Run `git --version`.
+
+    !!! note "Check the setup"
+        Compare the result with \\autoref{installation}.
+
+<div class="pdf-keep-tab-pages" markdown="1">
+
+=== "macOS"
+
+    ```text title="Example command"
+    \\ref{literal-code-example}
+    ```
+
+=== "Windows"
+
+    Open the \\gls{terminal}. See \\citeref{terminal-guide}.
+
+    Terminal application.
+    {: #terminal .glossary data-term="terminal" }
+
+    Terminal guide.
+    {: #terminal-guide .reference data-cite-text="Terminal guide" }
+
+    Consult \\ref{terminal-options} for the default.
+
+    | Shell | Setting |
+    | --- | --- |
+    | PowerShell | Default |
+    /// table-caption | #terminal-options
+    Shell settings.
+    ///
+
+    1. Inspect the platform map.
+
+        ![Platform map](map.svg)
+        /// figure-caption | #tab-platform-map
+        Platform map.
+        ///
+
+</div>
 
 ![Map](map.svg)
 /// figure-caption | #map
 Installation map.
+///
+
+!!! note "Fixture note"
+
+    Rendered native note. See \\ref{map}.
+
+    <pre>=======================
+    Literal HTML example
+    =======================</pre>
+
+/// tree
+docs/
+  fixture-tree.txt
+///
+
+////
+
 ///
 
 ```text
@@ -371,6 +481,13 @@ Installation map.
     }
     for path, source in authored.items():
         path.write_text(source, encoding="utf-8")
+    run(["git", "init"], project)
+    run(
+        ["git", "-c", "user.name=Portable test", "-c", "user.email=test@example.test",
+         "-c", "commit.gpgsign=false", "commit", "--allow-empty", "-m", "Initial"],
+        project,
+    )
+    run(["git", "-c", "tag.gpgsign=false", "tag", "v1.2.3"], project)
     python = environment_python(environment)
     pdk = str(environment_command(environment, "pdk"))
     run(
@@ -396,13 +513,43 @@ Installation map.
         raise AcceptanceError(f"expected one portable manifest:\n{built.stdout}")
     manifest = Path(manifests[0])
     portable_html = (manifest.parent / "site/index.html").read_bytes()
+    release = b'<p class="release">Release: v1.2.3</p>'
+    if release not in original_html or release not in portable_html:
+        raise AcceptanceError("checkout release label missing from a build")
     guide = Path("guide/install/index.html")
     for site in (project / "site", manifest.parent / "site"):
         rendered = (site / guide).read_bytes()
+        if b'alt="Project mark"' not in rendered or not (site / "guide/brand.svg").is_file():
+            raise AcceptanceError("selected branding asset missing from a build")
         if b"counter-reset: h1-count 0" not in rendered:
             raise AcceptanceError("heading-counter styling missing from a build")
         if b"p.reference + p.reference" not in rendered:
             raise AcceptanceError("native reference styling missing from a build")
+        if b'class="admonition note"' not in rendered:
+            raise AcceptanceError("native admonition missing from a build")
+        if b'class="prodockit-steps" start="4"' not in rendered:
+            raise AcceptanceError("continued step numbering missing from a build")
+        if (
+            b'id="verify-environment"' not in rendered
+            or b'href="#verify-environment"' not in rendered
+        ):
+            raise AcceptanceError("step anchor or its link missing from a build")
+        if b'class="pdf-keep-tab-pages"' not in rendered or b'class="tabbed-set' not in rendered:
+            raise AcceptanceError("native tab wrapper missing from a build")
+        if b"Shell check" not in rendered or b"Git check" not in rendered:
+            raise AcceptanceError("tabs in a numbered list missing from a build")
+        if b'<p class="admonition-title">Check the setup</p>' not in rendered:
+            raise AcceptanceError("admonition in a numbered list missing from a build")
+        if b'class="prodockit-cite-resolved" href="#terminal-guide"' not in rendered:
+            raise AcceptanceError("citation inside the native tab missing from a build")
+        if b'class="prodockit-gls" href="#terminal"' not in rendered:
+            raise AcceptanceError("glossary link inside the native tab missing from a build")
+        if b'class="prodockit-ref" href="#terminal-options"' not in rendered:
+            raise AcceptanceError("table reference inside the native tab missing from a build")
+        if b'id="tab-platform-map"' not in rendered:
+            raise AcceptanceError("figure caption in a numbered list inside a tab is missing")
+        if b'class="filename">Example command<' not in rendered:
+            raise AcceptanceError("native code title missing from a build")
     theme = b'<meta name="pdk-parity-theme" content="captured">'
     if theme not in original_html or theme not in portable_html:
         raise AcceptanceError("custom theme marker missing from a build")

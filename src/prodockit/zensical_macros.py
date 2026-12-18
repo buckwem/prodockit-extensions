@@ -37,6 +37,7 @@ from collections.abc import Callable, Iterable, Mapping
 from typing import Any
 from urllib.parse import urlparse, urlunparse
 
+from prodockit.branding import resolve_branding
 from prodockit.headings import prescan
 from prodockit.project_config import find_project_config, load_project_config
 from prodockit.settings import flatten_nav, reference_style_values, validate_extra_settings
@@ -71,14 +72,8 @@ def find_legacy_macro_calls(
     return found
 
 
-def _front_matter_flag(path: str, key: str) -> bool:
-    """True if the markdown file at `path` sets `key: true` in its YAML
-    front matter."""
-    try:
-        with open(path, encoding="utf-8") as f:
-            text = f.read()
-    except OSError:
-        return False
+def _front_matter_flag(text: str, key: str) -> bool:
+    """True if the Markdown source sets `key: true` in its YAML front matter."""
     if not text.startswith("---"):
         return False
     parts = text.split("---", 2)
@@ -89,7 +84,9 @@ def _front_matter_flag(path: str, key: str) -> bool:
     )
 
 
-def _compute_site_word_count(config: dict[str, Any]) -> str:
+def _compute_site_word_count(
+    config: dict[str, Any], *, sources: Mapping[str, str] | None = None,
+) -> str:
     """Sums the prose word count across every nav page except the first
     (assumed to be the cover page) and any page flagged
     `exclude_from_word_count: true`. Returns a comma-formatted string (e.g.
@@ -97,21 +94,22 @@ def _compute_site_word_count(config: dict[str, Any]) -> str:
     docs_dir = config.get("docs_dir") or "docs"
     nav_pages = flatten_nav(config.get("nav") or [])
     counted_texts = []
-    for i, nav_page in enumerate(nav_pages):
-        if i == 0:
-            continue
-        full_path = os.path.join(docs_dir, nav_page["url"])
-        if _front_matter_flag(full_path, WORD_COUNT_EXCLUDED_FRONT_MATTER_KEY):
-            continue
-        try:
-            with open(full_path, encoding="utf-8") as f:
-                counted_texts.append(f.read())
-        except OSError:
-            continue
+    for nav_page in nav_pages[1:]:
+        url = nav_page["url"]
+        if sources is None:
+            try:
+                with open(os.path.join(docs_dir, url), encoding="utf-8") as f:
+                    text = f.read()
+            except OSError:
+                continue
+        else:
+            text = sources.get(pathlib.PurePath(url).as_posix(), "")
+        if not _front_matter_flag(text, WORD_COUNT_EXCLUDED_FRONT_MATTER_KEY):
+            counted_texts.append(text)
     return f"{compute_word_count(counted_texts):,}"
 
 
-def _get_repo_url() -> str:
+def _get_repo_url(*, cwd: pathlib.Path | None = None) -> str:
     """Returns the fully-qualified https:// URL for the repo's origin
     remote (converting from `git@host:path.git` SSH syntax if necessary).
     Returns `""` if there's no git remote configured (e.g. the project
@@ -127,6 +125,7 @@ def _get_repo_url() -> str:
             subprocess.check_output(
                 [find("git"), "config", "--get", "remote.origin.url"],
                 stderr=subprocess.DEVNULL,
+                cwd=cwd,
             )
             .decode("utf-8")
             .strip()
@@ -152,7 +151,7 @@ def _get_repo_url() -> str:
     return remote_url
 
 
-def _get_release() -> str:
+def _get_release(*, cwd: pathlib.Path | None = None) -> str:
     """Returns the latest git tag reachable from HEAD (e.g. `"1.2.0"`), or
     `""` if this checkout has no tags at all - same defensive shell-out
     pattern as `_get_repo_url()` above.
@@ -171,6 +170,7 @@ def _get_release() -> str:
             subprocess.check_output(
                 [find("git"), "describe", "--tags", "--abbrev=0"],
                 stderr=subprocess.DEVNULL,
+                cwd=cwd,
             )
             .decode("utf-8")
             .strip()
@@ -291,7 +291,7 @@ def heading_counter_style(
     )
 
 
-def define_env(env: Any) -> None:
+def define_env(env: Any, *, captured_cover: Mapping[str, str] | None = None) -> None:
     """Registers this module's variables/macros on `env` - see the module
     docstring for how to wire this into `zensical.toml`."""
     # ``variables`` is the macros plugin's documented public surface, but it
@@ -318,14 +318,22 @@ def define_env(env: Any) -> None:
     validate_extra_settings(
         config.get("extra"), groups=frozenset({"Shared rendering", "Website"})
     )
-    env.variables["pdk_word_count"] = _compute_site_word_count(config)
-    env.variables["pdk_repo_url"] = _get_repo_url()
     short_tag = _short_tag(variables)
     _warn_if_release_lost_to_a_shallow_clone(short_tag or _get_release())
-    env.variables["pdk_applied_release"] = _get_applied_release(project_root, short_tag)
+    if captured_cover is None:
+        captured_cover = {
+            "pdk_word_count": _compute_site_word_count(config),
+            "pdk_repo_url": _get_repo_url(),
+            "pdk_applied_release": _get_applied_release(project_root, short_tag),
+        }
+    env.variables.update(captured_cover)
     # Retain old variable names until the Template and User Guide migrations land.
     for name in ("word_count", "repo_url", "applied_release"):
         env.variables[name] = env.variables[f"pdk_{name}"]
+
+    branding = resolve_branding(config, env.variables["pdk_repo_url"])
+    if branding is not None:
+        env.variables.update(branding.variables)
 
     @env.macro  # type: ignore[untyped-decorator]
     def pdk_festive() -> str:

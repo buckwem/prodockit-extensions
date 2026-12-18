@@ -78,6 +78,7 @@ _ALL_RUNTIME_FILES = {
     "src/prodockit/__init__.py",
     "src/prodockit/__main__.py",
     "src/prodockit/cli.py",
+    "src/prodockit/branding.py",
     # Portable commands share the CLI entry point used by every wheel consumer.
     "src/prodockit/portable/__init__.py",
     "src/prodockit/portable/cli.py",
@@ -87,6 +88,10 @@ _ALL_RUNTIME_FILES = {
     "src/prodockit/portable/manifest.py",
     "src/prodockit/portable/source_map.py",
     "src/prodockit/portable/captions.py",
+    "src/prodockit/portable/containers.py",
+    "src/prodockit/portable/tree_blocks.py",
+    "src/prodockit/portable/literal_html.py",
+    "src/prodockit/portable/step_blocks.py",
     "src/prodockit/portable/snippets.py",
     "src/prodockit/portable/macros.py",
     "src/prodockit/diagnostics.py",
