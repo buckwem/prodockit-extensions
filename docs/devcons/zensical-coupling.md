@@ -295,12 +295,12 @@ in source order alongside headings, so forward links use the same chapter,
 appendix and caption counters as the ordinary build. Definitions without
 an explicit ID still advance the counter.
 
-The generated Markdown carries each label as a caption option. The existing
-PyMdown renderer lays out the figure or table, and a formatter applies the
-prepared label and existing figure-width rules without discovering the
-page. The full label in the prepared page replaces the chapter supplied by
-the ordinary build's CSS counters, including in list items. Site validation
-checks that the label, anchor and associated table or image survive rendering.
+The generated Markdown marks each prepared caption for figure-width
+formatting. The formatter removes that marker before rendering the site.
+PyMdown supplies the same page-local prefix in both modes, and the shared
+website CSS and PDF renderer supply the chapter or appendix. This also keeps
+the caption text in the search index identical. Site validation checks the
+native prefix, anchor and associated table or image against the manifest.
 
 ### Build and preview recovery {: #coupling-portable-preview-recovery }
 

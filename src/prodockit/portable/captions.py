@@ -12,6 +12,7 @@ from typing import Any
 import markdown
 import yaml
 from bs4 import BeautifulSoup
+from pymdownx.blocks.caption import CaptionExtension
 
 from prodockit.headings import PREPARED_CAPTION_NUMBER_ATTR
 from prodockit.portable import PortableError
@@ -63,12 +64,16 @@ class Caption:
     kind: str
     ident: str | None
     attrs: dict[str, Any]
+    prefix_template: str
 
     def numbered_options(self, number: str) -> str:
         attrs = {**self.attrs, PREPARED_CAPTION_NUMBER_ATTR: number}
         options = yaml.safe_dump({"attrs": attrs}, default_flow_style=True, width=10_000).strip()
         # A single flow mapping on one option line is valid at any list depth.
         return self.options_indent + options.removeprefix("{").removesuffix("}") + "\n\n"
+
+    def native_prefix(self, ordinal: int) -> str:
+        return BeautifulSoup(self.prefix_template.format(str(ordinal)), "html.parser").get_text()
 
 
 def read_caption(
@@ -106,9 +111,8 @@ def read_caption(
     # Use a stand-in for the preceding authored block. The real renderer still
     # owns the table or image, its Markdown, and the final figure layout.
     fragment = "".join(line[indent:] if line.strip() else line for line in lines)
-    md = markdown.Markdown(
-        extensions=[CAPTION_EXTENSION], extension_configs={CAPTION_EXTENSION: config}
-    )
+    extension = CaptionExtension(**config)
+    md = markdown.Markdown(extensions=[extension])
     figure = BeautifulSoup(md.convert("Content\n\n" + fragment), "html.parser").figure
     if figure is None or figure.select_one("figcaption .caption-prefix") is None:
         raise PortableError(
@@ -117,6 +121,10 @@ def read_caption(
     ident = figure.get("id")
     if not isinstance(ident, str) or re.fullmatch(rf"__{parsed['kind']}_\d+(?:_\d+)*", ident):
         ident = None
+    prefix_template = next(
+        entry["prefix"] for entry in extension.getConfig("types")
+        if isinstance(entry, dict) and entry["name"] == parsed["kind"]
+    )
     return Caption(
         start,
         start + len(lines[0]),
@@ -125,4 +133,5 @@ def read_caption(
         parsed["kind"],
         ident,
         attrs,
+        prefix_template,
     )

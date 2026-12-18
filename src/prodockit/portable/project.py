@@ -26,7 +26,7 @@ from typing import Any
 from urllib.parse import unquote, urlsplit
 
 import tomlkit
-from bs4 import BeautifulSoup
+from bs4 import BeautifulSoup, Tag
 
 from prodockit import __version__
 from prodockit._zensical_defaults import DOCUMENTED_MARKDOWN_DEFAULTS
@@ -490,13 +490,27 @@ def validate(
         if article is None:
             raise PortableError(f"{source}: cannot find the built article")
         expected_captions = details.get("captions", [])
-        rendered_captions = article.select(f"figure[{PREPARED_CAPTION_NUMBER_ATTR}]")
-        if len(rendered_captions) != len(expected_captions):
-            raise PortableError(f"{source}: prepared captions did not survive rendering")
+        marked = article.select(f"figure[{PREPARED_CAPTION_NUMBER_ATTR}]")
+        native = all("prefix" in expected for expected in expected_captions)
+        rendered_captions: list[Tag | None]
+        if native:
+            if marked:
+                raise PortableError(f"{source}: caption preparation metadata leaked into HTML")
+            figures = {str(figure["id"]): figure for figure in article.select("figure[id]")}
+            rendered_captions = [figures.get(expected["id"]) for expected in expected_captions]
+        else:
+            # Existing completed generations still use a full label in the HTML.
+            rendered_captions = list(marked)
+            if len(rendered_captions) != len(expected_captions):
+                raise PortableError(f"{source}: prepared captions did not survive rendering")
         for caption, expected in zip(rendered_captions, expected_captions, strict=True):
-            prefix = caption.select_one(f"figcaption .{PREPARED_CAPTION_PREFIX}")
+            if caption is None:
+                raise PortableError(f"{source}: prepared caption anchor or number changed")
+            prefix_class = "caption-prefix" if native else PREPARED_CAPTION_PREFIX
+            prefix = caption.select_one(f":scope > figcaption .{prefix_class}")
+            expected_prefix = expected["prefix"] if native else expected["number"] + "."
             if (
-                prefix is None or prefix.get_text() != expected["number"] + "."
+                prefix is None or prefix.get_text() != expected_prefix
                 or (expected["id"] and caption.get("id") != expected["id"])
             ):
                 raise PortableError(f"{source}: prepared caption anchor or number changed")

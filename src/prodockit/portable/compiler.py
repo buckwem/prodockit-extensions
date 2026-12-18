@@ -687,15 +687,19 @@ def _heading_records(
     def register(caption: Caption) -> None:
         collector.caption(caption.kind, caption.ident, "")
         label = collector.numbering.caption_label(caption.kind)
+        ordinal = collector.numbering.captions[caption.kind]
         page.edits.append(
             Edit(
                 caption.options_start, caption.options_end, "caption-options",
                 caption.numbered_options(label),
             )
         )
-        page.caption_targets.append(
-            {"id": caption.ident or "", "number": label, "kind": caption.kind}
-        )
+        page.caption_targets.append({
+            "id": caption.ident or f"__{caption.kind}_{ordinal}",
+            "number": label,
+            "kind": caption.kind,
+            "prefix": caption.native_prefix(ordinal),
+        })
 
     for (start, end, line), heading in zip(page.headings, headings, strict=True):
         while caption is not None and caption.start < start:

@@ -462,12 +462,11 @@ This is a code example.
     old = _article(root / "site" / guide_file)
     assert figures[1]["style"] == old.select_one("#fig-list-one")["style"]
     assert soup.select_one("#tab-results").find(recursive=False).name == "figcaption"
-    assert [p.get_text() for p in soup.select(".pdk-prepared-caption-prefix")] == [
-        f"Figure {chapter}.1.", f"Figure {chapter}.2.", f"Figure {chapter}.3.", f"Table {chapter}.1."
-    ]
+    assert soup.select("article figure") == old.select("article figure")
+    assert (prepared.site / "search.json").read_bytes() == (root / "site/search.json").read_bytes()
     assert soup.select_one("#literal") is None
     built = prepared.site / guide_file
-    prefix = soup.select_one(".pdk-prepared-caption-prefix")
+    prefix = soup.select_one(".caption-prefix")
     assert prefix is not None
     prefix.string = "Figure 99.99."
     built.write_text(str(soup), encoding="utf-8")
@@ -1445,8 +1444,8 @@ See \ref{results} again.
     selector = ".admonition :is(.prodockit-ref, .prodockit-autoref)"
     assert actual.select(selector) == expected.select(selector)
     assert [link.get_text() for link in actual.select(selector)] == ["Table 1.1", "Home"]
-    assert actual.select_one(".admonition #results figcaption").get_text(strip=True) == (
-        "Table 1.1.Results table"
+    assert actual.select_one(".admonition #results figcaption") == (
+        expected.select_one(".admonition #results figcaption")
     )
     assert actual.select_one(".admonition #results table") is not None
     assert actual.select_one("#results").find(recursive=False).name == "figcaption"
@@ -1556,11 +1555,7 @@ Table after the tabs.
     assert [
         prefix.get_text(strip=True) for prefix in expected.select("figcaption .caption-prefix")
     ] == ["1.", "2.", "1.", "2.", "3."]
-    assert [caption.get_text(" ", strip=True) for caption in actual.select("figcaption")] == [
-        "Table 1.1. Table before the tabs.", "Table 1.2. Results table.",
-        "Figure 1.1. Location map.", "Figure 1.2. Screenshot in a numbered item.",
-        "Table 1.3. Table after the tabs.",
-    ]
+    assert actual.select("article figure") == expected.select("article figure")
     assert r"\ref{literal}" in actual.select_one(".tabbed-set pre").get_text()
     assert actual.select_one("#literal") is None
     source_map = read_manifest(prepared.manifest)["pages"]["guide/install.md"]["source_map"]
@@ -2059,9 +2054,7 @@ After the procedure
         assert soup.select_one("#table-in-step").find(recursive=False).name == "figcaption"
         assert "\\ref{untouched}" in soup.select_one(".prodockit-steps pre").get_text()
         assert soup.select_one("#literal") is None
-    assert [p.get_text() for p in soup.select(".pdk-prepared-caption-prefix")] == [
-        "Figure 1.1.", "Figure 1.2.", "Table 1.1.", "Figure 1.3.",
-    ]
+    assert soup.select("article figure") == _article(root / "site" / page).select("article figure")
     manifest = read_manifest(prepared.manifest)["pages"]["guide/install.md"]
     ref_spans = [span for span in manifest["source_map"] if span["kind"] in {"ref", "autoref"}]
     assert [

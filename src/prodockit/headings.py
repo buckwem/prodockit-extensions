@@ -47,21 +47,12 @@ PREPARED_CAPTION_PREFIX = "pdk-prepared-caption-prefix"
 
 
 class _PreparedCaptionTreeprocessor(Treeprocessor):
-    """Apply prepared labels and retain the figure-width formatting."""
+    """Apply figure widths while retaining the renderer's native prefixes."""
 
     def run(self, root: etree.Element) -> None:
         for figure in root.iter("figure"):
-            label = figure.get(PREPARED_CAPTION_NUMBER_ATTR)
-            if label is None:
-                continue
-            prefix = figure.find("./figcaption//span[@class='caption-prefix']")
-            if prefix is None:
-                continue
-            # A full prepared label already includes the chapter and number.
-            # The normal prefix class adds a chapter using CSS counters.
-            prefix.set("class", PREPARED_CAPTION_PREFIX)
-            prefix.text = f"{label}."
-            _fit_figure_to_authored_image_width(figure)
+            if figure.attrib.pop(PREPARED_CAPTION_NUMBER_ATTR, None) is not None:
+                _fit_figure_to_authored_image_width(figure)
 
 
 class PreparedCaptionExtension(Extension):
