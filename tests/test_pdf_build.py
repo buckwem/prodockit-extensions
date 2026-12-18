@@ -1941,6 +1941,43 @@ def test_every_announced_stage_still_has_work_left_to_do(tmp_path: Path) -> None
 
 
 @real_pandoc_and_weasyprint_required
+def test_captioned_figure_moves_as_a_unit_to_the_next_pdf_page(tmp_path: Path) -> None:
+    import pymupdf
+
+    output = tmp_path / "captioned-figure.pdf"
+    image = _png_data_uri(640, 400)
+    html = (
+        "<h1>Report</h1>"
+        + "<p>Opening passage</p>" * 14
+        + '<figure class="prodockit-figure-caption" style="width:100%">'
+        + f'<p><img src="{image}" style="width:100%"></p>'
+        + '<figcaption><p><span class="caption-prefix">1.</span> '
+        + "Numbered diagram caption with enough words to wrap onto a second line "
+        + "at the width of the image.</p></figcaption></figure>"
+    )
+    build_pdf(
+        [Page(docs_rel_path="page.md", html=html, is_index=False)],
+        str(output),
+        include_table_of_contents=False,
+    )
+
+    with pymupdf.open(output) as pdf:
+        assert len(pdf) == 2
+        assert pdf[0].get_text().count("Opening passage") == 14
+        assert not pdf[0].get_image_info()
+        assert "Numbered diagram caption" not in pdf[0].get_text()
+        page = pdf[1]
+        (image_info,) = page.get_image_info()
+        image_rect = pymupdf.Rect(image_info["bbox"])
+        caption_start = page.search_for("Figure 1.1. Numbered diagram caption")
+        caption_end = page.search_for("at the width of the image.")
+        assert caption_start and caption_end
+        assert caption_end[-1].y0 > caption_start[0].y0
+        assert image_rect.y1 <= caption_start[0].y0
+        assert all(rect in page.rect for rect in (image_rect, *caption_start, *caption_end))
+
+
+@real_pandoc_and_weasyprint_required
 def test_a_caption_does_not_narrow_the_figure_it_labels(tmp_path: Path) -> None:
     """Adding a caption must not shrink the picture.
 

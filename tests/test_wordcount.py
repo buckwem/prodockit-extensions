@@ -14,8 +14,17 @@ def test_count_words_strips_fenced_code_blocks_of_any_language() -> None:
 
 
 def test_count_words_strips_html_tags_and_comments() -> None:
-    text = "<!-- a hidden comment --><p>real text</p>"
+    text = '<!-- a hidden comment --><p data-example="a > b">real text</p><br />'
     assert count_words(text) == 2
+
+
+def test_count_words_keeps_prose_between_comparison_operators() -> None:
+    text = (
+        "Latency must stay < 200 ms.\n\n"
+        "This paragraph should count.\n\n"
+        "Capacity must stay > 10 requests."
+    )
+    assert count_words(text) == 14
 
 
 def test_count_words_strips_markdown_image_and_keeps_link_text() -> None:

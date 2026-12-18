@@ -204,6 +204,7 @@ def to_base64_data_uri(img_src: str, base_dir: str) -> str:
     path_part = img_src.split("#")[0]
     if path_part.startswith("file://"):
         path_part = path_part[7:]
+    path_part = unquote(path_part)
 
     img_path = os.path.abspath(os.path.join(base_dir, path_part))
     if not os.path.exists(img_path):
