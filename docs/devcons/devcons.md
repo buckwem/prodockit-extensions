@@ -47,5 +47,7 @@ itself:
 5. **[Zensical coupling](zensical-coupling.md)** - the migration to documented
    build boundaries, its hidden comparison command, and the isolated
    compatibility adapters. Read it before taking a Zensical upgrade.
-6. **[Implementation limitations](limitations.md)** - known platform,
+6. **[Portable rendering](portable-rendering.md)** - the ordinary and opt-in
+   workflows, the preparation architecture and the risks of running two paths.
+7. **[Implementation limitations](limitations.md)** - known platform,
    extension, PDF, and macro constraints and the reason for each workaround.
