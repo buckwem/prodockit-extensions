@@ -5,9 +5,12 @@
 
 from __future__ import annotations
 
+import ssl
+import sys
 import time
 import urllib.error
 import urllib.request
+from importlib import import_module
 from pathlib import Path
 from typing import Any
 from urllib.parse import urlparse
@@ -51,7 +54,14 @@ class _TrustedRedirectHandler(urllib.request.HTTPRedirectHandler):
 
 
 def _open_download(request: urllib.request.Request, timeout: float) -> Any:
-    opener = urllib.request.build_opener(_TrustedRedirectHandler())
+    redirect = _TrustedRedirectHandler()
+    if sys.platform == "win32":
+        # Use Windows chain validation for these downloads only.
+        truststore = import_module("truststore")
+        context = truststore.SSLContext(ssl.PROTOCOL_TLS_CLIENT)
+        opener = urllib.request.build_opener(redirect, urllib.request.HTTPSHandler(context=context))
+    else:
+        opener = urllib.request.build_opener(redirect)
     return opener.open(request, timeout=timeout)
 
 

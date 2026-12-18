@@ -226,6 +226,14 @@ def qualify(root: Path) -> None:
         if installed.get("components") != inventory:
             raise ValueError("the application SBOM differs from the audited archive inventory")
     licences = subprocess.check_output(["pdk", "--license"], cwd=root, encoding="utf-8")
+    if windows:
+        truststore = next(
+            (item for item in bom["components"] if item["name"].lower() == "truststore"), {}
+        )
+        if not truststore.get("licenses") or (
+            f"truststore {truststore['version']}\t".lower() not in licences.lower()
+        ):
+            raise ValueError("the Windows reports are missing the truststore licence")
     for component in inventory:
         name_and_version = f"{component['name']} {component.get('version', '')}".rstrip()
         if f"{name_and_version}\t" not in licences:

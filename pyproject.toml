@@ -76,6 +76,8 @@ dependencies = [
   # already-adopted project is upgraded rather than accepted merely because
   # some older ``>=`` requirement is present.
   "packaging>=24.0",
+  # Use native Windows certificate chain validation for managed runtime downloads.
+  "truststore>=0.10.4; sys_platform == 'win32'",
 ]
 classifiers = [
   "Development Status :: 3 - Alpha",
