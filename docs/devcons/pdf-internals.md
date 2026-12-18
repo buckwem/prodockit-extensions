@@ -115,6 +115,58 @@ the first maths PDF could run without a separate runtime download.
 Fully bundled PDF runtime architecture under consideration
 ///
 
+## Compare PDF build time and resource use {: #pdf-runtime-performance }
+
+On 18 December 2026, the same template built a 30-page PDF in both releases on
+an Apple M3 Mac with 24 GiB of RAM and macOS 26.6.2. The site used Python
+3.14.8, Zensical 0.1.7, Markdown 3.11.4 and PyMdown Extensions 14.0. Both
+PDFs used WeasyPrint 70.0 and Node.js 22.23.5. The released path used
+externally provided Node.js and Homebrew PDF libraries. The managed candidate
+used project-local Node.js and standalone WeasyPrint. Both rendered the
+maths and Mermaid examples.
+
+\ref{tab-pdf-runtime-performance} reports medians from three fresh project
+runs and six repeat PDF builds per release. Wall times include the observed
+ranges.
+
+| Measurement {: width="44%" } | 0.82.0 released | 0.100.0 managed candidate |
+|---|---:|---:|
+| Strict site build | 9.7 s (9.4–9.8) | 8.3 s (7.9–8.3) |
+| First full PDF after the site build | 23.0 s (20.3–23.7) | 38.0 s (34.6–42.3) |
+| Strict site build and first PDF combined | 32.7 s (29.7–33.5) | 46.3 s (42.5–50.6) |
+| Repeat full PDF from the same site and cache | 8.4 s (6.4–10.9) | 8.8 s (6.7–9.2) |
+| First PDF peak resident memory | 211 MiB | 213 MiB |
+| Repeat PDF peak resident memory | 213 MiB | 212 MiB |
+| Prodockit wheel | 2.93 MiB | 2.94 MiB |
+| Runtime download payload across site and first PDF | 91.2 MiB | 150.8 MiB |
+| Additional PyPI wheels on first PDF use | 7.3 MiB | 0.0 MiB |
+| Python virtual environment after PDF build | 131 MiB | 95 MiB |
+| Project PDF cache after PDF build | 268 MiB | 588 MiB |
+| Python environment and project PDF cache combined | 399 MiB | 683 MiB |
+/// table-caption | <
+    attrs: {id: tab-pdf-runtime-performance}
+
+PDF runtime benchmark on macOS ARM64
+///
+
+The median time for the first site and PDF together rose from 32.7 s to
+46.3 s. Repeat PDFs took 8.4 s and 8.8 s respectively.
+Download payloads totalled 98.5 MiB and 150.8 MiB across the
+site and first PDF, counting release archive payloads and PDF-only Python wheels. Managing Node.js and
+the standalone renderer added about 320 MiB to the project PDF cache
+and reduced the virtual environment by about 36 MiB. The measured
+environment and cache together grew by about 284 MiB.
+
+Each trial started with a fresh project and virtual environment. The strict
+site build prepared Pandoc for the bibliography, and the first PDF reused it.
+Repeat PDFs reused the completed site and the project runtime cache. Timing
+starts after the site’s Python dependencies and any host prerequisites are
+installed. Memory is the maximum resident set size reported by
+`/usr/bin/time -l`. Disk figures count logical bytes in the virtual
+environment and project PDF cache. Host installations and pip’s download
+cache sit outside those totals. These results apply to this macOS ARM64
+configuration. [Raw measurements and revisions](../assets/benchmarks/pdf-runtime-macos-arm64-0.100.0.json)
+
 ## Use the public Python surface
 
 Choose the public entry point that matches the caller's available input from
