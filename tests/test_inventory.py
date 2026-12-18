@@ -67,7 +67,9 @@ def test_windows_inventory_is_available_before_download_only_for_audited_archive
     environment = RuntimeEnvironment("windows", "amd64", "cpython", "3.14")
     monkeypatch.setattr(inventory, "current_runtime_environment", lambda: environment)
     bom = inventory.cyclonedx(tmp_path)
-    component = next(item for item in bom["components"] if item["name"] == "weasyprint")
+    component = next(
+        item for item in bom["components"] if item["bom-ref"].startswith("runtime:weasyprint:")
+    )
     names = {item["name"] for item in component["components"]}
     assert {"CPython", "Pango and PangoFT2", "Microsoft Universal CRT"} <= names
     assert len(names) == len(component["components"])
@@ -76,7 +78,9 @@ def test_windows_inventory_is_available_before_download_only_for_audited_archive
 
     monkeypatch.setattr(weasyprint_runtime, "WEASYPRINT_ASSET_SHA256", "a" * 64)
     bom = inventory.cyclonedx(tmp_path)
-    component = next(item for item in bom["components"] if item["name"] == "weasyprint")
+    component = next(
+        item for item in bom["components"] if item["bom-ref"].startswith("runtime:weasyprint:")
+    )
     assert "components" not in component
 
 
