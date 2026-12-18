@@ -86,6 +86,7 @@ _ALL_RUNTIME_FILES = {
     "src/prodockit/portable/project.py",
     "src/prodockit/diagnostics.py",
     "src/prodockit/environment.py",
+    "src/prodockit/project_requirements.py",
     "src/prodockit/renderer_health.py",
     "src/prodockit/renderer_resilience.py",
     "src/prodockit/weasyprint_probe.py",

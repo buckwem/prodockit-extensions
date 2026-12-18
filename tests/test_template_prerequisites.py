@@ -81,3 +81,17 @@ def test_install_reuses_shared_resilient_runner(tmp_path, monkeypatch) -> None:
     install_prodockit(planned, root=tmp_path)
 
     assert calls == [(command, tmp_path, False)]
+
+
+def test_template_sync_uses_the_requirements_floor_before_a_ci_pin(tmp_path) -> None:
+    template = _template(
+        tmp_path / "template",
+        "prodockit[index]>=0.57.0",
+        "run: pip install prodockit==0.58.0\n",
+    )
+
+    planned = plan_prodockit(template, installed="0.57.1")
+
+    assert planned.minimum
+    assert planned.target == "0.57.0"
+    assert not planned.needs_work

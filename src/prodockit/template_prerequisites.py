@@ -120,14 +120,20 @@ def plan_prodockit(
         and item.requirement.marker is None
         and not item.requirement.url
     ]
-    floor = next((item for item in direct if not item.specifier), None)
-    if floor:
-        target, extras = current, ""
+    specifiers = [specifier for item in direct for specifier in item.specifier]
+    minimum = bool(direct) and all(specifier.operator == ">=" for specifier in specifiers)
+    selected_extras = sorted({extra for item in direct for extra in item.extras})
+    extras = "[" + ",".join(selected_extras) + "]" if selected_extras else ""
+    if minimum:
+        target = max((specifier.version for specifier in specifiers), key=Version, default=current)
+    elif (
+        len(specifiers) == 1
+        and specifiers[0].operator == "=="
+        and "*" not in specifiers[0].version
+    ):
+        target = specifiers[0].version
     else:
         target, extras = template_prodockit_version(template)
-    minimum = all(spec.operator == ">=" for item in direct for spec in item.specifier) and bool(
-        direct
-    )
     specifier = f"prodockit{extras}=={target}"
     path = requirements_path(project) if project is not None else None
     command = (
