@@ -40,6 +40,7 @@ from prodockit.portable.compiler import (
     DEFINITION_EXTENSIONS,
     compile_pages,
     scan,
+    source_extensions,
 )
 from prodockit.portable.inputs import (
     EMOJI_EXTENSION,
@@ -109,7 +110,13 @@ def _check_config(config: ProjectConfig) -> None:
         raise PortableError("the prototype needs docs_dir inside the original project")
     if _workspace(config).is_relative_to(config.docs_dir):
         raise PortableError("docs_dir must not contain the portable workspace")
-    for key in ("plugins", "watch", "draft_docs", "exclude_docs", "not_in_nav"):
+    plugins = config.project.get("plugins") or {}
+    if (
+        not isinstance(plugins, dict) or plugins.keys() - {"mkdocstrings"}
+        or not isinstance(plugins.get("mkdocstrings", {}), dict)
+    ):
+        raise PortableError("plugins other than mkdocstrings are outside the feasibility prototype")
+    for key in ("watch", "draft_docs", "exclude_docs", "not_in_nav"):
         if config.project.get(key):
             raise PortableError(
                 f"{key} is outside the feasibility prototype; use the existing mode"
@@ -251,10 +258,7 @@ def capture_inputs(config_file: Path) -> InputSnapshot:
         value = bib_options.get(name)
         if value:
             dependencies.add((config.root / str(value)).resolve())
-    extensions = (
-        config.markdown_extensions if "markdown_extensions" in config.project
-        else DOCUMENTED_MARKDOWN_DEFAULTS
-    )
+    extensions = source_extensions(config)
     caption_options = config.markdown_extensions.get(CAPTION_EXTENSION)
     snippet_paths: set[Path] = set()
     git_short_tag = macros.capture_git_tag(config.root, sources) if macro_module else None

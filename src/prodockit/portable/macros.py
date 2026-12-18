@@ -36,8 +36,10 @@ _BLOCK = re.compile(
     re.DOTALL,
 )
 _BRANCH = re.compile(
-    r"\{%\s*(?P<kind>if|elif|else|endif)(?P<condition>\s.*?)?%\}", re.DOTALL
+    r"\{%(?P<strip_left>-)?\s*(?P<kind>if|elif|else|endif)"
+    r"(?P<condition>\s.*?)?(?P<strip_right>-)?%\}", re.DOTALL
 )
+_WHITESPACE = re.compile(r"\s*")
 _EXPRESSIONS = (
     nodes.Name, nodes.Const, nodes.Getattr, nodes.Getitem, nodes.And, nodes.Or, nodes.Not,
     nodes.Compare, nodes.Operand, nodes.Tuple, nodes.List, nodes.Dict, nodes.Pair,
@@ -281,8 +283,15 @@ def conditional_removals(
                 raise PortableError(f"{where}: invalid macro template: {error}") from error
 
         start = match.start() if active else cursor
-        gaps.append((start, match.end()))
-        cursor = match.end()
+        end = match.end()
+        if active and tag["strip_left"]:
+            start = cursor + len(body[cursor:start].rstrip())
+        if tag["strip_right"]:
+            trailing = _WHITESPACE.match(body, end)
+            if trailing is not None:
+                end = trailing.end()
+        gaps.append((start, end))
+        cursor = end
         if kind == "if":
             selected = _evaluate(environment, condition, variables, active=active, location=here)
             branches.append(_Branch(active, selected, here))

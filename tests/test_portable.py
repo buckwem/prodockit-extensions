@@ -104,6 +104,25 @@ def _article(path: Path) -> BeautifulSoup:
     return BeautifulSoup(path.read_text(encoding="utf-8"), "html.parser")
 
 
+def test_portable_keeps_unused_mkdocstrings_configuration(portable_project: Path) -> None:
+    from prodockit.project_config import load_project_config
+
+    with portable_project.open("a", encoding="utf-8") as file:
+        file.write('\n[project.plugins.mkdocstrings.handlers.python]\npaths = ["src"]\n')
+    source = portable_project.parent / "docs/index.md"
+    authored = source.read_text(encoding="utf-8") + "\n```markdown\n::: example.api\n```\n"
+    source.write_text(authored, encoding="utf-8")
+    prepared = prepare(str(portable_project))
+    original = load_project_config(portable_project).project
+    generated = load_project_config(prepared.config).project
+    assert generated["plugins"] == original["plugins"]
+    assert "\n::: example.api\n" in (prepared.config.parent / "docs/index.md").read_text()
+    source.write_text(authored + "\n### ::: example.api\n", encoding="utf-8")
+    line = len(authored.splitlines()) + 2
+    with pytest.raises(PortableError, match=rf"index\.md:{line}: generated API documentation"):
+        prepare(str(portable_project))
+
+
 @pytest.mark.parametrize("directory_urls", [True, False])
 def test_glossary_links_match_in_both_build_modes(
     portable_project: Path, monkeypatch: pytest.MonkeyPatch, directory_urls: bool
@@ -1323,14 +1342,14 @@ def test_portable_tree_blocks_preserve_the_native_renderer(portable_project: Pat
             '[project.markdown_extensions.pymdownx.tabbed]\nalternate_style = true\n'
         )
     source = root / "docs/guide/install.md"
-    example = """
+    example = r"""
 /// tree
     attrs: {id: example-tree}
     indent: 4
 
 docs/ - The documentation
     pages/
-        index.md - **Home**
+        index.md - **Home**; see \cite{} for the citation syntax
 ///
 
 === "Result"
@@ -1361,7 +1380,7 @@ example/
 
 ## After the trees
 
-See \\ref{installation}.
+See \ref{installation}.
 """
     with source.open("a", encoding="utf-8") as file:
         file.write(example)
@@ -1379,6 +1398,7 @@ See \\ref{installation}.
     assert trees == expected.select(".prodockit-tree")
     assert trees[0]["id"] == "example-tree"
     assert trees[0].select_one("li li li .tree-name").get_text() == "index.md"
+    assert r"\cite{}" in trees[0].select_one("li li li .tree-note").get_text()
     assert actual.select_one(".tabbed-set .prodockit-tree") == trees[1]
     assert actual.select_one(".prodockit-steps .prodockit-tree") == trees[2]
     assert any("/// tree" in block.get_text() for block in actual.select("pre"))
@@ -2295,6 +2315,17 @@ A hidden \\ref{missing}.
 {% endif %}
 {% endif %}
 
+| Build |
+| --- |
+{% if variant == "preview" -%}
+| Preview row |
+{% else -%}
+| Stable row |
+{% endif -%}
+| Always |
+
+Current    {%- if variant == "preview" %} preview{% else %} stable{% endif %}.
+
 `{% raw %}{% if show_example %}{% endif %}{% endraw %}`
 """.replace("%s", variant)
     authored = body.replace("\n", "\r\n")
@@ -2310,6 +2341,10 @@ A hidden \\ref{missing}.
         assert page.select_one(".prodockit-ref").get_text() == f"1.1 {heading}"
         assert page.select_one("code").get_text() == "{% if show_example %}{% endif %}"
         assert "A hidden" not in page.select_one("article").get_text()
+        assert [cell.get_text() for cell in page.select("table td")] == [
+            f"{variant.title()} row", "Always",
+        ]
+        assert any(p.get_text() == f"Current {variant}." for p in page.select("article p"))
     manifest = read_manifest(prepared.manifest)["pages"]["guide/install.md"]
     span, = [span for span in manifest["source_map"] if span["kind"] == "ref"]
     left, right = span["source_start"]["offset"], span["source_end"]["offset"]

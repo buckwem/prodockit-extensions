@@ -73,6 +73,10 @@ _EXPLICIT_AFFECTED = re.compile(_AFFECTED_SYNTAX)
 _HTML_CONTAINER_MARKER = re.compile(_CONTAINER_MARKER, re.MULTILINE)
 _LIST_MARKER = re.compile(r" *(?:[-+*]|[0-9]+\.)(?: {1,4}(?! )|(?=\n|$))")
 _ATTRS = re.compile(r"\s+\{(?::\s*)?([^{}]*)\}\s*$")
+MKDOCSTRINGS_EXTENSION = "zensical.extensions.mkdocstrings"
+_API_DIRECTIVE = re.compile(
+    r"^[ \t]*(?:(?:>|[-+*]|\d+\.)[ \t]*)*(?:#{1,6}[ \t]*)?:::[ \t]*\S"
+)
 DEFINITION_EXTENSIONS = {
     "data-term": "prodockit.glossary",
     "data-cite-text": "prodockit.citations",
@@ -132,6 +136,20 @@ def _location(page: Page, offset: int) -> str:
 
 def _error(page: Page, offset: int, message: str) -> PortableError:
     return PortableError(f"{_location(page, offset)}: {message}")
+
+
+def source_extensions(config: ProjectConfig) -> dict[str, dict[str, Any]]:
+    extensions = (
+        config.markdown_extensions if "markdown_extensions" in config.project
+        else DOCUMENTED_MARKDOWN_DEFAULTS
+    )
+    plugin = (config.project.get("plugins") or {}).get("mkdocstrings")
+    if (
+        MKDOCSTRINGS_EXTENSION not in extensions and isinstance(plugin, dict)
+        and plugin.get("enabled", True)
+    ):
+        return {**extensions, MKDOCSTRINGS_EXTENSION: plugin}
+    return extensions
 
 
 def _tokenizer(extensions: Collection[str]) -> Any:
@@ -299,6 +317,29 @@ def scan(
     for line in body.splitlines(keepends=True):
         offsets.append(offsets[-1] + len(line))
     tokens = _tokenizer(extensions).parse(body)
+    if MKDOCSTRINGS_EXTENSION in extensions and (
+        not isinstance(extensions, Mapping)
+        or extensions[MKDOCSTRINGS_EXTENSION].get("enabled", True)
+    ):
+        fenced = {
+            line
+            for token in tokens
+            if token.type == "fence" and token.map is not None
+            and (
+                "pymdownx.superfences" in extensions
+                or ("fenced_code" in extensions and token.level == 0)
+            )
+            and is_aligned_fence(
+                text[offsets[token.map[0]]:offsets[token.map[1]]], token.markup, token.info,
+                allow_title=True,
+            )
+            for line in range(*token.map)
+        }
+        for index, line in enumerate(body.splitlines()):
+            if index not in fenced and _API_DIRECTIVE.match(line):
+                raise _error(
+                    page, offsets[index], "generated API documentation requires ordinary mode"
+                )
     if step_blocks.EXTENSION in extensions:
         step_blocks.qualify_steps(tokens, lambda line: _location(page, offsets[line]))
     release_spans = macros.release_tag_spans(body) if macros.EXTENSION in extensions else {}
@@ -359,7 +400,11 @@ def scan(
             if token.meta.get("step_body_fence") == token.markup:
                 raise _error(page, start, "a tree must use a different fence from its step")
             tree_blocks.check_options(token.meta["options"], _location(page, start))
-            match = _EXPLICIT_AFFECTED.search(text, start, end)
+            # An empty citation in a raw tree listing is literal notation.
+            match = next((
+                item for item in _EXPLICIT_AFFECTED.finditer(text, start, end)
+                if not text.startswith(r"\cite{}", item.start())
+            ), None)
             if match is not None:
                 raise _error(page, match.start(), "affected syntax in tree content is unsupported")
         elif token.type == "pdk_caption":
@@ -745,10 +790,7 @@ def compile_pages(
     branding_variables: dict[str, Any] | None = None,
 ) -> tuple[dict[str, str], dict[str, Any], set[Path]]:
     """Compile the supported slice with explicit ownership and two passes."""
-    extensions = (
-        config.markdown_extensions if "markdown_extensions" in config.project
-        else DOCUMENTED_MARKDOWN_DEFAULTS
-    )
+    extensions = source_extensions(config)
     caption_options = config.markdown_extensions.get(CAPTION_EXTENSION)
     macro_context = macros.ConditionalContext.from_config(
         config.project, config.markdown_extensions, git_short_tag=git_short_tag,
