@@ -118,7 +118,7 @@ jobs:
           python -m venv "$work/venv"
           if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
           $wheel = (Get-ChildItem "$work/wheels/prodockit-*.whl").FullName
-          & "$work/venv/Scripts/python.exe" -m pip install $wheel pypdf cyclonedx-python-lib
+          & "$work/venv/Scripts/python.exe" -m pip install $wheel pypdf "cyclonedx-python-lib[json-validation]"
       - name: Qualify a cold build as a standard local user
         shell: pwsh
         run: |
