@@ -29,12 +29,14 @@ Run `pdk build --clean --strict` before `pdk pdf`. The PDF command reads the com
 
 ### Opt-in portable workflow
 
-![Prodockit prepares a private generation from the same sources before Zensical builds the website. The manifest selects that completed website for the PDF pipeline.](../assets/diagrams/portable-opt-in-rendering.png){ .documentation-diagram }
+![Prodockit adds stable heading IDs and resolves cross-reference labels and links before Zensical builds the website. The manifest selects that completed website for the PDF pipeline.](../assets/diagrams/portable-opt-in-rendering.png){ .documentation-diagram }
 /// figure-caption
     attrs: {id: fig-portable-opt-in-rendering}
 
 The portable build, preview and PDF workflow
 ///
+
+The numbers in this diagram carry through to the internal architecture. **1 Portable preparation** captures the project, compiles selected Markdown and writes a generation. **2 Zensical** builds the website from that generation. **3 Prodockit PDF** reads the verified website to produce the PDF. The preview supervisor uses the website output from step 2.
 
 Install the optional dependencies with `pip install 'prodockit[portable]'` alongside the project's normal renderers. Pass `--portable` or `-p` before each command that should use portable mode.
 
@@ -48,6 +50,17 @@ Use the manifest path printed by the build. The website and PDF are written unde
 For a project that uses the Pandoc bibliography extension, pass `--pandoc /path/to/pandoc` to the portable build or preview command.
 
 Run `pdk -p serve` for preview. The supervisor watches the original files and prepares a new generation when inputs change. Switch back by running the ordinary commands without the flag. You can switch with the same source files because portable preparation writes its own copies.
+
+### What changes in the prepared Markdown
+
+The example shows **Compile source** within **1 Portable preparation**. Here, `setup.md` is the second numbered chapter in the navigation. Prodockit records the heading's page, ID and chapter number, then writes an explicit `#install` ID and turns `\ref{install}` into a link labelled `2 Install`. In step 2, Zensical renders the prepared Markdown and turns `setup.md#install` into the website URL `setup/#install`. The authored files stay available for either workflow.
+
+![Before preparation, index.md refers to Install with a ref command and setup.md contains a plain Install heading. After preparation, both headings have explicit IDs and the reference is an HTML link to setup.md#install labelled 2 Install.](../assets/diagrams/portable-markdown-transformation.png){ .documentation-diagram }
+/// figure-caption
+    attrs: {id: fig-portable-markdown-transformation}
+
+A cross-page reference in authored Markdown and the prepared generation
+///
 
 ## How portable preparation works
 
