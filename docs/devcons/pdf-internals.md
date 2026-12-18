@@ -45,6 +45,76 @@ Run `zensical build --clean --strict` before `pdk pdf`. The completed site is
 the single supported input; Prodockit no longer contains a second renderer
 using undocumented Zensical Python interfaces.
 
+## Compare the runtime architectures {: #pdf-runtime-architectures }
+
+All three architectures use the completed Zensical site as input to the PDF
+pipeline. They differ in how the PDF runtimes reach the project. Prodockit
+0.100.0 is pursuing the managed approach. The fully bundled distribution is
+being considered for a future release.
+
+\ref{tab-pdf-runtime-architectures} compares installation, offline use and
+release maintenance.
+
+| Architecture | Runtime setup | Offline maths PDFs | Release maintenance |
+|---|---|---|---|
+| Released in 0.82.0 | System Node.js for PDF maths. The system-backed Unix renderer needs native PDF libraries. Installing these system prerequisites typically requires administrator access or sudo. | Install the host prerequisites and prepare the project cache while online. | Host updates supply Node.js and the native libraries. |
+| Managed in 0.100.0 | Prodockit downloads, verifies and caches the versions it supports. On compatible systems the standalone WeasyPrint bundle and managed Node.js run as the ordinary user. | Prepare the required components while online, then reuse the project cache. | Prodockit maintains the runtime manifests, compatibility checks, licence inventories and SBOMs. |
+| Fully bundled, being considered | A platform-specific distribution would include Python, Zensical, Prodockit and the PDF runtimes. | A first maths PDF could run offline once the distribution and project inputs were available locally. | Larger platform-specific distributions would need their own packaging, security updates and qualification. |
+/// table-caption | <
+    attrs: {id: tab-pdf-runtime-architectures}
+
+PDF runtime architecture comparison
+///
+
+### Released architecture in 0.82.0
+
+\ref{fig-pdf-runtime-082} shows where the project uses installed tools and
+where Prodockit fetches components such as MathJax, Pandoc and fonts. On a
+clean machine, installing the system prerequisites typically requires
+administrator access or sudo. Windows x64 already has a standalone WeasyPrint
+path.
+
+![The 0.82.0 website and PDF workflow, with privileged installation of missing system prerequisites and a separate project cache for downloaded components.](../assets/architecture/pdf-runtimes/current-0.82.0.png){ .documentation-diagram }
+/// figure-caption
+    attrs: {id: fig-pdf-runtime-082}
+
+Released PDF runtime architecture in 0.82.0
+///
+
+### Managed runtimes for 0.100.0
+
+\ref{fig-pdf-runtime-managed} shows first-use downloads into
+`.prodockit/cache/pdf/`. For maths, Prodockit uses its project-local
+Node.js and MathJax. On compatible systems it also uses standalone WeasyPrint.
+Hosts using the system-backed fallback still need the corresponding native
+PDF libraries.
+
+![The 0.100.0 website and PDF workflow, with verified first-use downloads supplying a project-local PDF runtime cache.](../assets/architecture/pdf-runtimes/managed-0.100.0.png){ .documentation-diagram }
+/// figure-caption
+    attrs: {id: fig-pdf-runtime-managed}
+
+Managed PDF runtime architecture for 0.100.0
+///
+
+GitHub Releases remains the source for Prodockit's standalone WeasyPrint
+bundles. Cloudflare remains an option for a future mirror. The
+[runtime trust boundary](#pdf-runtime-trust-boundary) describes verification
+before activation.
+
+### Fully bundled distribution under consideration
+
+\ref{fig-pdf-runtime-fully-bundled} shows an alternative in which a
+platform-specific distribution supplies the site builder and all standard PDF
+runtimes at installation. With the project inputs already available locally,
+the first maths PDF could run without a separate runtime download.
+
+![A possible platform-specific distribution containing Python, Zensical, Prodockit and the PDF runtimes, producing website and PDF output.](../assets/architecture/pdf-runtimes/fully-bundled-being-considered.png){ .documentation-diagram }
+/// figure-caption
+    attrs: {id: fig-pdf-runtime-fully-bundled}
+
+Fully bundled PDF runtime architecture under consideration
+///
+
 ## Use the public Python surface
 
 Choose the public entry point that matches the caller's available input from
