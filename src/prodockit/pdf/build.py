@@ -22,6 +22,7 @@ import tempfile
 from collections.abc import Callable, Sequence
 from dataclasses import dataclass
 from html.parser import HTMLParser
+from pathlib import Path
 from typing import Any
 
 from prodockit.pdf.css import build_css, build_structural_guard_css
@@ -602,7 +603,9 @@ def build_pdf(
             "html",
             "--resource-path=.",
             f"--resource-path={docs_dir}",
-            f"--css={compiled_css_path}",
+            # Pandoc writes this value into an HTML link. A Windows drive
+            # path is parsed as a URL scheme by WeasyPrint.
+            f"--css={Path(compiled_css_path).resolve().as_uri()}",
         ]
 
         def run_pandoc(pass_label: str) -> None:

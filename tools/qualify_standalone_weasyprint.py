@@ -188,7 +188,11 @@ def qualify(root: Path) -> None:
     text = "\n".join(page.extract_text() for page in document.pages)
     if "Standalone PDF qualification" not in text or "exercises inline maths" not in text:
         raise ValueError("the qualification document is missing from the generated PDF")
-    cover_lines = document.pages[0].extract_text(extraction_mode="layout").splitlines()
+    cover = document.pages[0]
+    fonts = cover["/Resources"]["/Font"]
+    if not any("Inter" in str(font.get_object()["/BaseFont"]) for font in fonts.values()):
+        raise ValueError("the PDF cover is missing its managed Inter font")
+    cover_lines = cover.extract_text(extraction_mode="layout").splitlines()
     if not any(
         "exercises inline maths" in line and "in the same sentence" in line
         for line in cover_lines
