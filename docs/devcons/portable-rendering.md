@@ -29,14 +29,14 @@ Run `pdk build --clean --strict` before `pdk pdf`, or use `pdk serve` for a live
 
 ### Opt-in portable workflow
 
-![The Prodockit Markdown preprocessor runs before Zensical and resolves cross-references and numbering. A solid arrow carries Zensical's website HTML into the PDF pipeline. A dashed arrow carries the manifest and captured inputs directly from the preprocessor to the PDF pipeline.](../assets/diagrams/portable-opt-in-rendering.png){ .documentation-diagram }
+![The Prodockit Markdown preprocessor resolves cross-references and numbering. Prodockit calls Zensical through its public CLI as an external renderer. Solid and dashed arrows show the website HTML and the captured inputs that reach the PDF pipeline.](../assets/diagrams/portable-opt-in-rendering.png){ .documentation-diagram }
 /// figure-caption
     attrs: {id: fig-portable-opt-in-rendering}
 
 The portable build, preview and PDF workflow
 ///
 
-The dotted boxes show where Prodockit runs. In the ordinary workflow, Zensical invokes the Prodockit Markdown extensions while it renders each page. In the portable workflow, **1 Prodockit Markdown preprocessor** runs before **2 Zensical**. It captures the project, resolves references and numbering, and writes the prepared generation. Zensical renders that generation with its native features and styles.
+The dotted boxes show where Prodockit runs. In ordinary mode, Zensical invokes the Prodockit Markdown extensions as it renders each page. In portable mode, **1 Prodockit Markdown preprocessor** resolves cross-references and numbering and writes the prepared generation. Prodockit then calls **2 Zensical** through its public CLI as an external renderer. Zensical builds the website from the prepared Markdown.
 
 **3 Prodockit PDF** takes two inputs. The solid arrow carries the completed website HTML from Zensical. The dashed arrow shows the separate file hand-off from step 1. The PDF command reads the manifest to select the generation, verifies the post-build receipt, and uses the captured project configuration, page front matter and assets. The resolved cross-reference links and labels arrive in the website HTML.
 
@@ -76,7 +76,7 @@ The Prodockit Markdown preprocessor, build validation, preview recovery and PDF 
 1. `portable.project` and `portable.inputs` read the original configuration, navigation, Markdown, assets and supported dependencies. The captured inputs include supported cover values such as the template release, repository URL and word count. The workspace lock prevents overlapping portable operations in one project.
 2. `portable.compiler` collects page identities, targets and numbering in source order. `prodockit.semantics` supplies shared rules for headings, captions and cross-reference labels. The preprocessor resolves affected links and writes only the source transformations it owns. Native layout, styles, content tabs and other qualified features still render through Zensical.
 3. Prodockit writes a generation containing prepared Markdown and configuration, snapshots of dependencies, and a manifest. Source maps connect transformed spans to their original files. Input and generated-file fingerprints let Prodockit detect changes and reject incomplete preparations.
-4. Zensical builds the candidate website. Prodockit checks the prepared inputs and rendered HTML, including expected headings, anchors and links, and writes a site receipt. The preview supervisor checks that the replacement server responds before making the candidate current. If a candidate fails, the previous preview is retained or restarted.
+4. Prodockit calls Zensical's public CLI to build the candidate website. Prodockit checks the prepared inputs and rendered HTML, including expected headings, anchors and links, and writes a site receipt. The preview supervisor checks that the replacement server responds before making the candidate current. If a candidate fails, the previous preview is retained or restarted.
 5. The portable PDF command selects the completed build by manifest, verifies the site receipt and freshness, then passes its HTML and captured assets to the existing PDF pipeline. Prodockit rechecks the inputs before writing the PDF under that generation.
 
 ## Additional risks and controls
