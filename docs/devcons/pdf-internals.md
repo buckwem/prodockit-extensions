@@ -242,6 +242,9 @@ PDF runtime benchmark on Windows Server 2025 x64
 
 [Raw Windows Server 2025 x64 measurements and revisions](../assets/benchmarks/pdf-runtime-windows-x64-0.100.0.json)
 
+These timings predate the [Windows stylesheet path fix](https://github.com/buckwem/prodockit-extensions/pull/1127).
+They provide a baseline for [follow-up profiling](https://github.com/buckwem/prodockit-extensions/issues/1129).
+
 The Windows and Linux trials followed the same site-then-PDF sequence as
 macOS. Each first PDF started with the cache prepared during its own
 strict site build. Each repeat reused that site's output and runtime cache.
