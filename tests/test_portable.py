@@ -2400,6 +2400,40 @@ Current    {%- if variant == "preview" %} preview{% else %} stable{% endif %}.
     assert switched.exit_code == 0, switched.output
 
 
+
+def test_portable_raw_fenced_template_in_numbered_list(portable_project: Path) -> None:
+    _configure_portable_macros(portable_project)
+    root = portable_project.parent
+    guide = root / "docs/guide/install.md"
+    with guide.open("a", encoding="utf-8") as stream:
+        stream.write(r"""
+1. Add the template.
+
+    {% raw %}
+    ```html
+    {% extends "base.html" %}
+    <span>{{ config.extra.example }}</span>
+    \ref{literal-example}
+    ```
+    {% endraw %}
+
+    See \ref{installation}.
+""")
+
+    args = ["build", "--strict", "--clean", "-f", str(portable_project)]
+    ordinary = CliRunner().invoke(main, args)
+    assert ordinary.exit_code == 0, ordinary.output
+    prepared = build(str(portable_project))
+    output = "guide/install/index.html"
+    assert (root / "site" / output).read_bytes() == (prepared.site / output).read_bytes()
+    item = _article(prepared.site / output).select_one("article ol li")
+    literal = item.select_one("pre code").get_text()
+    assert '{% extends "base.html" %}' in literal
+    assert "{{ config.extra.example }}" in literal
+    assert r"\ref{literal-example}" in literal
+    assert item.select_one("a.prodockit-ref")["href"] == "#installation"
+
+
 def test_portable_cover_macros_use_authored_checkout_and_invalidate_output(
     portable_project: Path,
 ) -> None:

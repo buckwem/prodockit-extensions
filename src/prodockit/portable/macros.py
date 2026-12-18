@@ -17,6 +17,7 @@ from jinja2 import DebugUndefined, StrictUndefined, TemplateError, Undefined, no
 from jinja2.sandbox import SandboxedEnvironment
 
 from prodockit.portable import PortableError
+from prodockit.portable.containers import is_aligned_fence
 from prodockit.project_config import ProjectConfig
 from prodockit.zensical_macros import (
     _compute_site_word_count,
@@ -34,6 +35,11 @@ _STYLE_NAMES = {
 }
 _RAW = r"\{%[ \t]*raw[ \t]*%\}.*?\{%[ \t]*endraw[ \t]*%\}"
 _TAG = re.compile(_RAW + r"|(?P<unsupported>\{[{%#])", re.DOTALL)
+_RAW_FENCE_OPEN = re.compile(
+    r"^(?P<indent> *)\{%[ \t]*raw[ \t]*%\}[ \t]*\n"
+    r"(?P=indent)(?P<marker>\x60{3,}|~{3,})(?P<info>[^\n]*)"
+)
+_RAW_FENCE_CLOSE = re.compile(r"^ *\{%[ \t]*endraw[ \t]*%\}[ \t]*$")
 _QUOTED = r"""'(?:[^'\\]|\\.)*'|"(?:[^"\\]|\\.)*\x22"""
 _TAG_BODY = rf"""(?:{_QUOTED}|[^'"])*?"""
 _BLOCK = re.compile(
@@ -376,6 +382,35 @@ def conditional_removals(
     if branches:
         raise PortableError(f"{branches[-1].location}: unclosed portable conditional")
     return gaps
+
+
+def mask_raw_fence_markers(body: str, *, allow_title: bool) -> str:
+    """Hide standalone raw tags from the scan while preserving source offsets."""
+    segments: list[str] = []
+    cursor = 0
+    for token in _TAG.finditer(body):
+        if token["unsupported"] is not None:
+            continue
+        start = body.rfind("\n", 0, token.start()) + 1
+        end = body.find("\n", token.end())
+        end = len(body) if end == -1 else end
+        wrapped = body[start:end]
+        opening = _RAW_FENCE_OPEN.match(wrapped)
+        closing = wrapped.rfind("\n") + 1
+        if opening is None or not _RAW_FENCE_CLOSE.fullmatch(wrapped[closing:]):
+            continue
+        code = wrapped.index("\n") + 1
+        if not is_aligned_fence(
+            wrapped[code:closing], opening["marker"], opening["info"], allow_title=allow_title,
+        ):
+            continue
+        segments.extend((
+            body[cursor:start], " " * (code - 1), "\n", wrapped[code:closing],
+            " " * (len(wrapped) - closing),
+        ))
+        cursor = end
+    segments.append(body[cursor:])
+    return "".join(segments)
 
 
 def styling_calls(

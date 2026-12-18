@@ -317,7 +317,21 @@ def scan(
     offsets = [body_start]
     for line in body.splitlines(keepends=True):
         offsets.append(offsets[-1] + len(line))
-    tokens = _tokenizer(extensions).parse(body)
+    highlight = extensions.get("pymdownx.highlight", {}) if isinstance(extensions, Mapping) else {}
+    allow_fence_title = (
+        highlight.get("use_pygments", True) is True
+        and highlight.get("title_mode", "text") == "text"
+    )
+    scan_body = (
+        macros.mask_raw_fence_markers(body, allow_title=allow_fence_title)
+        if (
+            macros.EXTENSION in extensions
+            and "pymdownx.superfences" in extensions
+            and meta.get("render_macros") is not False
+        )
+        else body
+    )
+    tokens = _tokenizer(extensions).parse(scan_body)
     if MKDOCSTRINGS_EXTENSION in extensions and (
         not isinstance(extensions, Mapping)
         or extensions[MKDOCSTRINGS_EXTENSION].get("enabled", True)
@@ -374,11 +388,6 @@ def scan(
                 if name is not None:
                     page.snippets[_source_line(page, line_offset)] = name
             line_offset += len(line)
-    highlight = extensions.get("pymdownx.highlight", {}) if isinstance(extensions, Mapping) else {}
-    allow_fence_title = (
-        highlight.get("use_pygments", True) is True
-        and highlight.get("title_mode", "text") == "text"
-    )
     container_depth = 0
     list_items = []
     for index, token in enumerate(tokens):
