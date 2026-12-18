@@ -16,7 +16,7 @@ The Prodockit Markdown preprocessor reads page paths from the project and passes
 
 ## What changes for an author
 
-The green puzzle piece identifies a Prodockit component. Zensical's own logo identifies its renderer. [Lucide puzzle icon](https://lucide.dev/icons/puzzle), [Zensical logo](https://github.com/zensical/docs/blob/master/docs/assets/zensical.svg).
+The black concentric mark identifies a Prodockit component. Zensical's orange logo identifies its renderer. [Prodockit website logo](../assets/logo_black.png), [Zensical logo](https://github.com/zensical/docs/blob/master/docs/assets/zensical.svg).
 
 ### Ordinary workflow
 
