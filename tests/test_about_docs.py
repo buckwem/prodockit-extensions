@@ -21,11 +21,11 @@ def test_about_navigation_is_evaluator_first() -> None:
     about = next(item["About"] for item in config["project"]["nav"] if "About" in item)
 
     assert about == [
-        {"56. About prodockit": "about/index.md"},
-        {"57. Support and compatibility": "about/support.md"},
-        {"58. Known limitations": "about/limitations.md"},
-        {"59. Release notes": "about/changelog.md"},
-        {"60. Licence": "about/license.md"},
+        {"57. About prodockit": "about/index.md"},
+        {"58. Support and compatibility": "about/support.md"},
+        {"59. Known limitations": "about/limitations.md"},
+        {"60. Release notes": "about/changelog.md"},
+        {"61. Licence": "about/license.md"},
     ]
 
 

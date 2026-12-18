@@ -1,0 +1,46 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="1600" height="760" viewBox="0 0 1600 760">
+<defs><linearGradient id="bg" x2="1" y2="1"><stop stop-color="#fff"/><stop offset="1" stop-color="#eff6f2"/></linearGradient>
+<marker id="n" viewBox="0 0 14 14" refX="12" refY="7" markerUnits="userSpaceOnUse" markerWidth="14" markerHeight="14" orient="auto"><path d="M 3 1 L 12 7 L 3 13" fill="none" stroke="#123643" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round"/></marker>
+<marker id="g" viewBox="0 0 14 14" refX="12" refY="7" markerUnits="userSpaceOnUse" markerWidth="14" markerHeight="14" orient="auto"><path d="M 3 1 L 12 7 L 3 13" fill="none" stroke="#158448" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round"/></marker>
+</defs>
+<rect width="1600" height="760" fill="url(#bg)"/>
+<circle cx="675" cy="470" r="260" fill="none" stroke="#e9f2ed" stroke-width="1"/>
+<circle cx="675" cy="470" r="340" fill="none" stroke="#e9f2ed" stroke-width="1"/>
+<circle cx="675" cy="470" r="420" fill="none" stroke="#e9f2ed" stroke-width="1"/>
+<circle cx="675" cy="470" r="500" fill="none" stroke="#e9f2ed" stroke-width="1"/>
+<circle cx="675" cy="470" r="580" fill="none" stroke="#e9f2ed" stroke-width="1"/>
+<circle cx="675" cy="470" r="660" fill="none" stroke="#e9f2ed" stroke-width="1"/>
+<circle cx="675" cy="470" r="740" fill="none" stroke="#e9f2ed" stroke-width="1"/>
+<text x="52" y="61" font-family="Arial, sans-serif" font-size="39" font-weight="700" fill="#123643" text-anchor="start">A cross-reference before and after preprocessing</text>
+<text x="54" y="97" font-family="Arial, sans-serif" font-size="22" font-weight="500" fill="#4e666b" text-anchor="start">1b Compile source · Prodockit Markdown preprocessor</text>
+<rect x="42" y="138" width="662" height="405" rx="15" fill="#fff" stroke="#123643" stroke-width="2"/>
+<rect x="798" y="138" width="758" height="405" rx="18" fill="#f3faf5" stroke="#158448" stroke-width="2" stroke-dasharray="10 7"/>
+<text x="816" y="170" font-family="Arial, sans-serif" font-size="23" font-weight="700" fill="#158448" text-anchor="start">Prepared generation</text>
+<text x="63" y="175" font-family="Arial, sans-serif" font-size="25" font-weight="700" fill="#123643" text-anchor="start">Authored Markdown</text>
+<rect x="64" y="203" width="616" height="151" rx="9" fill="#f6faf8" stroke="#dce8e6" stroke-width="2"/>
+<text x="81" y="233" font-family="Menlo, monospace" font-size="21" font-weight="700" fill="#123643" text-anchor="start">docs/index.md</text>
+<rect x="77" y="288" width="590" height="38" rx="5" fill="#e6f5eb" stroke="none" stroke-width="2"/>
+<text x="81" y="274" font-family="Menlo, monospace" font-size="19" font-weight="500" fill="#112e3a" text-anchor="start"># Overview</text>
+<text x="81" y="313" font-family="Menlo, monospace" font-size="16" font-weight="500" fill="#112e3a" text-anchor="start">See \ref{install}.</text>
+<rect x="64" y="375" width="616" height="118" rx="9" fill="#f6faf8" stroke="#dce8e6" stroke-width="2"/>
+<text x="81" y="406" font-family="Menlo, monospace" font-size="21" font-weight="700" fill="#123643" text-anchor="start">docs/setup.md</text>
+<rect x="77" y="426" width="590" height="38" rx="5" fill="#e6f5eb" stroke="none" stroke-width="2"/>
+<text x="81" y="451" font-family="Menlo, monospace" font-size="19" font-weight="500" fill="#112e3a" text-anchor="start"># Install</text>
+<rect x="820" y="203" width="713" height="151" rx="9" fill="#f6faf8" stroke="#dce8e6" stroke-width="2"/>
+<text x="837" y="233" font-family="Menlo, monospace" font-size="21" font-weight="700" fill="#123643" text-anchor="start">docs/index.md</text>
+<rect x="833" y="288" width="687" height="38" rx="5" fill="#e6f5eb" stroke="none" stroke-width="2"/>
+<text x="837" y="274" font-family="Menlo, monospace" font-size="19" font-weight="500" fill="#112e3a" text-anchor="start"># Overview {: #overview }</text>
+<text x="837" y="313" font-family="Menlo, monospace" font-size="16" font-weight="500" fill="#112e3a" text-anchor="start">See &lt;a class=&quot;prodockit-ref&quot; href=&quot;setup.md#install&quot;&gt;2 Install&lt;/a&gt;.</text>
+<rect x="820" y="375" width="713" height="118" rx="9" fill="#f6faf8" stroke="#dce8e6" stroke-width="2"/>
+<text x="837" y="406" font-family="Menlo, monospace" font-size="21" font-weight="700" fill="#123643" text-anchor="start">docs/setup.md</text>
+<rect x="833" y="426" width="687" height="38" rx="5" fill="#e6f5eb" stroke="none" stroke-width="2"/>
+<text x="837" y="451" font-family="Menlo, monospace" font-size="19" font-weight="500" fill="#112e3a" text-anchor="start"># Install {: #install }</text>
+<path d="M716 339H783" fill="none" stroke="#158448" stroke-width="4" stroke-linejoin="round" stroke-linecap="round" marker-end="url(#g)"/>
+<rect x="42" y="586" width="1514" height="114" rx="14" fill="#f1faf4" stroke="#158448" stroke-width="2"/>
+<g transform="translate(62 617)">
+<path d="M1 12H9V20H1Z M21 12H29V20H21Z M9 16H20 M16 12L20 16L16 20" fill="none" stroke="#158448" stroke-width="2.4" stroke-linejoin="round" stroke-linecap="round"/>
+</g>
+<text x="107" y="625" font-family="Arial, sans-serif" font-size="24" font-weight="700" fill="#123643" text-anchor="start">What the Prodockit Markdown preprocessor does</text>
+<text x="107" y="657" font-family="Arial, sans-serif" font-size="22" font-weight="500" fill="#4e666b" text-anchor="start">Finds Install in chapter 2, writes an explicit heading ID, and replaces the shorthand with its resolved link.</text>
+<text x="107" y="684" font-family="Arial, sans-serif" font-size="22" font-weight="500" fill="#4e666b" text-anchor="start">Zensical renders the link in the website HTML used by the PDF pipeline.</text>
+</svg>

@@ -47,6 +47,7 @@ other_page_shapes = [
   "macros.md",
   "update-dates.md",
   "stylesheets.md",
+  "devcons/portable-rendering.md",
   "about/changelog.md",
   "about/license.md",
 ]

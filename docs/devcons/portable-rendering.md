@@ -20,6 +20,8 @@ The black concentric mark identifies a Prodockit component. Zensical's orange lo
 
 ### Ordinary workflow
 
+\ref{fig-portable-ordinary-rendering} shows where Zensical invokes the extensions and where Prodockit reads the built site for PDF output.
+
 ![The pdk build or serve command calls Zensical, whose Markdown renderer invokes the Prodockit Markdown extensions. The extensions use an undocumented Zensical API to obtain the current source page path for cross-references and numbering. The PDF pipeline reads the website HTML.](../assets/diagrams/portable-ordinary-rendering.png){ .documentation-diagram }
 /// figure-caption
     attrs: {id: fig-portable-ordinary-rendering}
@@ -30,6 +32,8 @@ The ordinary build, preview and PDF workflow
 Run `pdk build --clean --strict` before `pdk pdf`, or use `pdk serve` for a live website preview. `pdk build` and `pdk serve` call Zensical, whose Markdown renderer invokes the configured Prodockit extensions as it renders each page. The PDF command reads the completed site from the configured site directory.
 
 ### Opt-in portable workflow
+
+\ref{fig-portable-opt-in-rendering} shows the Prodockit Markdown preprocessor running before the Zensical build and passing captured inputs directly to the PDF pipeline.
 
 ![The Prodockit build outline encloses the Markdown preprocessor and Zensical. The preprocessor resolves cross-references and numbering, then Prodockit calls Zensical through its public CLI as an external renderer. Solid and dashed arrows show the website HTML and the captured inputs that reach the PDF pipeline.](../assets/diagrams/portable-opt-in-rendering.png){ .documentation-diagram }
 /// figure-caption
@@ -57,7 +61,7 @@ Run `pdk -p serve` for preview. The supervisor watches the original files and pr
 
 ## Portable rendering in detail {: #how-the-prodockit-markdown-preprocessor-works }
 
-The detailed diagram expands the same three stages. The numbers and labels below match the boxes in the diagram.
+\ref{fig-portable-rendering-architecture} expands the same three stages. The numbers and labels below match the boxes in the diagram.
 
 ![Prodockit captures the project, resolves cross-page semantics, and writes a prepared generation. Zensical builds the candidate. Validation records a receipt before the website is used for preview or PDF rendering. On a failed preview update the previous generation remains available.](../assets/diagrams/portable-rendering-architecture.png){ .documentation-diagram }
 /// figure-caption
@@ -92,7 +96,7 @@ With `pdk -p serve`, the preview supervisor watches the authored project and tri
 
 ### What changes in the prepared Markdown
 
-The example shows **1b Compile source** within **1 Prodockit Markdown preprocessor**. Here, `setup.md` is the second numbered chapter in the navigation. The preprocessor records the heading's page, ID and chapter number, then writes an explicit `#install` ID and turns `\ref{install}` into a link labelled `2 Install`. In **2a Render the prepared site**, Zensical renders the prepared Markdown and turns `setup.md#install` into the website URL `setup/#install`. In **3b Render the PDF**, the PDF pipeline reads the resolved link from the website HTML.
+\ref{fig-portable-markdown-transformation} shows **1b Compile source** within **1 Prodockit Markdown preprocessor**. Here, `setup.md` is the second numbered chapter in the navigation. The preprocessor records the heading's page, ID and chapter number, then writes an explicit `#install` ID and turns `\ref{install}` into a link labelled `2 Install`. In **2a Render the prepared site**, Zensical renders the prepared Markdown and turns `setup.md#install` into the website URL `setup/#install`. In **3b Render the PDF**, the PDF pipeline reads the resolved link from the website HTML.
 
 ![Before preparation, index.md refers to Install with a ref command and setup.md contains a plain Install heading. After preparation, both headings have explicit IDs and the reference is an HTML link to setup.md#install labelled 2 Install.](../assets/diagrams/portable-markdown-transformation.png){ .documentation-diagram }
 /// figure-caption
@@ -111,11 +115,18 @@ The measurements compare ordinary and portable website builds from the same sour
 
 The run used an eight-core Apple M3 with 24 GB of RAM, macOS 26.6.2, Python 3.14.8, Zensical 0.1.3 and Pandoc 3.10.1. Source revisions were `3a964b0` for Extensions, `b4e8bf6` for User Guide and `e5f09f8` for Template. The wheel included the image-hotspot block-boundary fix. Runtime preparation, dependency installation and PDF generation were outside the measured command.
 
+\ref{tab-portable-build-resources} compares clean build times, memory and retained files for each site.
+
 | Site | Elapsed time (s) | CPU time (s) | Peak resident memory (MiB) | Retained build files (MiB) | Website payload (MiB) |
 | --- | ---: | ---: | ---: | ---: | ---: |
 | Extensions | 14.28 → 24.11 | 7.30 → 14.61 | 122.4 → 299.0 | 30.0 → 56.6 | 20.1 in both |
 | User Guide | 4.44 → 7.53 | 1.83 → 3.20 | 96.5 → 256.8 | 10.7 → 25.5 | 8.9 in both |
 | Template | 5.47 → 10.90 | 2.03 → 2.60 | 119.9 → 247.0 | 7.8 → 17.5 | 5.9 in both |
+/// table-caption | <
+    attrs: {id: tab-portable-build-resources}
+
+Ordinary and portable website build resource use
+///
 
 The arrows read ordinary → portable. macOS `/usr/bin/time -l` reported elapsed time, user and system CPU time, and maximum resident set size. Disk figures sum logical file sizes. Ordinarily that is the website and its renderer cache. For portable mode it is one complete generation, including the website, prepared Markdown, captured inputs, renderer cache and manifest. Both figures exclude shared runtime caches. Retaining multiple portable generations increases disk use.
 
@@ -123,11 +134,18 @@ Portable builds took about 1.7 to 2.0 times as long in these measurements. The p
 
 ## Additional risks and controls
 
+\ref{tab-portable-rendering-risks} lists the failure modes introduced by source preparation and the controls that limit their effects.
+
 | Area | Risk added by the preprocessor | Control and remaining exposure |
 | --- | --- | --- |
 | Stability | The preprocessor and Zensical can interpret the same Markdown differently, particularly inside nested blocks, macros and plugin-generated content. Changes can affect link labels, numbering, search text and PDF pagination. | Prodockit refuses unsupported constructs and validates anchors and resolved links in the built site. Compare HTML, search and PDF output on the extensions, User Guide and Template projects. Coverage remains bounded by the specimens and real projects tested. |
 | Resilience | An interrupted build can leave a workspace lock or old generations. A rapid edit or a change to a dependency can invalidate a prepared site or PDF request. | Candidate directories and fingerprints keep incomplete or stale output from becoming current. Preview can retain or restart the last working server. A failed restart can still interrupt preview, and abandoned generations use disk space. |
 | Maintainability | Contributors now support two build paths, source maps, generation metadata and a list of qualified Markdown features. A dependency update can require changes in either adapter. | Both paths share numbering, link and PDF logic. Keep transformations confined to the page-context features that need them. Use the standard regression suite, rendering catalogue, installed-wheel checks and cross-project comparisons before broadening support or changing runtime pins. |
 | Publication | CI can publish from the wrong directory or pair a PDF with a different build if it reuses a path from an earlier run. | Use the site path and manifest printed by the same build, retain generation provenance in CI and verify the published artefact. The build receipt checks consistency within the selected generation. |
+/// table-caption | <
+    attrs: {id: tab-portable-rendering-risks}
+
+Portable rendering risks and controls
+///
 
 See [Zensical coupling](zensical-coupling.md#coupling-portable-semantics) for the supported preparation boundaries and [PDF pipeline and API](pdf-internals.md) for the shared PDF implementation.

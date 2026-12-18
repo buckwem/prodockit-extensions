@@ -6,6 +6,7 @@
 from __future__ import annotations
 
 import re
+import xml.etree.ElementTree as ET
 from pathlib import Path
 
 from prodockit.template_sync import read_config
@@ -99,7 +100,7 @@ def test_adoption_guide_is_for_zensical_projects() -> None:
     assert "zensical build -f zensical.yaml --clean --strict" in guide
 
 
-def test_documentation_flow_diagrams_have_editable_drawio_sources() -> None:
+def test_documentation_flow_diagrams_have_editable_sources() -> None:
     diagram_dir = ROOT / "tools" / "documentation-diagrams"
 
     for image in (ROOT / "docs" / "assets" / "diagrams").glob("*.png"):
@@ -108,6 +109,14 @@ def test_documentation_flow_diagrams_have_editable_drawio_sources() -> None:
             "19.1-website-and-pdf-example.png",
         }:
             continue
+        vector_source = diagram_dir / f"{image.stem}.svg"
+        if vector_source.is_file():
+            root = ET.parse(vector_source).getroot()
+            assert root.tag == "{http://www.w3.org/2000/svg}svg", vector_source
+            assert root.find(".//{*}text") is not None, vector_source
+            assert root.find(".//{*}path[@marker-end]") is not None, vector_source
+            continue
+
         source = diagram_dir / f"{image.stem}.drawio"
         contents = source.read_text(encoding="utf-8")
         assert "<mxGraphModel" in contents, source
@@ -135,6 +144,12 @@ def test_documentation_flow_diagrams_are_committed_raster_images() -> None:
             "32.3-bibliography-pipeline.png",
         ),
         "docs/devcons/pdf-internals.md": ("33.1-pdf-pipeline.png",),
+        "docs/devcons/portable-rendering.md": (
+            "portable-ordinary-rendering.png",
+            "portable-opt-in-rendering.png",
+            "portable-rendering-architecture.png",
+            "portable-markdown-transformation.png",
+        ),
         "docs/devcons/pinning-drift.md": ("28.1-version-pinning-drift.png",),
         "docs/devcons/releasing.md": (
             "29.1-release-workflow.png",
@@ -156,8 +171,8 @@ def test_documentation_flow_diagrams_are_committed_raster_images() -> None:
         guide = (ROOT / relative_path).read_text(encoding="utf-8")
         for image_name in image_names:
             assert image_name in guide, f"{relative_path} does not use {image_name}"
-            semantic_name = image_name.split("-", 1)[1]
-            caption_id = f"attrs: {{id: fig-{Path(semantic_name).stem}}}"
+            semantic_name = re.sub(r"^\d+\.\d+-", "", Path(image_name).stem)
+            caption_id = f"attrs: {{id: fig-{semantic_name}}}"
             assert caption_id in guide, (
                 f"{relative_path} does not caption {image_name} with {caption_id}"
             )
