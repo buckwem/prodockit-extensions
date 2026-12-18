@@ -61,7 +61,13 @@ FONTCONFIG = """<?xml version="1.0"?>
 """
 
 
-def build(library_dir: Path, fonts_dir: Path, inventory_path: Path, destination: Path) -> None:
+def build(
+    library_dir: Path,
+    fonts_dir: Path,
+    inventory_path: Path,
+    destination: Path,
+    analysis_dir: Path | None = None,
+) -> None:
     system = platform.system()
     libraries = [library_dir / name for name in LIBRARIES[system]]
     # WeasyPrint uses fontTools when HarfBuzz Subset is unavailable.
@@ -108,6 +114,11 @@ def build(library_dir: Path, fonts_dir: Path, inventory_path: Path, destination:
         environment[library_variable] = str(library_dir)
         subprocess.run([*command, str(entry)], cwd=work, env=environment, check=True)
 
+        if analysis_dir is not None:
+            analysis_dir.mkdir()
+            for name in ("COLLECT-00.toc", "PYZ-00.toc"):
+                shutil.copyfile(work / "build" / "renderer" / name, analysis_dir / name)
+
         bundle = work / "dist" / "renderer"
         shutil.copytree(fonts_dir, bundle / "fonts", ignore=shutil.ignore_patterns("._*"))
         shutil.copyfile(inventory_path, bundle / "inventory.json")
@@ -130,6 +141,7 @@ def main() -> None:
     parser.add_argument("--library-dir", type=Path, required=True)
     parser.add_argument("--fonts-dir", type=Path, required=True)
     parser.add_argument("--inventory", type=Path, required=True)
+    parser.add_argument("--analysis-dir", type=Path)
     parser.add_argument("archive", type=Path)
     args = parser.parse_args()
     if platform.system() not in LIBRARIES:
@@ -139,6 +151,7 @@ def main() -> None:
         args.fonts_dir.resolve(),
         args.inventory.resolve(),
         args.archive.resolve(),
+        args.analysis_dir,
     )
 
 

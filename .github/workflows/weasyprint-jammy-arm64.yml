@@ -1,7 +1,7 @@
 # Copyright (c) 2026 Mark Buckwell and contributors
 # SPDX-License-Identifier: MIT
 
-name: Standalone WeasyPrint Ubuntu 22.04 ARM64 prototype
+name: Standalone WeasyPrint platform prototypes
 
 on:
   push:
@@ -17,8 +17,14 @@ concurrency:
 
 jobs:
   build:
-    name: Build and audit the Jammy ARM64 renderer
-    runs-on: ubuntu-22.04-arm
+    name: Build and audit the Jammy ${{ matrix.arch }} renderer
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - {arch: arm64, dpkg: arm64, runner: ubuntu-22.04-arm}
+          - {arch: x86_64, dpkg: amd64, runner: ubuntu-22.04}
+    runs-on: ${{ matrix.runner }}
     container: ubuntu:22.04
     timeout-minutes: 20
     steps:
@@ -32,7 +38,7 @@ jobs:
       - name: Build and audit the prototype
         id: bundle
         run: |
-          test "$(dpkg --print-architecture)" = arm64
+          test "$(dpkg --print-architecture)" = "${{ matrix.dpkg }}"
           test "$(getconf GNU_LIBC_VERSION)" = 'glibc 2.35'
           source="$GITHUB_WORKSPACE"
           work="$RUNNER_TEMP/weasyprint-jammy"
@@ -57,7 +63,7 @@ jobs:
             --library-dir libs --fonts-dir weasyprint/fonts --inventory inventory-placeholder.json draft.tar.gz
           tar -xzf draft.tar.gz -C unpacked
           venv/bin/python "$source/tools/audit_linux_weasyprint.py" unpacked/weasyprint evidence/elf-glibc.json
-          name=weasyprint-70.0-linux-arm64-glibc-2.35.tar.gz
+          name=weasyprint-70.0-linux-${{ matrix.arch }}-glibc-2.35.tar.gz
           tar -czf "evidence/$name" -C unpacked weasyprint
           cp unpacked/weasyprint/inventory.json evidence/inventory.json
           (
@@ -67,15 +73,21 @@ jobs:
           echo "path=$work/evidence" >> "$GITHUB_OUTPUT"
       - uses: actions/upload-artifact@v4
         with:
-          name: weasyprint-jammy-arm64-candidate
+          name: weasyprint-jammy-${{ matrix.arch }}-candidate
           path: ${{ steps.bundle.outputs.path }}
           if-no-files-found: error
           retention-days: 7
 
   qualify:
-    name: Full maths PDF and inventories without host requirements
+    name: Full maths PDF and inventories on Jammy ${{ matrix.arch }}
     needs: build
-    runs-on: ubuntu-22.04-arm
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - {arch: arm64, dpkg: arm64, runner: ubuntu-22.04-arm}
+          - {arch: x86_64, dpkg: amd64, runner: ubuntu-22.04}
+    runs-on: ${{ matrix.runner }}
     container: ubuntu:22.04
     timeout-minutes: 20
     steps:
@@ -89,41 +101,108 @@ jobs:
           python-version-file: .python-version
       - uses: actions/download-artifact@v4
         with:
-          name: weasyprint-jammy-arm64-candidate
+          name: weasyprint-jammy-${{ matrix.arch }}-candidate
           path: candidate
       - name: Qualify with a fresh wheel and cache as an unprivileged user
         id: qualify
         run: |
-          test "$(dpkg --print-architecture)" = arm64
+          test "$(dpkg --print-architecture)" = "${{ matrix.dpkg }}"
           test "$(getconf GNU_LIBC_VERSION)" = 'glibc 2.35'
           (cd candidate && sha256sum --check SHA256SUMS)
           work="$RUNNER_TEMP/weasyprint-jammy-qualification"
           useradd --create-home pdfcheck
-          install -d -o pdfcheck -g pdfcheck "$work" "$work/evidence" "$work/bin"
-          base_python=$(command -v python)
-          runuser -u pdfcheck -- /bin/sh -eu -c '
-            cd "$1"
-            "$2" -m venv venv
-            export PATH="$PWD/bin:$PWD/venv/bin:/usr/bin:/bin"
-            export PDK_WEASYPRINT_CANDIDATE="$3/candidate/weasyprint-70.0-linux-arm64-glibc-2.35.tar.gz"
-            python -m pip wheel --no-deps --wheel-dir wheel "$3"
-            python -m pip install wheel/*.whl pypdf
-            python "$3/tools/qualify_weasyprint_candidate.py" --install-candidate-manifest
-            printf "#!/bin/sh\nexec \"%s\" \"%s\" \"\$@\"\n" \
-              "$PWD/venv/bin/python" "$3/tools/qualify_weasyprint_candidate.py" > bin/pdk
-            chmod +x bin/pdk
-            ! command -v sudo
-            python "$3/tools/qualify_standalone_weasyprint.py" --multi-page project
-            cp project/docs/site_documentation.pdf project/qualification.cdx.json \
-              project/qualification-licences.tsv project/formulae/*.svg evidence/
-            uname -m > evidence/platform.txt
-            getconf GNU_LIBC_VERSION >> evidence/platform.txt
-            id >> evidence/platform.txt
-          ' sh "$work" "$base_python" "$GITHUB_WORKSPACE"
+          install -d -o pdfcheck -g pdfcheck "$work"
+          runuser -u pdfcheck -- /bin/sh "$GITHUB_WORKSPACE/tools/qualify_weasyprint_ci.sh" \
+            "$work" "$(command -v python)" "$GITHUB_WORKSPACE" \
+            "$GITHUB_WORKSPACE/candidate/weasyprint-70.0-linux-${{ matrix.arch }}-glibc-2.35.tar.gz"
           echo "path=$work/evidence" >> "$GITHUB_OUTPUT"
       - uses: actions/upload-artifact@v4
         with:
-          name: weasyprint-jammy-arm64-qualification
+          name: weasyprint-jammy-${{ matrix.arch }}-qualification
+          path: ${{ steps.qualify.outputs.path }}
+          if-no-files-found: error
+          retention-days: 7
+
+  build-macos:
+    name: Build and audit the macOS 15 ARM64 renderer
+    runs-on: macos-15
+    timeout-minutes: 25
+    env:
+      HOMEBREW_NO_AUTO_UPDATE: 1
+      MACOSX_DEPLOYMENT_TARGET: "15.0"
+    steps:
+      - uses: actions/checkout@v5
+      - name: Install the Sequoia build toolchain
+        run: brew install pango python@3.14 pkgconf jpeg-turbo libtiff webp little-cms2 openjpeg
+      - name: Build and audit the prototype
+        id: bundle
+        run: |
+          test "$(uname -m)" = arm64
+          test "$(sw_vers -productVersion | cut -d. -f1)" = 15
+          source="$GITHUB_WORKSPACE"
+          work="$RUNNER_TEMP/weasyprint-sequoia"
+          mkdir -p "$work/evidence" "$work/unpacked" "$work/source-notices/glib"
+          cd "$work"
+          brew fetch --build-from-source glib
+          tar -xf "$(brew --cache --build-from-source glib)" -C source-notices/glib --strip-components 1
+          "$(brew --prefix python@3.14)/bin/python3.14" -m venv venv
+          venv/bin/python -m pip install --no-binary=pillow 'weasyprint==70.0' 'pyinstaller==6.22.3'
+          venv/bin/python -m pip freeze > evidence/build-python-requirements.txt
+          curl -fsSL --retry 3 -o current-arm64.tar.gz \
+            https://github.com/buckwem/prodockit-extensions/releases/download/prodockit-v0.82.0/weasyprint-70.0-macos-arm64.tar.gz
+          echo '1e72b3de7a57e72b799099fe35d0268acc363820411aa7c7bd8d8eba3e655a42  current-arm64.tar.gz' |
+            shasum -a 256 --check
+          tar -xzf current-arm64.tar.gz weasyprint/fonts
+          printf '[{}]\n' > inventory-placeholder.json
+          venv/bin/python "$source/tools/build_standalone_weasyprint.py" \
+            --library-dir "$(brew --prefix)/lib" --fonts-dir weasyprint/fonts \
+            --inventory inventory-placeholder.json --analysis-dir analysis draft.tar.gz
+          tar -xzf draft.tar.gz -C unpacked
+          venv/bin/python "$source/tools/audit_macos_weasyprint.py" \
+            unpacked/weasyprint analysis source-notices evidence/macho-minimum-macos.json
+          name=weasyprint-70.0-macos-15-arm64.tar.gz
+          COPYFILE_DISABLE=1 tar -czf "evidence/$name" -C unpacked weasyprint
+          cp unpacked/weasyprint/inventory.json evidence/inventory.json
+          (
+            cd evidence
+            shasum -a 256 "$name" > SHA256SUMS
+          )
+          echo "path=$work/evidence" >> "$GITHUB_OUTPUT"
+      - uses: actions/upload-artifact@v4
+        with:
+          name: weasyprint-sequoia-arm64-candidate
+          path: ${{ steps.bundle.outputs.path }}
+          if-no-files-found: error
+          retention-days: 7
+
+  qualify-macos:
+    name: Full maths PDF and inventories on macOS 15 ARM64
+    needs: build-macos
+    runs-on: macos-15
+    timeout-minutes: 20
+    steps:
+      - uses: actions/checkout@v5
+      - uses: actions/setup-python@v5
+        with:
+          python-version-file: .python-version
+      - uses: actions/download-artifact@v4
+        with:
+          name: weasyprint-sequoia-arm64-candidate
+          path: candidate
+      - name: Qualify with a fresh wheel and cache as an unprivileged user
+        id: qualify
+        run: |
+          test "$(uname -m)" = arm64
+          test "$(sw_vers -productVersion | cut -d. -f1)" = 15
+          (cd candidate && shasum -a 256 --check SHA256SUMS)
+          work="$RUNNER_TEMP/weasyprint-sequoia-qualification"
+          mkdir -p "$work"
+          /bin/sh tools/qualify_weasyprint_ci.sh "$work" "$(command -v python)" "$GITHUB_WORKSPACE" \
+            "$GITHUB_WORKSPACE/candidate/weasyprint-70.0-macos-15-arm64.tar.gz"
+          echo "path=$work/evidence" >> "$GITHUB_OUTPUT"
+      - uses: actions/upload-artifact@v4
+        with:
+          name: weasyprint-sequoia-arm64-qualification
           path: ${{ steps.qualify.outputs.path }}
           if-no-files-found: error
           retention-days: 7
