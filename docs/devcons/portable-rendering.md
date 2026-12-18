@@ -29,14 +29,14 @@ Run `pdk build --clean --strict` before `pdk pdf`, or use `pdk serve` for a live
 
 ### Opt-in portable workflow
 
-![The Prodockit Markdown preprocessor resolves cross-references and numbering. Prodockit calls Zensical through its public CLI as an external renderer. Solid and dashed arrows show the website HTML and the captured inputs that reach the PDF pipeline.](../assets/diagrams/portable-opt-in-rendering.png){ .documentation-diagram }
+![The Prodockit build outline encloses the Markdown preprocessor and Zensical. The preprocessor resolves cross-references and numbering, then Prodockit calls Zensical through its public CLI as an external renderer. Solid and dashed arrows show the website HTML and the captured inputs that reach the PDF pipeline.](../assets/diagrams/portable-opt-in-rendering.png){ .documentation-diagram }
 /// figure-caption
     attrs: {id: fig-portable-opt-in-rendering}
 
 The portable build, preview and PDF workflow
 ///
 
-The dotted boxes show where Prodockit runs. In ordinary mode, Zensical invokes the Prodockit Markdown extensions as it renders each page. In portable mode, **1 Prodockit Markdown preprocessor** resolves cross-references and numbering and writes the prepared generation. Prodockit then calls **2 Zensical** through its public CLI as an external renderer. Zensical builds the website from the prepared Markdown.
+In ordinary mode, the dotted outline sits inside Zensical, which invokes the Prodockit Markdown extensions as it renders each page. In portable mode, the dotted outline groups the build steps Prodockit orchestrates. **1 Prodockit Markdown preprocessor** resolves cross-references and numbering and writes the prepared generation. Prodockit then calls **2 Zensical** through its public CLI as an external renderer. Zensical builds the website from the prepared Markdown.
 
 **3 Prodockit PDF** takes two inputs. The solid arrow carries the completed website HTML from Zensical. The dashed arrow shows the separate file hand-off from step 1. The PDF command reads the manifest to select the generation, verifies the post-build receipt, and uses the captured project configuration, page front matter and assets. The resolved cross-reference links and labels arrive in the website HTML.
 
