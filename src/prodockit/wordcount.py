@@ -10,6 +10,13 @@ from __future__ import annotations
 
 import re
 
+_HTML_TAG = re.compile(
+    r"</[A-Za-z][\w:.-]*\s*>"
+    r"|<[A-Za-z][\w:.-]*"
+    r"""(?:\s+[A-Za-z_:][\w:.-]*(?:\s*=\s*(?:"[^"]*"|'[^']*'|[^\s"'=<>`]+))?)*"""
+    r"\s*/?>"
+)
+
 
 def count_words(text: str) -> int:
     """Rough prose word count for a single piece of markdown source text
@@ -24,10 +31,10 @@ def count_words(text: str) -> int:
     text = re.sub(r"```.*?```", " ", text, flags=re.DOTALL)
     text = re.sub(r"~~~.*?~~~", " ", text, flags=re.DOTALL)
     text = re.sub(r"`[^`]*`", " ", text)
-    text = re.sub(r"<[^>]+>", " ", text)
+    text = _HTML_TAG.sub(" ", text)
     text = re.sub(r"!\[[^\]]*\]\([^)]*\)", " ", text)
     text = re.sub(r"\[([^\]]*)\]\([^)]*\)", r"\1", text)
-    text = re.sub(r"[#*_~>|]", " ", text)
+    text = re.sub(r"[#*_~<>|]", " ", text)
     return len(text.split())
 
 
