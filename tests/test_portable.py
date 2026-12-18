@@ -23,6 +23,7 @@ from bs4 import BeautifulSoup
 from click.testing import CliRunner
 from PIL import Image
 
+import prodockit
 from prodockit.cli import main
 from prodockit.portable import PortableError
 from prodockit.portable.compiler import scan
@@ -32,8 +33,8 @@ from prodockit.portable.project import Prepared, build, prepare, validate
 
 @pytest.fixture
 def portable_project(tmp_path: Path, monkeypatch: pytest.MonkeyPatch) -> Path:
-    source = Path(__file__).resolve().parents[1] / "src"
-    monkeypatch.setenv("PYTHONPATH", str(source))
+    package_root = Path(prodockit.__file__).resolve().parents[1]
+    monkeypatch.setenv("PYTHONPATH", str(package_root))
     config = tmp_path / "zensical.toml"
     config.write_text(
         """[project]
@@ -2993,20 +2994,65 @@ def test_preview_rebuilds_when_only_the_bibliography_changes(
     assert source.read_bytes() == original
 
 
-@pytest.mark.skipif(
-    os.name == "nt",
-    reason="POSIX SIGINT acceptance; Windows lifecycle needs separate qualification",
-)
+def _interrupt_live_preview(process: subprocess.Popen) -> None:
+    try:
+        if process.poll() is not None:
+            return
+        if os.name == "nt":
+            # Ctrl+C is delivered to an entire console on Windows. Attach a
+            # helper to this preview's private console so only the test's
+            # Prodockit and Zensical processes receive the event.
+            subprocess.run(
+                [
+                    sys.executable,
+                    "-c",
+                    """
+import ctypes
+import sys
+
+console = ctypes.WinDLL("kernel32", use_last_error=True)
+console.FreeConsole()
+if not console.AttachConsole(int(sys.argv[1])):
+    raise ctypes.WinError(ctypes.get_last_error())
+if not console.SetConsoleCtrlHandler(None, True):
+    raise ctypes.WinError(ctypes.get_last_error())
+if not console.GenerateConsoleCtrlEvent(0, 0):
+    raise ctypes.WinError(ctypes.get_last_error())
+""",
+                    str(process.pid),
+                ],
+                check=True,
+                timeout=10,
+            )
+        else:
+            process.send_signal(signal.SIGINT)
+        process.wait(timeout=10)
+    finally:
+        if process.poll() is None:
+            if os.name == "nt":
+                subprocess.run(
+                    ["taskkill", "/PID", str(process.pid), "/T", "/F"],
+                    check=False,
+                    capture_output=True,
+                    timeout=10,
+                )
+            else:
+                process.kill()
+            process.wait(timeout=10)
+
+
 def test_live_preview_rebuild_recovery_and_switching(portable_project: Path) -> None:
     root = portable_project.parent
     with socket.socket() as available:
         available.bind(("127.0.0.1", 0))
         port = available.getsockname()[1]
     address = f"127.0.0.1:{port}"
+    opener = urllib.request.build_opener(urllib.request.ProxyHandler({}))
+    creationflags = getattr(subprocess, "CREATE_NEW_CONSOLE", 0)
 
     def fetch() -> str:
         try:
-            with urllib.request.urlopen(f"http://{address}/", timeout=0.5) as response:
+            with opener.open(f"http://{address}/", timeout=0.5) as response:
                 soup = BeautifulSoup(response.read(), "html.parser")
             link = soup.select_one("a.prodockit-ref")
             return link.get_text() if link is not None else ""
@@ -3033,7 +3079,7 @@ def test_live_preview_rebuild_recovery_and_switching(portable_project: Path) -> 
 
     def status(path: str) -> int:
         try:
-            with urllib.request.urlopen(f"http://{address}/{path}", timeout=2) as response:
+            with opener.open(f"http://{address}/{path}", timeout=2) as response:
                 return response.status
         except urllib.error.HTTPError as error:
             return error.code
@@ -3055,6 +3101,7 @@ def test_live_preview_rebuild_recovery_and_switching(portable_project: Path) -> 
             ],
             stdout=output,
             stderr=subprocess.STDOUT,
+            creationflags=creationflags,
         )
         try:
             await_value("1.1 Installation", process, log)
@@ -3098,8 +3145,7 @@ def test_live_preview_rebuild_recovery_and_switching(portable_project: Path) -> 
             await_value("Home", process, log)
             assert status("guide/renamed/") == 404
         finally:
-            process.send_signal(signal.SIGINT)
-            process.wait(timeout=10)
+            _interrupt_live_preview(process)
         assert process.returncode == 0, log.read_text()
     assert not (root / ".pdk/portable/lock").exists()
     # The same original project can immediately be served through the other path.
@@ -3117,10 +3163,12 @@ def test_live_preview_rebuild_recovery_and_switching(portable_project: Path) -> 
             ],
             stdout=output,
             stderr=subprocess.STDOUT,
+            creationflags=creationflags,
         )
         try:
             await_value("Home", process, log)
         finally:
-            process.send_signal(signal.SIGINT)
-            process.wait(timeout=10)
+            _interrupt_live_preview(process)
         assert process.returncode == 0, log.read_text()
+    with pytest.raises(OSError), socket.create_connection(("127.0.0.1", port), timeout=0.5):
+        pytest.fail("The ordinary preview is still listening after shutdown")
