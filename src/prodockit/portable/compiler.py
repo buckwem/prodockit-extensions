@@ -343,11 +343,12 @@ def scan(
     if step_blocks.EXTENSION in extensions:
         step_blocks.qualify_steps(tokens, lambda line: _location(page, offsets[line]))
     release_spans = macros.release_tag_spans(body) if macros.EXTENSION in extensions else {}
+    cover_spans = macros.cover_spans(body) if macros.EXTENSION in extensions else {}
     macro_calls = {
         body_start + offset: name
         for offset, name in macros.styling_calls(
             body, lambda offset: _location(page, body_start + offset),
-            release_spans=release_spans,
+            native_spans=release_spans.keys() | cover_spans.keys(),
         ).items()
     } if macros.EXTENSION in extensions else {}
     if macro_calls and meta.get("render_macros") is False:
@@ -458,6 +459,27 @@ def scan(
             raise _error(page, start, "use a closed fence for affected syntax in nested code")
         elif token.type == "html_block":
             token_content = token.content
+            for begin, (finish, field_name, in_href) in tuple(cover_spans.items()):
+                offset = body_start + begin
+                if not start <= offset < body_start + finish <= end:
+                    continue
+                if meta.get("render_macros") is False or meta.get("include_yaml"):
+                    raise _error(
+                        page, offset, "portable cover fields require captured macro values",
+                    )
+                if field_name == "config.site_name":
+                    value = macro_context.site_name if "config" not in meta else None
+                else:
+                    value = meta.get(field_name, macro_context.cover_variables.get(field_name))
+                if not isinstance(value, str) or any(c in value for c in "<>\r\n") or (
+                    in_href and body[finish] in value
+                ):
+                    raise _error(
+                        page, offset, f"{field_name} must be plain text in a portable cover",
+                    )
+                # The native macro renderer still owns the interpolation and escaping.
+                token_content = token_content.replace(body[begin:finish], "", 1)
+                del cover_spans[begin]
             for begin, finish in tuple(release_spans.items()):
                 if not start <= body_start + begin < body_start + finish <= end:
                     continue
@@ -597,6 +619,8 @@ def scan(
         raise _error(
             page, body_start + min(release_spans), "put git.short_tag in an HTML paragraph"
         )
+    if cover_spans:
+        raise _error(page, body_start + min(cover_spans), "put cover fields in an HTML paragraph")
     if macro_calls:
         raise _error(page, min(macro_calls), "put portable styling calls in a top-level paragraph")
     return page
@@ -788,13 +812,14 @@ def compile_pages(
     pandoc: Path | None = None,
     git_short_tag: str | None = None,
     branding_variables: dict[str, Any] | None = None,
+    cover: Mapping[str, str] | None = None,
 ) -> tuple[dict[str, str], dict[str, Any], set[Path]]:
     """Compile the supported slice with explicit ownership and two passes."""
     extensions = source_extensions(config)
     caption_options = config.markdown_extensions.get(CAPTION_EXTENSION)
     macro_context = macros.ConditionalContext.from_config(
         config.project, config.markdown_extensions, git_short_tag=git_short_tag,
-        branding_variables=branding_variables,
+        branding_variables=branding_variables, cover=cover,
     )
     pages = {
         source: scan(

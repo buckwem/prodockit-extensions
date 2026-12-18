@@ -2355,6 +2355,61 @@ Current    {%- if variant == "preview" %} preview{% else %} stable{% endif %}.
     assert switched.exit_code == 0, switched.output
 
 
+def test_portable_cover_macros_use_authored_checkout_and_invalidate_output(
+    portable_project: Path,
+) -> None:
+    root = portable_project.parent
+    _configure_portable_macros(portable_project)
+    subprocess.run(["git", "init", "-q"], cwd=root, check=True)
+    url = "https://example.test/author/project"
+    subprocess.run(["git", "remote", "add", "origin", f"{url}.git"], cwd=root, check=True)
+    stamp = root / ".prodockit-template"
+    stamp.write_text('revision = "fixture"\napplied_release = "1.2.3"\n', encoding="utf-8")
+    source = root / "docs/index.md"
+    cover = source.read_text(encoding="utf-8") + (
+        "\n<p>{{ config.site_name }}</p>\n\n"
+        "<p>Word count: {{ pdk_word_count }}</p>\n\n"
+        "{% if pdk_applied_release or pdk_repo_url %}\n"
+        "<p>{% if pdk_applied_release %}Release: {{ pdk_applied_release }}{% endif %}"
+        "{% if pdk_applied_release and pdk_repo_url %}<br>{% endif %}"
+        '{% if pdk_repo_url %}Repo: <a href="{{ pdk_repo_url }}">{{ pdk_repo_url }}</a>{% endif %}</p>\n'
+        "{% endif %}\n"
+    )
+    source.write_text(cover, encoding="utf-8")
+    excluded = root / "docs/references.md"
+    excluded.write_text(
+        "---\nexclude_from_word_count: true\n---\n\n# References {: .unnumbered }\n\nIgnored words.\n",
+        encoding="utf-8",
+    )
+    args = ["build", "--clean", "--strict", "-f", str(portable_project)]
+    runner = CliRunner()
+    ordinary = runner.invoke(main, args)
+    assert ordinary.exit_code == 0, ordinary.output
+    prepared = build(str(portable_project))
+    ordinary_article = _article(root / "site/index.html").select_one("article")
+    article = _article(prepared.site / "index.html").select_one("article")
+    assert article == ordinary_article
+    assert article is not None
+    assert "Release: 1.2.3" in article.get_text()
+    assert article.select_one(f'a[href="{url}"]') is not None
+    assert source.read_text(encoding="utf-8") == cover
+    validate(prepared, require_receipt=True)
+
+    stamp.write_text('revision = "fixture"\napplied_release = "1.2.4"\n', encoding="utf-8")
+    with pytest.raises(PortableError, match="stale"):
+        validate(prepared)
+    updated = build(str(portable_project))
+    assert "Release: 1.2.4" in _article(updated.site / "index.html").get_text()
+    subprocess.run(["git", "remote", "remove", "origin"], cwd=root, check=True)
+    with pytest.raises(PortableError, match="stale"):
+        validate(updated)
+    switched = runner.invoke(main, args)
+    assert switched.exit_code == 0, switched.output
+    ordinary_article = _article(root / "site/index.html").select_one("article")
+    rebuilt = build(str(portable_project))
+    assert _article(rebuilt.site / "index.html").select_one("article") == ordinary_article
+
+
 def test_portable_git_short_tag_matches_native_and_invalidates_output(portable_project: Path) -> None:
     root = portable_project.parent
     _configure_portable_macros(portable_project)

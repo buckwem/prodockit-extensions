@@ -47,6 +47,7 @@ from prodockit.portable.inputs import (
     SNIPPETS_DIRECTORY,
     InputSnapshot,
     MaterializedInputs,
+    SnapshotIdentity,
     digest,
 )
 from prodockit.portable.manifest import (
@@ -230,11 +231,13 @@ def capture_inputs(config_file: Path) -> InputSnapshot:
         )
     _capture_tree(config.docs_dir, files)
     branding = None
+    repo_url = None
     if SETTINGS in config.extra:
         if macro_module is None:
             raise PortableError(f"{SETTINGS} requires the standard Prodockit macro module")
         try:
-            branding = resolve_branding(config.project, _get_repo_url(cwd=config.root))
+            repo_url = _get_repo_url(cwd=config.root)
+            branding = resolve_branding(config.project, repo_url)
         except ValueError as error:
             raise PortableError(str(error)) from error
         if branding is not None:
@@ -262,9 +265,10 @@ def capture_inputs(config_file: Path) -> InputSnapshot:
     caption_options = config.markdown_extensions.get(CAPTION_EXTENSION)
     snippet_paths: set[Path] = set()
     git_short_tag = macros.capture_git_tag(config.root, sources) if macro_module else None
+    cover = macros.capture_cover(config, sources, repo_url) if macro_module else None
     macro_context = macros.ConditionalContext.from_config(
         config.project, config.markdown_extensions, git_short_tag=git_short_tag,
-        branding_variables=branding.variables if branding else None,
+        branding_variables=branding.variables if branding else None, cover=cover,
     )
     for source, text in sources.items():
         page = scan(
@@ -292,7 +296,7 @@ def capture_inputs(config_file: Path) -> InputSnapshot:
     return InputSnapshot(
         config, MappingProxyType(files), theme, frozenset(snippet_paths),
         macro_module=macro_module, git_short_tag=git_short_tag, branding=branding,
-        icon_dirs=icon_dirs,
+        icon_dirs=icon_dirs, cover=cover,
     )
 
 
@@ -353,6 +357,7 @@ def _prepare(snapshot: InputSnapshot, *, pandoc: Path | None = None) -> Prepared
             config, snapshot.sources, inputs=inputs, pandoc=pandoc,
             git_short_tag=snapshot.git_short_tag,
             branding_variables=snapshot.branding.variables if snapshot.branding else None,
+            cover=snapshot.cover,
         )
         (generation / "docs").mkdir()
         documents = snapshot.documents
@@ -371,9 +376,16 @@ def _prepare(snapshot: InputSnapshot, *, pandoc: Path | None = None) -> Prepared
             target.parent.mkdir(parents=True, exist_ok=True)
             target.write_bytes(output[name].encode("utf-8") if name in output else data)
         if snapshot.macro_module is not None:
-            (generation / macros.MODULE_FILENAME).write_bytes(
-                snapshot.files[snapshot.macro_module]
-            )
+            module = generation / macros.MODULE_FILENAME
+            if snapshot.cover is None:
+                module.write_bytes(snapshot.files[snapshot.macro_module])
+            else:
+                module.write_text(
+                    "from prodockit.zensical_macros import define_env as _define_env\n\n"
+                    "def define_env(env):\n"
+                    f"    _define_env(env, captured_cover={snapshot.cover!r})\n",
+                    encoding="utf-8",
+                )
         generated_config = generation / "zensical.toml"
         generated_config.write_bytes(
             tomlkit.dumps(
@@ -393,6 +405,7 @@ def _prepare(snapshot: InputSnapshot, *, pandoc: Path | None = None) -> Prepared
             "input_hashes": snapshot.hashes,
             "git_short_tag": snapshot.git_short_tag,
             "branding_hash": snapshot.branding_hash,
+            "cover_hash": snapshot.cover_hash,
             "generation": generation.name,
             "toolchain": compiler_toolchain,
             "directory_urls": bool(config.project.get("use_directory_urls", True)),
@@ -443,7 +456,10 @@ def _validate_prepared(prepared: Prepared, *, fresh: bool = True) -> dict[str, A
     validate_inputs(root, manifest)
     if fresh and (
         capture_inputs(Path(manifest["original_config"])).identity
-        != (manifest["input_hashes"], manifest.get("git_short_tag"), manifest.get("branding_hash"))
+        != (
+            manifest["input_hashes"], manifest.get("git_short_tag"),
+            manifest.get("branding_hash"), manifest.get("cover_hash"),
+        )
     ):
         raise PortableError("portable output is stale; prepare and build again")
     return manifest
@@ -758,7 +774,7 @@ def serve(
             process = _start(prepared, address)
         try:
             report(f"Portable preview: http://{address}/ (watching original sources)")
-            rejected: tuple[dict[str, str], str | None, str | None] | None = None
+            rejected: SnapshotIdentity | None = None
             retry_at = 0.0
             last_error = ""
             while True:

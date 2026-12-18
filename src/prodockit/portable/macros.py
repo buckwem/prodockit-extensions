@@ -7,7 +7,7 @@ from __future__ import annotations
 
 import ast
 import re
-from collections.abc import Callable, Mapping
+from collections.abc import Callable, Collection, Mapping
 from dataclasses import dataclass, field
 from pathlib import Path
 from typing import Any
@@ -17,7 +17,13 @@ from jinja2 import DebugUndefined, StrictUndefined, TemplateError, Undefined, no
 from jinja2.sandbox import SandboxedEnvironment
 
 from prodockit.portable import PortableError
-from prodockit.zensical_macros import _get_release
+from prodockit.project_config import ProjectConfig
+from prodockit.zensical_macros import (
+    _compute_site_word_count,
+    _get_applied_release,
+    _get_release,
+    _get_repo_url,
+)
 
 EXTENSION = "zensical.extensions.macros"
 MODULE_FILENAME = "macros.py"
@@ -53,6 +59,16 @@ _RENDER_VARIABLES = {
 } | HEADING_NAMES | _STYLE_NAMES
 
 _GIT_TAG = r"git[ \t]*\.[ \t]*short_tag"
+_COVER_NAMES = ("applied_release", "repo_url", "word_count")
+_COVER_REFERENCE = re.compile(r"\b(?:pdk_)?(?:" + "|".join(_COVER_NAMES) + r")\b")
+_COVER_FIELD = re.compile(
+    r"\{\{[ \t]*(?P<name>(?:pdk_)?(?:" + "|".join(_COVER_NAMES)
+    + r")|config[ \t]*\.[ \t]*site_name)[ \t]*\}\}"
+)
+_COVER_PARAGRAPH = re.compile(
+    r"""^[ \t]*<p(?:[ \t]+[\w:-]+=(?:"[^"<>\n]*"|'[^'<>\n]*'))*[ \t]*>"""
+    r"(?P<body>[^\n]*?)</p>[ \t]*$", re.MULTILINE,
+)
 _RELEASE_PARAGRAPH = re.compile(
     rf"""^[ \t]*<p(?:[ \t]+[\w:-]+=(?:"[^"<>\n]*"|'[^'<>\n]*'))*[ \t]*>"""
     rf"[^<>{{}}\n]*(?P<tag>\{{\{{[ \t]*{_GIT_TAG}[ \t]*\}}\}})[^<>{{}}\n]*</p>[ \t]*$",
@@ -65,6 +81,46 @@ def capture_git_tag(root: Path, sources: Mapping[str, str]) -> str | None:
     if any(re.search(rf"\b{_GIT_TAG}\b", source) for source in sources.values()):
         return _get_release(cwd=root)
     return None
+
+
+def capture_cover(
+    config: ProjectConfig, sources: Mapping[str, str], repo_url: str | None,
+) -> dict[str, str] | None:
+    """Resolve the native cover values against the captured, authored project."""
+    if not any(
+        _COVER_REFERENCE.search(token.group())
+        for source in sources.values()
+        for token in _BLOCK.finditer(source)
+        if token["block"] or token.group().startswith("{{")
+    ):
+        return None
+    return {
+        "pdk_applied_release": _get_applied_release(config.root, _get_release(cwd=config.root)),
+        "pdk_repo_url": _get_repo_url(cwd=config.root) if repo_url is None else repo_url,
+        "pdk_word_count": _compute_site_word_count(config.as_resolved_mapping(), sources=sources),
+    }
+
+
+def cover_spans(body: str) -> dict[int, tuple[int, str, bool]]:
+    """Qualify native substitutions in paragraph text or an entire link target."""
+    fields = {}
+    for paragraph in _COVER_PARAGRAPH.finditer(body):
+        start, end = paragraph.span("body")
+        for token in _BLOCK.finditer(body, start, end):
+            field = _COVER_FIELD.fullmatch(token.group())
+            if field is None:
+                continue
+            name = field["name"].replace(" ", "").replace("\t", "")
+            before = body[start:token.start()]
+            in_text = before.rfind("<") <= before.rfind(">")
+            href = re.search(r"""<a\b[^<>]*[ \t]href=["']$""", before)
+            in_href = (
+                name in {"pdk_repo_url", "repo_url"} and href is not None
+                and body[token.end()] == before[-1]
+            )
+            if in_text or in_href:
+                fields[token.start()] = (token.end(), name, in_href)
+    return fields
 
 
 def release_tag_spans(body: str) -> dict[int, int]:
@@ -160,17 +216,22 @@ class ConditionalContext:
     undefined: str = "keep"
     git_short_tag: str | None = None
     branding_variables: Mapping[str, Any] = field(default_factory=dict)
+    cover_variables: Mapping[str, str] = field(default_factory=dict)
+    site_name: str = ""
 
     @classmethod
     def from_config(
         cls, project: dict[str, Any], extensions: dict[str, dict[str, Any]],
         *, git_short_tag: str | None = None, branding_variables: Mapping[str, Any] | None = None,
+        cover: Mapping[str, str] | None = None,
     ) -> ConditionalContext:
         return cls(
             project.get("extra") or {},
             extensions.get(EXTENSION, {}).get("on_undefined", "keep"),
             git_short_tag,
             branding_variables or {},
+            {**cover, **{name: cover[f"pdk_{name}"] for name in _COVER_NAMES}} if cover else {},
+            str(project.get("site_name") or ""),
         )
 
 
@@ -260,6 +321,7 @@ def conditional_removals(
                 raise PortableError(f"{here}: cannot read conditional metadata: {error}") from error
             if not isinstance(meta, dict):
                 raise PortableError(f"{here}: conditional metadata must be a mapping")
+            variables.update(context.cover_variables)
             variables.update(meta)
             variables.update(context.branding_variables)
             if context.git_short_tag is not None:
@@ -317,13 +379,13 @@ def conditional_removals(
 
 
 def styling_calls(
-    body: str, location: Callable[[int], str], *, release_spans: Mapping[int, int],
+    body: str, location: Callable[[int], str], *, native_spans: Collection[int],
 ) -> dict[int, str]:
     """Recognise complete styling lines and refuse content-generating templates."""
     calls: dict[int, str] = {}
     for match in _TAG.finditer(body):
         start = match.start()
-        if match["unsupported"] is None or start in release_spans:
+        if match["unsupported"] is None or start in native_spans:
             continue
         end = body.find("\n", start)
         end = len(body) if end == -1 else end

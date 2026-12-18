@@ -17,6 +17,7 @@ from prodockit.project_config import ProjectConfig
 
 SNIPPETS_DIRECTORY = ".inputs/snippets"
 EMOJI_EXTENSION = "pymdownx.emoji"
+SnapshotIdentity = tuple[dict[str, str], str | None, str | None, str | None]
 
 
 def digest(data: bytes) -> str:
@@ -47,6 +48,7 @@ class InputSnapshot:
     git_short_tag: str | None = None
     branding: Branding | None = None
     icon_dirs: tuple[Path, ...] = ()
+    cover: dict[str, str] | None = None
 
     @property
     def hashes(self) -> dict[str, str]:
@@ -60,8 +62,14 @@ class InputSnapshot:
         return digest(contents.encode("utf-8"))
 
     @property
-    def identity(self) -> tuple[dict[str, str], str | None, str | None]:
-        return self.hashes, self.git_short_tag, self.branding_hash
+    def cover_hash(self) -> str | None:
+        if self.cover is None:
+            return None
+        return digest(json.dumps(self.cover, sort_keys=True).encode("utf-8"))
+
+    @property
+    def identity(self) -> SnapshotIdentity:
+        return self.hashes, self.git_short_tag, self.branding_hash, self.cover_hash
 
     @property
     def documents(self) -> dict[str, bytes]:
