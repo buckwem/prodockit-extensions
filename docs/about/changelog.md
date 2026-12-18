@@ -19,6 +19,15 @@ only when it adds or changes behaviour that matters to a user, or requires an
 upgrade action. Defect-by-defect history belongs in GitHub issues and pull
 requests rather than here.
 
+## 0.82.0 (2026-12-08)
+
+- Moved festive pause and resume into the website header beside the effect
+  switch, using an aligned, muted icon. The festive overlay also supports
+  public test links and configurable New Year dates, duration and sound.
+  Refresh managed assets with `prodockit shared-files --apply`.
+- Added portable source preparation and shared heading and reference
+  processing across build approaches.
+
 ## 0.81.0 (2026-11-21)
 
 - Added separately enabled Christmas snow and sleigh overlays and New Year fireworks with optional sound and drone displays.
