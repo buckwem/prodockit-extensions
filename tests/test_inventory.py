@@ -22,6 +22,11 @@ def test_cyclonedx_option_runs_without_a_project(monkeypatch, tmp_path) -> None:
     assert document["metadata"]["component"]["name"] == "Prodockit"
     names = {component["name"] for component in document["components"]}
     assert {"Python", "mathjax", "mermaid", "fonts"} <= names
+    fonts = next(component for component in document["components"] if component["name"] == "fonts")
+    assert [reference["url"] for reference in fonts["externalReferences"]] == [
+        "https://github.com/rsms/inter/releases/download/v4.1/Inter-4.1.zip",
+        "https://github.com/JetBrains/JetBrainsMono/releases/download/v2.304/JetBrainsMono-2.304.zip",
+    ]
     references = {component["bom-ref"] for component in document["components"]} | {"prodockit"}
     for dependency in document["dependencies"]:
         assert dependency["ref"] in references
@@ -50,6 +55,33 @@ def test_licence_listing_includes_spdx_ids_from_bundled_components() -> None:
         "WeasyPrint 70.0\tLicence metadata unavailable",
         "PyInstaller\tGPL-2.0-or-later",
     ]
+
+
+def test_windows_inventory_is_available_before_download_only_for_audited_archive(
+    monkeypatch, tmp_path
+) -> None:
+    from prodockit import inventory
+    from prodockit.pdf import weasyprint_runtime
+    from prodockit.pdf.runtime_prepare import RuntimeEnvironment
+
+    environment = RuntimeEnvironment("windows", "amd64", "cpython", "3.14")
+    monkeypatch.setattr(inventory, "current_runtime_environment", lambda: environment)
+    bom = inventory.cyclonedx(tmp_path)
+    component = next(
+        item for item in bom["components"] if item["bom-ref"].startswith("runtime:weasyprint:")
+    )
+    names = {item["name"] for item in component["components"]}
+    assert {"CPython", "Pango and PangoFT2", "Microsoft Universal CRT"} <= names
+    assert len(names) == len(component["components"])
+    assert "CPython 3.14.7\tPSF-2.0" in licence_lines(bom)
+    assert list(tmp_path.iterdir()) == []
+
+    monkeypatch.setattr(weasyprint_runtime, "WEASYPRINT_ASSET_SHA256", "a" * 64)
+    bom = inventory.cyclonedx(tmp_path)
+    component = next(
+        item for item in bom["components"] if item["bom-ref"].startswith("runtime:weasyprint:")
+    )
+    assert "components" not in component
 
 
 def test_unix_release_manifest_selects_standalone_renderer(monkeypatch, tmp_path) -> None:

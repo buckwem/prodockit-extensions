@@ -2,7 +2,7 @@
 # Copyright (c) 2026 Mark Buckwell and contributors
 # SPDX-License-Identifier: MIT
 
-"""Qualify the installed Prodockit wheel on a clean Linux or macOS guest."""
+"""Qualify the installed Prodockit wheel on a clean Linux, macOS or Windows guest."""
 
 from __future__ import annotations
 
@@ -22,10 +22,19 @@ from prodockit.pdf.node_runtime import cached_node
 from prodockit.pdf.runtime_config import ComponentPolicy
 from prodockit.pdf.runtime_prepare import current_runtime_environment
 from prodockit.pdf.runtime_store import RuntimeStore
-from prodockit.pdf.weasyprint_runtime import unix_weasyprint_provider
+from prodockit.pdf.weasyprint_runtime import (
+    WindowsWeasyPrintProvider,
+    unix_weasyprint_provider,
+)
 
 LIBRARIES = {
     "Linux": ("libpango-1.0.so.0", "libharfbuzz.so.0", "libfontconfig.so.1"),
+    "Windows": (
+        "libpango-1.0-0.dll",
+        "libharfbuzz-0.dll",
+        "libfontconfig-1.dll",
+        "libgobject-2.0-0.dll",
+    ),
     "Darwin": ("libpango-1.0.dylib", "libharfbuzz.0.dylib", "libfontconfig.1.dylib"),
 }
 
@@ -42,7 +51,7 @@ pdf_math_dir = "formulae"
 
 MARKDOWN = r"""# Standalone PDF qualification
 
-This PDF exercises inline maths $\sqrt{x^2+1}$.
+This PDF exercises inline maths $\sqrt{x^2+1}$ in the same sentence.
 
 $$
 \int_0^1 x^2\,dx = \frac{1}{3}
@@ -51,17 +60,27 @@ $$
 
 
 def require_clean_guest() -> None:
-    if platform.system() not in LIBRARIES or os.geteuid() == 0:
+    system = platform.system()
+    if system == "Windows":
+        elevated = bool(ctypes.windll.shell32.IsUserAnAdmin())
+        print(f"Windows account elevated: {elevated}", flush=True)
+        if elevated:
+            raise ValueError("run from a non-elevated Windows terminal")
+    elif system not in LIBRARIES or os.geteuid() == 0:
         raise ValueError("run as an unprivileged user on Linux or macOS")
-    if any(shutil.which(name) for name in ("node", "npm", "weasyprint")):
+    executables = ("node", "npm", "weasyprint", "pandoc") if system == "Windows" else (
+        "node", "npm", "weasyprint"
+    )
+    if any(shutil.which(name) for name in executables):
         raise ValueError("the test environment already exposes a renderer executable or npm")
     if importlib.util.find_spec("weasyprint"):
         raise ValueError("the test environment already exposes Python WeasyPrint")
     if os.environ.get("SUDO_UID"):
         raise ValueError("run directly as the test user")
-    for library in LIBRARIES[platform.system()]:
+    load_library = ctypes.WinDLL if system == "Windows" else ctypes.CDLL
+    for library in LIBRARIES[system]:
         try:
-            ctypes.CDLL(library)
+            load_library(library)
         except OSError:
             continue
         raise ValueError(f"the host dynamic loader can already load {library}")
@@ -107,19 +126,61 @@ def verify_inventory(bundle: Path) -> list[dict[str, object]]:
     return data
 
 
+def verify_windows_inventory(root: Path, inventory: list[dict[str, object]]) -> None:
+    if not inventory:
+        raise ValueError("the SBOM is missing the reviewed Windows component inventory")
+    covered = set()
+    for component in inventory:
+        if not component["licenses"]:
+            raise ValueError(f"{component['name']} lacks a licence")
+        evidence = component.get("evidence")
+        if not isinstance(evidence, dict):
+            raise ValueError(f"{component['name']} lacks archive evidence")
+        for item in evidence.get("occurrences", []):
+            location = item["location"]
+            if "!/" in location:  # A module in the frozen executable's PYZ archive.
+                location = location.split("!/", 1)[0]
+            path = (root / location).resolve()
+            if not path.is_relative_to(root.resolve()) or not path.is_file():
+                raise ValueError(
+                    f"{component['name']} refers to a missing archive member: {location}"
+                )
+            covered.add(path)
+    binaries = {
+        path.resolve()
+        for path in (root / "onedir").rglob("*")
+        if path.suffix.lower() in {".exe", ".dll", ".pyd", ".zip"}
+    }
+    if missing := binaries - covered:
+        raise ValueError("the Windows SBOM is missing these binaries: " + ", ".join(
+            sorted(str(path.relative_to(root)) for path in missing)
+        ))
+
+
 def qualify(root: Path) -> None:
     require_clean_guest()
     environment = current_runtime_environment()
-    provider = unix_weasyprint_provider(environment)
+    windows = environment.system == "windows"
+    provider = (
+        WindowsWeasyPrintProvider() if windows else unix_weasyprint_provider(environment)
+    )
     if provider is None:
         raise ValueError("the installed wheel has no standalone bundle for this host")
     descriptor = provider.resolve(ComponentPolicy("supported"), environment)
     root.mkdir()
     docs = root / "docs"
     docs.mkdir()
-    (root / "zensical.toml").write_text(CONFIG, encoding="utf-8")
+    config = CONFIG
+    if windows:
+        config = config.replace('nav = ["index.md"]', 'nav = ["index.md", "details.md"]')
+        (docs / "details.md").write_text(
+            "# Windows PDF second chapter\n\nComplete project build.\n", encoding="utf-8"
+        )
+    (root / "zensical.toml").write_text(config, encoding="utf-8")
     (docs / "index.md").write_text(MARKDOWN, encoding="utf-8")
-    subprocess.run(["zensical", "build", "--strict"], cwd=root, check=True)
+    subprocess.run(["zensical", "build", "--clean", "--strict"], cwd=root, check=True)
+    if RuntimeStore(root).root.exists():
+        raise ValueError("the PDF runtime cache must be empty before the first PDF build")
     subprocess.run(["pdk", "pdf"], cwd=root, check=True)
 
     output = docs / "site_documentation.pdf"
@@ -127,6 +188,18 @@ def qualify(root: Path) -> None:
     text = "\n".join(page.extract_text() for page in document.pages)
     if "Standalone PDF qualification" not in text or "exercises inline maths" not in text:
         raise ValueError("the qualification document is missing from the generated PDF")
+    cover = document.pages[0]
+    fonts = cover["/Resources"]["/Font"]
+    if not any("Inter" in str(font.get_object()["/BaseFont"]) for font in fonts.values()):
+        raise ValueError("the PDF cover is missing its managed Inter font")
+    cover_lines = cover.extract_text(extraction_mode="layout").splitlines()
+    if not any(
+        "exercises inline maths" in line and "in the same sentence" in line
+        for line in cover_lines
+    ):
+        raise ValueError("the inline formula split the sentence across lines")
+    if windows and "Complete project build" not in text:
+        raise ValueError("the Windows PDF must include both chapters")
     formulae = sorted((root / "formulae").glob("formula_*.svg"))
     if len(formulae) != 2 or any(
         "<path" not in path.read_text(encoding="utf-8") for path in formulae
@@ -136,7 +209,6 @@ def qualify(root: Path) -> None:
     renderer = store.active_for(descriptor)
     if renderer is None or cached_node(store, environment) is None:
         raise ValueError("the expected managed WeasyPrint and Node.js caches were not activated")
-    inventory = verify_inventory(renderer.path / "weasyprint")
     report = subprocess.check_output(["pdk", "--sbom"], cwd=root, encoding="utf-8")
     bom = json.loads(report)
     if bom.get("bomFormat") != "CycloneDX" or bom.get("specVersion") != "1.6":
@@ -144,11 +216,27 @@ def qualify(root: Path) -> None:
     installed = next(
         (item for item in bom["components"] if item["name"] == "weasyprint"), {}
     )
-    if installed.get("components") != inventory:
-        raise ValueError("the application SBOM differs from the audited archive inventory")
+    if installed.get("hashes") != [{"alg": "SHA-256", "content": descriptor.sha256}]:
+        raise ValueError("the SBOM does not identify the verified archive")
+    if windows:
+        inventory = installed.get("components", [])
+        verify_windows_inventory(renderer.path, inventory)
+    else:
+        inventory = verify_inventory(renderer.path / "weasyprint")
+        if installed.get("components") != inventory:
+            raise ValueError("the application SBOM differs from the audited archive inventory")
     licences = subprocess.check_output(["pdk", "--license"], cwd=root, encoding="utf-8")
+    if windows:
+        truststore = next(
+            (item for item in bom["components"] if item["name"].lower() == "truststore"), {}
+        )
+        if not truststore.get("licenses") or (
+            f"truststore {truststore['version']}\t".lower() not in licences.lower()
+        ):
+            raise ValueError("the Windows reports are missing the truststore licence")
     for component in inventory:
-        if f"{component['name']} {component['version']}\t" not in licences:
+        name_and_version = f"{component['name']} {component.get('version', '')}".rstrip()
+        if f"{name_and_version}\t" not in licences:
             raise ValueError(f"missing licence report entry for {component['name']}")
     (root / "qualification-licences.tsv").write_text(licences, encoding="utf-8")
     (root / "qualification.cdx.json").write_text(report, encoding="utf-8")

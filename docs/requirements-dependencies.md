@@ -37,6 +37,7 @@ with Prodockit and explains why each one is needed.
 | \index{dependencies!`pypdf`} (>= 4.0) | `prodockit.pdf` |
 | [`tomlkit`](https://tomlkit.readthedocs.io/) (>= 0.13.2) | editing Adopt's TOML configuration and review ledger while preserving existing comments and formatting |
 | `pathspec` (>= 0.12) | respecting `.gitignore` when collecting documentation sources outside a Git repository |
+| [`truststore`](https://truststore.readthedocs.io/en/stable/) (>= 0.10.4, Windows only) | Uses the Windows certificate store to verify HTTPS downloads for managed PDF runtimes |
 /// table-caption | <
     attrs: {id: tab-installation-requirements}
 
