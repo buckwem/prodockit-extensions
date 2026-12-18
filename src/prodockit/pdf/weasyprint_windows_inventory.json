@@ -4,6 +4,32 @@
   "components": [
     {
       "type": "library",
+      "bom-ref": "weasyprint-windows:backports.tarfile-vendored",
+      "name": "backports.tarfile (setuptools)",
+      "version": "1.2.0",
+      "licenses": [
+        {
+          "license": {
+            "id": "MIT"
+          }
+        }
+      ],
+      "externalReferences": [
+        {
+          "type": "documentation",
+          "url": "https://pypi.org/project/backports.tarfile/1.2.0/"
+        }
+      ],
+      "evidence": {
+        "occurrences": [
+          {
+            "location": "onedir/weasyprint/weasyprint.exe!/PYZ.pyz/setuptools._vendor.backports.tarfile"
+          }
+        ]
+      }
+    },
+    {
+      "type": "library",
       "bom-ref": "weasyprint-windows:brotli",
       "name": "Brotli (MSYS2)",
       "licenses": [
@@ -294,6 +320,31 @@
         ]
       },
       "version": "1.5.3"
+    },
+    {
+      "type": "library",
+      "bom-ref": "weasyprint-windows:distutils-vendored",
+      "name": "distutils (setuptools)",
+      "licenses": [
+        {
+          "license": {
+            "id": "PSF-2.0"
+          }
+        }
+      ],
+      "externalReferences": [
+        {
+          "type": "documentation",
+          "url": "https://github.com/pypa/distutils/blob/main/LICENSE.PSFL"
+        }
+      ],
+      "evidence": {
+        "occurrences": [
+          {
+            "location": "onedir/weasyprint/weasyprint.exe!/PYZ.pyz/setuptools._distutils"
+          }
+        ]
+      }
     },
     {
       "type": "library",
@@ -614,6 +665,84 @@
           },
           {
             "location": "onedir/weasyprint/_internal/libharfbuzz-subset-0.dll"
+          }
+        ]
+      }
+    },
+    {
+      "type": "library",
+      "bom-ref": "weasyprint-windows:jaraco.context-vendored",
+      "name": "jaraco.context (setuptools)",
+      "version": "6.1.0",
+      "licenses": [
+        {
+          "license": {
+            "id": "MIT"
+          }
+        }
+      ],
+      "externalReferences": [
+        {
+          "type": "documentation",
+          "url": "https://pypi.org/project/jaraco.context/6.1.0/"
+        }
+      ],
+      "evidence": {
+        "occurrences": [
+          {
+            "location": "onedir/weasyprint/weasyprint.exe!/PYZ.pyz/setuptools._vendor.jaraco.context"
+          }
+        ]
+      }
+    },
+    {
+      "type": "library",
+      "bom-ref": "weasyprint-windows:jaraco.functools-vendored",
+      "name": "jaraco.functools (setuptools)",
+      "version": "4.4.0",
+      "licenses": [
+        {
+          "license": {
+            "id": "MIT"
+          }
+        }
+      ],
+      "externalReferences": [
+        {
+          "type": "documentation",
+          "url": "https://pypi.org/project/jaraco.functools/4.4.0/"
+        }
+      ],
+      "evidence": {
+        "occurrences": [
+          {
+            "location": "onedir/weasyprint/weasyprint.exe!/PYZ.pyz/setuptools._vendor.jaraco.functools"
+          }
+        ]
+      }
+    },
+    {
+      "type": "library",
+      "bom-ref": "weasyprint-windows:jaraco.text-vendored",
+      "name": "jaraco.text (setuptools)",
+      "version": "4.0.0",
+      "licenses": [
+        {
+          "license": {
+            "id": "MIT"
+          }
+        }
+      ],
+      "externalReferences": [
+        {
+          "type": "documentation",
+          "url": "https://pypi.org/project/jaraco.text/4.0.0/"
+        }
+      ],
+      "evidence": {
+        "occurrences": [
+          {
+            "location": "onedir/weasyprint/weasyprint.exe!/PYZ.pyz/setuptools._vendor.jaraco.text"
           }
         ]
       }
@@ -1186,6 +1315,32 @@
     },
     {
       "type": "library",
+      "bom-ref": "weasyprint-windows:more-itertools-vendored",
+      "name": "more-itertools (setuptools)",
+      "version": "10.8.0",
+      "licenses": [
+        {
+          "license": {
+            "id": "MIT"
+          }
+        }
+      ],
+      "externalReferences": [
+        {
+          "type": "documentation",
+          "url": "https://pypi.org/project/more-itertools/10.8.0/"
+        }
+      ],
+      "evidence": {
+        "occurrences": [
+          {
+            "location": "onedir/weasyprint/weasyprint.exe!/PYZ.pyz/setuptools._vendor.more_itertools"
+          }
+        ]
+      }
+    },
+    {
+      "type": "library",
       "bom-ref": "weasyprint-windows:openjpeg",
       "name": "OpenJPEG (Pillow)",
       "version": "2.5.4",
@@ -1259,6 +1414,30 @@
         "occurrences": [
           {
             "location": "onedir/weasyprint/weasyprint.exe!/PYZ.pyz/packaging"
+          }
+        ]
+      }
+    },
+    {
+      "type": "library",
+      "bom-ref": "weasyprint-windows:packaging-vendored",
+      "name": "packaging (setuptools)",
+      "version": "26.0",
+      "licenses": [
+        {
+          "expression": "Apache-2.0 OR BSD-2-Clause"
+        }
+      ],
+      "externalReferences": [
+        {
+          "type": "documentation",
+          "url": "https://pypi.org/project/packaging/26.0/"
+        }
+      ],
+      "evidence": {
+        "occurrences": [
+          {
+            "location": "onedir/weasyprint/weasyprint.exe!/PYZ.pyz/setuptools._vendor.packaging"
           }
         ]
       }
@@ -1433,6 +1612,10 @@
         {
           "type": "documentation",
           "url": "https://pyinstaller.org/en/stable/license.html"
+        },
+        {
+          "type": "distribution",
+          "url": "https://files.pythonhosted.org/packages/3f/53/8ba1d0f6159b490f700eac6161a4be5f0d4672608a6dae9fd73679f183ee/pyinstaller-6.22.2-py3-none-win_amd64.whl"
         }
       ],
       "evidence": {
@@ -1441,7 +1624,8 @@
             "location": "onedir/weasyprint/weasyprint.exe"
           }
         ]
-      }
+      },
+      "version": "6.22.2"
     },
     {
       "type": "library",
@@ -1482,6 +1666,10 @@
         {
           "type": "documentation",
           "url": "https://pypi.org/project/setuptools/"
+        },
+        {
+          "type": "distribution",
+          "url": "https://files.pythonhosted.org/packages/95/9c/c510029fc6ef33a6275cd2c5d3cecd6613dfd6aa401d57c54f1c18852ccf/setuptools-84.0.0-py3-none-any.whl"
         }
       ],
       "evidence": {
@@ -1490,7 +1678,8 @@
             "location": "onedir/weasyprint/weasyprint.exe!/PYZ.pyz/setuptools"
           }
         ]
-      }
+      },
+      "version": "84.0.0"
     },
     {
       "type": "library",
@@ -1546,6 +1735,32 @@
     },
     {
       "type": "library",
+      "bom-ref": "weasyprint-windows:tomli-vendored",
+      "name": "tomli (setuptools)",
+      "version": "2.4.0",
+      "licenses": [
+        {
+          "license": {
+            "id": "MIT"
+          }
+        }
+      ],
+      "externalReferences": [
+        {
+          "type": "documentation",
+          "url": "https://pypi.org/project/tomli/2.4.0/"
+        }
+      ],
+      "evidence": {
+        "occurrences": [
+          {
+            "location": "onedir/weasyprint/weasyprint.exe!/PYZ.pyz/setuptools._vendor.tomli"
+          }
+        ]
+      }
+    },
+    {
+      "type": "library",
       "bom-ref": "weasyprint-windows:webencodings",
       "name": "webencodings",
       "version": "0.6.1",
@@ -1566,6 +1781,32 @@
         "occurrences": [
           {
             "location": "onedir/weasyprint/weasyprint.exe!/PYZ.pyz/webencodings"
+          }
+        ]
+      }
+    },
+    {
+      "type": "library",
+      "bom-ref": "weasyprint-windows:wheel-vendored",
+      "name": "wheel (setuptools)",
+      "version": "0.46.3",
+      "licenses": [
+        {
+          "license": {
+            "id": "MIT"
+          }
+        }
+      ],
+      "externalReferences": [
+        {
+          "type": "documentation",
+          "url": "https://pypi.org/project/wheel/0.46.3/"
+        }
+      ],
+      "evidence": {
+        "occurrences": [
+          {
+            "location": "onedir/weasyprint/weasyprint.exe!/PYZ.pyz/setuptools._vendor.wheel"
           }
         ]
       }

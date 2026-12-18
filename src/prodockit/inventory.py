@@ -112,7 +112,10 @@ def cyclonedx(project_root: Path | None = None) -> dict[str, Any]:
             ref=f"runtime:{artifact.component}:{artifact.sha256}",
         )
         component["hashes"] = [{"alg": "SHA-256", "content": artifact.sha256}]
-        component["externalReferences"] = [{"type": "distribution", "url": artifact.source_url}]
+        # The combined fonts descriptor records two separately distributed archives.
+        component["externalReferences"] = [
+            {"type": "distribution", "url": url} for url in artifact.source_url.split(" + ")
+        ]
         component["scope"] = "optional"
         if artifact.component == "weasyprint":
             if environment.system == "windows":

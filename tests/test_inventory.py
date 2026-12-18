@@ -22,6 +22,11 @@ def test_cyclonedx_option_runs_without_a_project(monkeypatch, tmp_path) -> None:
     assert document["metadata"]["component"]["name"] == "Prodockit"
     names = {component["name"] for component in document["components"]}
     assert {"Python", "mathjax", "mermaid", "fonts"} <= names
+    fonts = next(component for component in document["components"] if component["name"] == "fonts")
+    assert [reference["url"] for reference in fonts["externalReferences"]] == [
+        "https://github.com/rsms/inter/releases/download/v4.1/Inter-4.1.zip",
+        "https://github.com/JetBrains/JetBrainsMono/releases/download/v2.304/JetBrainsMono-2.304.zip",
+    ]
     references = {component["bom-ref"] for component in document["components"]} | {"prodockit"}
     for dependency in document["dependencies"]:
         assert dependency["ref"] in references
