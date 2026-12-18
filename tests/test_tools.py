@@ -55,10 +55,10 @@ def test_the_home_relative_paths_resolve_against_the_home_given() -> None:
 
 
 def test_every_program_the_stages_install_on_windows_can_be_found() -> None:
-    """git was given this treatment and pandoc and node were not, which
+    """git was given this treatment and pandoc was not, which
     is the whole of #450 - so the list is asserted rather than left to
     whoever adds the next winget line."""
-    for name in ("git", "pandoc", "node"):
+    for name in ("git", "pandoc"):
         assert tools.WINDOWS_PATHS.get(name), name
         assert tools.candidates(name, Path("/fake/home")), name
 

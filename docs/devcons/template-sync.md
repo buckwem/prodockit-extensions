@@ -160,7 +160,7 @@ installed-package evidence. It does not inspect, fetch, or apply a template.
 The command then asks separately before aligning Prodockit and before running
 Adopt. Both questions default to **No**. A required package replacement is
 followed automatically by a fresh-process handoff, not a manual restart. Only
-after the exact Prodockit and its supported toolchain verify successfully does
+after the compatible Prodockit and its supported toolchain verify successfully does
 the command make a `template-update-...` branch, apply the template changes,
 save the Adopt and template file changes as one commit, and send the branch to
 GitHub or GitLab. On GitLab it also creates the merge request. It prints a link
@@ -275,8 +275,8 @@ the following command-specific meaning:
    dependency declarations, shared files, and the release recorded after a
    successful apply.
 2. <span class="pdk-terminal-key__phase">**Compatible Prodockit**</span>
-   compares the active release with the exact release paired with the incoming
-   template. Read <span class="pdk-terminal-key__change">`Action`</span>,
+   checks the active release against the incoming template's Prodockit
+   compatibility requirement. Read <span class="pdk-terminal-key__change">`Action`</span>,
    <span class="pdk-terminal-key__change">`Current`</span>,
    <span class="pdk-terminal-key__change">`Required`</span>, and
    <span class="pdk-terminal-key__change">`Result`</span> before accepting an
@@ -306,21 +306,16 @@ source, classification, and per-file evidence in the terminal.
     Creating a mirror merge request is not enough while that request remains
     open.
 
-During apply, an older package is upgraded and a newer package is downgraded
-to that exact release. The command asks first, with **No** as the default. If
-you agree, it installs through the active interpreter with the same mirrors,
-wheelhouse, retries, and cache policy as Adopt. It then transparently hands
-the remaining work to a fresh Python process and verifies the loaded release.
-This is still one command: there is no manual restart or second invocation,
-but code imported from the replaced release is never used to change the
-project.
+When the active Prodockit version is below the incoming template's floor,
+Template Sync asks before installing a compatible release. An explicit exact
+template requirement still calls for its exact version. The installer also
+reads the project’s requirements, so pip enforces the author’s constraints.
+After an install, Template Sync hands off to a fresh Python process and verifies
+the loaded release before changing template files.
 
-The fresh process previews Adopt and asks separately before it changes the
-rest of the active environment or Adopt-managed project files. **No** is again
-the default. Adopt installs and verifies the complete combination supported by
-that Prodockit release, including exact upgrades and downgrades, while keeping
-its installation logic independent of the template. Template Sync only
-orchestrates that implementation; it does not duplicate it.
+The fresh process previews Adopt and asks separately before changing the
+environment or Adopt-managed files. It uses the project’s requirements and
+leaves existing dependency declarations in place.
 `.prodockit-components.toml` is project-owned and is therefore not copied or
 overwritten from the template. If it is absent in an older project, Adopt
 defaults Mermaid and maths off and saves that local record when its integration
@@ -372,7 +367,7 @@ remove the audit copy after reviewing it) before retrying.
 | Template-owned | `.github/workflows/`, `docs/stylesheets/template.css`, `macros.py`, `tools/` | Replaced, unless you have edited it |
 | Project-owned | `docs/*.md`, `docs/assets/`, `docs/stylesheets/extra.css`, `docs/stylesheets/print.css`, `docs/javascripts/extra.js`, `bibliography.bib` | Missing starter assets are created once; existing files are never replaced |
 | Seeds | `.vale.ini`, starter pages | Written only if absent |
-| Shared | `.gitignore`, `zensical.toml`, dependency declarations, packaged stylesheets | Settings and asset lists are merged; Prodockit and Zensical versions are aligned across requirements and CI; declared shared files are refreshed from the installed release |
+| Shared | `.gitignore`, `zensical.toml`, dependency declarations, packaged stylesheets | Settings and asset lists are merged. Project dependency declarations stay in place. Declared shared files are refreshed from the installed release. |
 | Excluded | `CONTRIBUTING.md`, issue templates | Not delivered at all |
 /// table-caption | <
     attrs: {id: tab-devcons-template-sync-what-it-will-and-will-not-write}

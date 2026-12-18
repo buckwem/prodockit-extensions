@@ -8,6 +8,8 @@ on:
       - .github/workflows/pdf-runtime-g4.yml
       - src/prodockit/bibliography.py
       - src/prodockit/pdf/**
+      - src/prodockit/inventory.py
+      - tools/qualify_standalone_weasyprint.py
       - tools/pdf_runtime_g4_acceptance.py
       - pdk-pdf.toml
   workflow_dispatch:
@@ -94,3 +96,78 @@ jobs:
             pdf-runtime-g4.json
             docs/gettingstarted.pdf
           if-no-files-found: warn
+
+  standalone-linux:
+    name: Published bundle on Ubuntu ${{ matrix.ubuntu }} ${{ matrix.architecture }}
+    runs-on: ${{ matrix.runner }}
+    container: ubuntu:${{ matrix.ubuntu }}
+    timeout-minutes: 15
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - ubuntu: "24.04"
+            architecture: x64
+            runner: ubuntu-24.04
+          - ubuntu: "26.04"
+            architecture: ARM64
+            runner: ubuntu-26.04-arm
+    steps:
+      - name: Install Python for the clean test
+        run: |
+          apt-get update
+          apt-get install -y --no-install-recommends ca-certificates git python3-venv
+          useradd --create-home pdfcheck
+      - uses: actions/checkout@v5
+      - name: Build and qualify the installed wheel as an unprivileged user
+        id: qualify
+        run: |
+          output="$RUNNER_TEMP/standalone-pdf"
+          install -d -o pdfcheck -g pdfcheck "$output"
+          runuser -u pdfcheck -- /bin/sh -eu -c '
+            output=$1
+            cd "$output"
+            python3 -m venv venv
+            export PATH="$output/venv/bin:/usr/bin:/bin"
+            python -m pip wheel --no-deps --wheel-dir wheel "$2"
+            python -m pip install wheel/*.whl pypdf
+            python "$2/tools/qualify_standalone_weasyprint.py" "$output/project"
+          ' sh "$output" "$GITHUB_WORKSPACE"
+          evidence="$output/evidence"
+          install -d "$evidence"
+          install -m 644 "$output/project/docs/site_documentation.pdf" \
+            "$output/project/qualification.cdx.json" \
+            "$output/project/qualification-licences.tsv" "$evidence"
+          echo "evidence=$evidence" >> "$GITHUB_OUTPUT"
+      - uses: actions/upload-artifact@v4
+        with:
+          name: standalone-linux-${{ matrix.architecture }}
+          path: ${{ steps.qualify.outputs.evidence }}
+          if-no-files-found: error
+
+  standalone-macos:
+    name: Published bundle on macOS 26 ARM64
+    runs-on: macos-26
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@v5
+      - uses: actions/setup-python@v5
+        with:
+          python-version-file: .python-version
+      - name: Build and qualify the installed wheel without host PDF libraries
+        run: |
+          python -m venv "$RUNNER_TEMP/standalone-venv"
+          venv="$RUNNER_TEMP/standalone-venv/bin"
+          "$venv/python" -m pip wheel --no-deps --wheel-dir "$RUNNER_TEMP/wheel" .
+          "$venv/python" -m pip install "$RUNNER_TEMP"/wheel/*.whl pypdf
+          env -u DYLD_LIBRARY_PATH -u DYLD_FALLBACK_LIBRARY_PATH \
+            PATH="$venv:/usr/bin:/bin" "$venv/python" \
+            tools/qualify_standalone_weasyprint.py "$RUNNER_TEMP/standalone-pdf"
+      - uses: actions/upload-artifact@v4
+        with:
+          name: standalone-macos-arm64
+          path: |
+            ${{ runner.temp }}/standalone-pdf/docs/site_documentation.pdf
+            ${{ runner.temp }}/standalone-pdf/qualification.*
+            ${{ runner.temp }}/standalone-pdf/qualification-licences.tsv
+          if-no-files-found: error

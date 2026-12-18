@@ -14,17 +14,17 @@ def test_template_site_installation_has_an_optional_pdf_software_stage() -> None
     assert "### Stage 5 — Install PDF host software **Privileged**" in GUIDE
     assert "### Stage 6 — Build the PDF downloads **Optional**" in GUIDE
     assert "### Stage 7 — Verify the project" in GUIDE
-    heading = "//// step | Install Pango and Node.js"
+    heading = "//// step | Install Pango"
     assert heading in GUIDE
     assert f"{heading} **Privileged**" not in GUIDE
     assert GUIDE.index(heading) < GUIDE.index("//// step | Run project diagnostics")
-    assert "Complete this stage only when this machine will generate PDFs" in GUIDE
-    assert "Skip this stage for website-only work and on Windows ARM64" in GUIDE
-    assert "can generate both PDFs" in GUIDE
+    assert "generate PDFs on a system that needs the\nsystem-backed renderer" in GUIDE
+    assert "Skip this stage for website-only work and on\nWindows ARM64" in GUIDE
+    assert "can generate\nboth PDFs" in GUIDE
     assert '!!! important "Install Pandoc through Prodockit"' not in GUIDE
     host_stage = GUIDE.split("### Stage 5 —", 1)[1].split("### Stage 6 —", 1)[0]
     assert "pdk pdf" not in host_stage
-    assert "Surrey RemoteLabs" in host_stage
+    assert "Surrey RemoteLabs can use the Linux x64 bundle" in host_stage
 
 
 def test_template_site_pdf_install_builds_both_downloads() -> None:
@@ -44,12 +44,12 @@ def test_template_site_pdf_install_builds_both_downloads() -> None:
     assert "On the first run,\n`pdk pdf` automatically installs" in installation
     assert "prepares verified project-local Pandoc and font caches" in installation
     assert "Later runs reuse healthy caches" in installation
-    assert "does not install the host Pango or Node.js" in installation
+    assert "MathJax preparation includes the managed Node.js runtime" in installation
     assert "Stop and correct any failure before continuing" in installation
     assert "consumes this\ncompleted Zensical build" in installation
     assert "Skip it for website-only work and on Windows ARM64" in installation
     assert '!!! note "Surrey RemoteLabs: use GitLab for PDFs"' in installation
-    assert "The Surrey GitLab CI workflow generates both PDF downloads" in installation
+    assert "use the Surrey GitLab CI workflow to generate both PDFs" in installation
     assert installation.count("zensical build --clean --strict") == 1
     assert "`zensical serve` refreshes the site with both downloads" in installation
 
@@ -69,18 +69,15 @@ def test_template_site_verification_serves_and_checks_both_downloads() -> None:
 
 
 def test_template_site_pdf_step_covers_supported_host_prerequisites() -> None:
-    for command in (
-        "brew install pango node",
-        "libpango-1.0-0 libpangoft2-1.0-0 libharfbuzz-subset0 nodejs",
-        "winget install OpenJS.NodeJS.LTS",
-        "node --version",
-    ):
-        assert command in GUIDE
+    assert "brew install pango\n" in GUIDE
+    assert "libpango-1.0-0 libpangoft2-1.0-0 libharfbuzz-subset0\n" in GUIDE
+    assert "verified project-local WeasyPrint runtime" in GUIDE
+    assert "winget install OpenJS.NodeJS.LTS" not in GUIDE
 
 
-def test_template_site_pdf_step_distinguishes_forced_and_lazy_preparation() -> None:
-    assert "Mermaid needs no Node.js" in GUIDE
-    assert "No npm packages, browser or MSYS2" in GUIDE
+def test_template_site_pdf_step_documents_managed_mathjax_preparation() -> None:
+    assert "only if the built content uses them" in GUIDE
+    assert "MathJax preparation includes the managed Node.js runtime" in GUIDE
 
 
 def test_adopt_has_distinct_optional_pdf_install_and_prepare_steps() -> None:
@@ -102,12 +99,11 @@ def test_adopt_has_distinct_optional_pdf_install_and_prepare_steps() -> None:
     assert "pdk pdf --prepare all" in section
     assert "If you prefer lazy preparation" in section
     assert "`pdk pdf` prepares only the components used" in section
-    assert "No npm packages, browser or MSYS2 installation is required" in section
+    assert "Prodockit prepares Node.js when PDF maths needs it" in section
 
 
 def test_installation_sections_four_five_and_six_show_exact_pdf_commands() -> None:
     for guide in (ADOPT_GUIDE, GUIDE, MANUAL_GUIDE):
-        assert "brew install pango node" in guide
-        assert "winget install OpenJS.NodeJS.LTS" in guide
-        assert "libpango-1.0-0 libpangoft2-1.0-0 libharfbuzz-subset0 nodejs" in guide
-        assert "node --version" in guide
+        assert "brew install pango\n" in guide
+        assert "libpango-1.0-0 libpangoft2-1.0-0 libharfbuzz-subset0\n" in guide
+        assert "winget install OpenJS.NodeJS.LTS" not in guide

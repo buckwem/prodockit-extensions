@@ -17,6 +17,7 @@ from prodockit.pdf.runtime_store import RuntimeStoreError
 _DOWNLOAD_HOSTS = frozenset(
     {
         "github.com",
+        "nodejs.org",
         "codeload.github.com",
         "files.pythonhosted.org",
         "release-assets.githubusercontent.com",

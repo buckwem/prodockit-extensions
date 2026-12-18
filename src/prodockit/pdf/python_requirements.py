@@ -81,7 +81,9 @@ def _read_source(path: Path) -> str:
         raise PdfPythonRequirementsError(f"could not read {path}: {error}") from error
 
 
-def _requirements(source: str, *, include_index: bool) -> tuple[Requirement, ...]:
+def _requirements(
+    source: str, *, include_index: bool, standalone_renderer: bool = False
+) -> tuple[Requirement, ...]:
     """Validate the narrow automatically-installed dependency boundary."""
 
     parsed: dict[str, Requirement] = {}
@@ -112,7 +114,7 @@ def _requirements(source: str, *, include_index: bool) -> tuple[Requirement, ...
             )
         parsed[name] = requirement
 
-    if sys.platform != "win32" and "weasyprint" not in parsed:
+    if sys.platform != "win32" and not standalone_renderer and "weasyprint" not in parsed:
         raise PdfPythonRequirementsError(
             f"{REQUIREMENTS_NAME} must declare WeasyPrint on macOS and Linux"
         )
@@ -121,7 +123,7 @@ def _requirements(source: str, *, include_index: bool) -> tuple[Requirement, ...
 
     active = []
     for name, requirement in parsed.items():
-        if name == "weasyprint" and sys.platform == "win32":
+        if name == "weasyprint" and (sys.platform == "win32" or standalone_renderer):
             continue
         if name == "pymupdf" and not include_index:
             continue
@@ -301,6 +303,7 @@ def prepare_pdf_python_requirements(
     config_file: str | Path,
     *,
     include_index: bool = False,
+    standalone_renderer: bool = False,
 ) -> PdfPythonPreparation:
     """Install once, validate, and record the active project's PDF packages."""
 
@@ -311,7 +314,9 @@ def prepare_pdf_python_requirements(
         raise PdfPythonRequirementsError(environment_problem)
     path = requirements_path(root)
     source = _read_source(path)
-    requirements = _requirements(source, include_index=include_index)
+    requirements = _requirements(
+        source, include_index=include_index, standalone_renderer=standalone_renderer
+    )
     fingerprint = _fingerprint(source, requirements)
     manifest = cache_manifest_path(root)
     installed = _installed_versions(requirements)
@@ -320,7 +325,10 @@ def prepare_pdf_python_requirements(
         return PdfPythonPreparation(manifest.parent, True, installed)
 
     if installed is None and requirements:
-        file_argument = path if path.is_file() and sys.platform != "win32" else None
+        file_argument = (
+            path if path.is_file() and sys.platform != "win32" and not standalone_renderer
+            else None
+        )
         file_names = _active_file_names(source) if file_argument is not None else set()
         extra = tuple(
             str(requirement)

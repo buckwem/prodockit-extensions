@@ -52,9 +52,9 @@ are supported by `prodockit.citations`, not by the BibTeX extension.
 diagram or formula.
 
 **What to do:** run `pdk diag`, then rerun `pdk pdf`. The PDF command prepares
-the project-local Mermaid or MathJax cache transparently when the content needs
-it. If diagnostics reports a missing Node runtime for maths, install Node with
-the operating-system package manager and rerun; npm is not required.
+the project-local Mermaid or MathJax cache when the content needs it. If
+diagnostics reports a problem with managed Node.js, run
+`pdk pdf --prepare mathjax` and check the reported preparation error.
 
 ## Browser and PDF layouts differ
 

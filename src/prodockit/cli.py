@@ -118,6 +118,7 @@ from prodockit.pdf.runtime_prepare import (
     RuntimeProviderUnavailableError,
     current_runtime_environment,
     prepare_runtime_components,
+    standalone_weasyprint_available,
 )
 from prodockit.pdf.runtime_store import RuntimeStoreError
 from prodockit.pdf.site import BuiltSiteError
@@ -388,12 +389,38 @@ def _echo_captured_stderr(error: Exception) -> None:
     click.echo(stderr, err=True)
 
 
+def _show_inventory(ctx: click.Context, option: click.Parameter, enabled: bool) -> None:
+    if not enabled or ctx.resilient_parsing:
+        return
+    import json
+
+    from prodockit.inventory import cyclonedx, licence_lines
+
+    try:
+        bom = cyclonedx()
+    except (OSError, ValueError, RuntimeStoreError, RuntimeProviderUnavailableError) as error:
+        raise click.ClickException(str(error)) from error
+    if option.name == "sbom":
+        click.echo(json.dumps(bom, indent=2))
+    else:
+        click.echo("\n".join(licence_lines(bom)))
+    ctx.exit()
+
+
 # `message="%(version)s"` prints the bare version, matching what
 # `zensical --version` does - these two are normally installed and
 # reported together, and click's own default ("prodockit, version X.Y.Z")
 # would need parsing to compare them.
 @click.group(context_settings={"help_option_names": ["-h", "--help"]})
 @click.version_option(__version__, "--version", message="%(version)s")
+@click.option(
+    "--license", is_flag=True, is_eager=True, expose_value=False, callback=_show_inventory,
+    help="List component licences and exit.",
+)
+@click.option(
+    "--sbom", is_flag=True, is_eager=True, expose_value=False, callback=_show_inventory,
+    help="Write a CycloneDX JSON software bill of materials and exit.",
+)
 @click.option(
     "--portable", "-p", is_flag=True,
     help="Use experimental source preparation for build/serve.",
@@ -1951,7 +1978,7 @@ def _choose_diagnostic_repair(candidate: Any) -> Any:
     "-o",
     "--online",
     is_flag=True,
-    help="Also check PyPI, npm advisories and the recorded template revision.",
+    help="Also check PyPI and the recorded template revision.",
 )
 @click.option(
     "--json",
@@ -2935,18 +2962,25 @@ def pdf(
                 include_index = resolve_index_settings(
                     project_config.markdown_extensions.get("prodockit.index")
                 ).include
-            if (sys.platform != "win32" and requested.intersection({"weasyprint", "all"})) or (
-                "all" in requested and include_index
-            ):
+            standalone = sys.platform == "win32" or standalone_weasyprint_available()
+            if not standalone and requested.intersection({"weasyprint", "all"}):
                 python_prepared = (
                     prepare_pdf_python_requirements(config_file, include_index=include_index)
                     if "all" in requested
                     else prepare_pdf_python_requirements(config_file)
                 )
+            elif include_index:
+                if sys.platform == "win32":
+                    python_prepared = prepare_pdf_python_requirements(
+                        config_file, include_index=True
+                    )
+                else:
+                    python_prepared = prepare_pdf_python_requirements(
+                        config_file, include_index=True, standalone_renderer=True
+                    )
             runtime_request = tuple(
-                component
-                for component in prepare_components
-                if not (sys.platform != "win32" and component.lower() == "weasyprint")
+                component for component in prepare_components
+                if standalone or component.lower() != "weasyprint"
             )
             prepared = prepare_runtime_components(config_file, runtime_request)
         except (
@@ -4337,7 +4371,6 @@ def _run_template_sync(
         append_ignores,
         append_log,
         apply_config_changes,
-        apply_dependency_updates,
         apply_file_actions,
         apply_seeds,
         atomic_write,
@@ -4348,7 +4381,6 @@ def _run_template_sync(
         classification_report,
         config_changes,
         default_branch,
-        dependency_updates,
         derive_baseline,
         edited_managed_stylesheets,
         git_reader,
@@ -4520,7 +4552,9 @@ def _run_template_sync(
             if requirements_path.exists()
             else None
         )
-        package_plan = plan_prodockit(template, installed=__version__, offline=offline)
+        package_plan = plan_prodockit(
+            template, installed=__version__, offline=offline, project=project
+        )
         if package_requirement:
             say_detail(f"Template Prodockit declaration: {package_requirement.specifier}")
         say_detail(f"Template-compatible Prodockit release: {package_plan.target}")
@@ -4724,7 +4758,6 @@ def _run_template_sync(
         # input managed by `pdk pins`, not only Prodockit and Zensical. The
         # resulting deterministic, offline alignment is applied below before
         # the branch is committed and sent for review (#705).
-        dependency_plan = dependency_updates(template, project)
         shared_drift = shared_file_drift(incoming_shared)
 
         adopt_steps = (
@@ -4769,7 +4802,6 @@ def _run_template_sync(
             or added
             or updated
             or ignores
-            or dependency_plan
             or shared_drift
             or stamp_is_stale
             or manifest_needs_update
@@ -4811,12 +4843,6 @@ def _run_template_sync(
             say_key(f"  Other project setup updates: {len(ignores)}")
             for entry in ignores:
                 say_detail(f"      {entry}")
-        if dependency_plan:
-            say_key("  Build dependency declarations to align:")
-            for dependency in dependency_plan:
-                say_key(f"      {dependency.package}: {dependency.version}")
-                for path in dependency.paths:
-                    say_detail(f"        {path}")
         if shared_drift:
             say_key(f"  Shared files to refresh: {len(shared_drift)}")
             for state in shared_drift:
@@ -4839,11 +4865,12 @@ def _run_template_sync(
         package_say = say_key if package_plan.needs_work else say
         package_say(f"  Action:   {package_plan.action.upper()}")
         package_say(f"  Current:  Prodockit {package_plan.installed}")
-        package_say(f"  Required: Prodockit {package_plan.target} (incoming template)")
+        compatible = " or later" if package_plan.minimum else ""
+        package_say(f"  Required: Prodockit {package_plan.target}{compatible} (incoming template)")
         package_say(
             f"  Will do:  install {package_plan.specifier} in the active interpreter"
             if package_plan.needs_work
-            else "  Will do:  verify the exact release in the active interpreter"
+            else "  Will do:  verify the active interpreter meets the template requirement"
         )
         say(f"  Command:  {_template_sync_command(package_plan.command)}")
         say(
@@ -4861,7 +4888,7 @@ def _run_template_sync(
         say(
             "  Result:   fresh-process handoff required"
             if package_plan.needs_work
-            else "  Result:   exact release already active; no installation"
+            else "  Result:   compatible release already active; no installation"
         )
         if package_plan.action == "downgrade":
             say_warning(
@@ -5236,11 +5263,6 @@ def _run_template_sync(
             )
             say_detail(f".gitignore: {len(ignores)} entries added")
             also_written.append(".gitignore")
-
-        dependency_files = apply_dependency_updates(project, dependency_plan)
-        if dependency_files:
-            also_written.extend(dependency_files)
-            say(f"Build dependencies: aligned managed pins in {len(dependency_files)} file(s)")
 
         try:
             refreshed_shared = apply_shared_files(

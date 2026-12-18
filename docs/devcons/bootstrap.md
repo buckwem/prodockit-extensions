@@ -418,28 +418,29 @@ repositories on every host.
 
 ### Stage 5 — Install PDF host software **Privileged**{: .install-privileged} **Optional**{: .bg-green}
 
-Complete this stage only when this machine will generate PDFs and its host
-software is missing. Installing Pango or Node.js needs administrator or `sudo`
-access. Skip this stage for website-only work and on Windows ARM64{% if is_surrey %},
-or on Surrey RemoteLabs without privileged access{% endif %}. The GitLab build
-can generate both PDFs.
+Complete this stage only if you will generate PDFs on a system that needs the
+system-backed renderer and its native libraries are missing. Installing Pango
+needs administrator or `sudo` access. Check
+[standalone renderer compatibility](../pdf.md#pdf-prerequisites) before
+installing any host libraries. Skip this stage for website-only work and on
+Windows ARM64.{% if is_surrey %} Surrey RemoteLabs can use the Linux x64 bundle
+where the compatibility requirements are met. The GitLab build can generate
+both PDFs.{% endif %}
 
 /// steps
 
-//// step | Install Pango and Node.js
+//// step | Install Pango
 
-Pango is needed for local PDFs on macOS and Ubuntu; Node.js is needed only
-when the PDF contains MathJax notation. Mermaid needs no Node.js. If the
-software is already present, verify it and skip installation. A website-only
-project needs neither prerequisite.
+On macOS and Ubuntu, install Pango only for the
+[system-backed renderer](../pdf.md#pdf-prerequisites). If it is already present,
+verify the installation. Prodockit prepares Node.js when PDF maths needs it.
 
 === ":material-apple: macOS"
 
     ```bash
-    brew install pango node
+    brew install pango
     export DYLD_FALLBACK_LIBRARY_PATH="$(brew --prefix)/lib"
-    brew list --versions pango node
-    node --version
+    brew list --versions pango
     ```
 
 === ":fontawesome-brands-windows: Windows"
@@ -447,36 +448,24 @@ project needs neither prerequisite.
     This step is for Windows x64 only. Do not run it on Windows ARM64; use the
     GitLab build for PDF generation instead. The supported Windows x64 path
     uses a verified project-local WeasyPrint runtime and needs no Pango or
-    MSYS2 installation. Install Node.js only for PDF mathematics:
-
-    ```powershell
-    winget install OpenJS.NodeJS.LTS
-    ```
-
-    Close and reopen PowerShell after installation, return to the project,
-    reactivate its virtual environment, and verify with `node --version`.
+    MSYS2 installation.
 
 === ":material-linux: Linux (Ubuntu)"
 
     ```bash
     sudo apt update
-    sudo apt install -y libpango-1.0-0 libpangoft2-1.0-0 libharfbuzz-subset0 nodejs
-    dpkg-query -W libpango-1.0-0 libpangoft2-1.0-0 libharfbuzz-subset0 nodejs
-    node --version
+    sudo apt install -y libpango-1.0-0 libpangoft2-1.0-0 libharfbuzz-subset0
+    dpkg-query -W libpango-1.0-0 libpangoft2-1.0-0 libharfbuzz-subset0
     ```
 
 {% if is_surrey %}
 === ":stag-stag_icon_32: Surrey RemoteLabs"
 
-    Pango and Node.js are not installed on the RemoteLabs image, and a student
-    account cannot install them. You can still build and preview the website.
-    A local PDF containing Mermaid or MathJax examples cannot be generated
-    there; the Surrey GitLab CI workflow has the software needed to render
-    those examples in its PDF build. Do not try to run `sudo apt` on RemoteLabs.
-{% endif %}
+    On compatible RemoteLabs systems, Prodockit prepares the standalone bundle.
+    If diagnostics reports missing host libraries on a system using the
+    system-backed renderer, use the Surrey GitLab workflow to generate the PDFs.
 
-For a PDF without mathematics, omit `node` or `nodejs` from the installation
-command and verification. No npm packages, browser or MSYS2 are required.
+{% endif %}
 
 ////
 
@@ -492,10 +481,8 @@ Stage 7's `zensical serve` refreshes the site with both downloads.
 {% if is_surrey %}
 !!! note "Surrey RemoteLabs: use GitLab for PDFs"
 
-    RemoteLabs does not provide Pango or Node.js, and student accounts cannot
-    install them. Build and preview the website locally, but skip these local
-    PDF steps. The Surrey GitLab CI workflow generates both PDF downloads on
-    its supported runner; check them on the published site.
+    If the host PDF libraries are unavailable, build and preview the website
+    locally and use the Surrey GitLab CI workflow to generate both PDFs.
 {% endif %}
 
 /// steps
@@ -520,8 +507,8 @@ Generate the rendered document from the completed website. On the first run,
 requirements and prepares verified project-local Pandoc and font caches. It
 also prepares Mermaid or MathJax only if the built content uses them (or their
 PDF configuration requests preloading). Later runs reuse healthy caches.
-This automatic preparation does not install the host Pango or Node.js software
-covered in Stage 5.
+MathJax preparation includes the managed Node.js runtime. Stage 5 covers host
+Pango where required.
 
 ```bash
 pdk pdf
@@ -663,10 +650,9 @@ If Adopt selects any activities, review them and apply the required alignment:
 pdk adopt --apply
 ```
 
-Adopt installs, upgrades, or downgrades the project software to the combination
-supported by the active Prodockit release. A second dry run is harmless when
-Template Sync has already performed this alignment; it reports that no work is
-needed.
+Adopt uses the project's requirements to install missing or incompatible Python
+packages. If Template Sync has already prepared a compatible environment, a
+second dry run reports the requirements as satisfied.
 
 Finish with Diagnostics before rebuilding or publishing:
 

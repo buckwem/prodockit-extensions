@@ -461,7 +461,7 @@ def test_first_site_proves_zensical_before_adopting_prodockit() -> None:
     renderer_choice = page[choose_renderers:adopt]
     assert "pdk adopt --configure" in renderer_choice
     assert "Adopt records the selection without installing a renderer" in renderer_choice
-    assert "mathematics also needs Node.js on `PATH`" in renderer_choice
+    assert "including Node.js when the PDF uses" in renderer_choice
     assert "pdk adopt --dry-run\n```" in page[adopt:]
     assert "```bash\npdk adopt --apply\n```" in page[adopt:]
     assert "pdk diag" in page[diagnose:add_content]
@@ -696,10 +696,10 @@ def test_manual_pdf_stage_matches_supported_platform_workflow() -> None:
 
     assert "This whole stage is optional" in pdf_stage
     assert "Skip it for website-only work and on Windows ARM64" in pdf_stage
-    assert "brew install pango node" in pdf_stage
+    assert "brew install pango\n" in pdf_stage
     assert 'export DYLD_FALLBACK_LIBRARY_PATH="$(brew --prefix)/lib"' in pdf_stage
-    assert "winget install OpenJS.NodeJS.LTS" in pdf_stage
-    assert "libpango-1.0-0 libpangoft2-1.0-0 libharfbuzz-subset0 nodejs" in pdf_stage
+    assert "winget install OpenJS.NodeJS.LTS" not in pdf_stage
+    assert "libpango-1.0-0 libpangoft2-1.0-0 libharfbuzz-subset0\n" in pdf_stage
     assert "pdk pdf --prepare all" in pdf_stage
     assert "pdf-requirements.txt" in pdf_stage
     assert "npm, `node_modules`, a browser or MSYS2" in pdf_stage

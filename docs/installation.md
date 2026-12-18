@@ -439,7 +439,7 @@ docs/ - content and appearance
   index.md - report cover
   references.md - formatted reference list
 overrides/ - Zensical theme customisations
-tools/ - pinned Mermaid and MathJax Node tooling
+tools/ - template publishing scripts
 .gitignore - generated and local files excluded from Git
 .gitlab-ci.yml - GitLab Pages build and deployment
 .prodockit-shared-files.toml - managed shared-file checksums

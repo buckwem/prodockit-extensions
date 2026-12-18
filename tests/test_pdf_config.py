@@ -81,9 +81,12 @@ def _page_with_mermaid(_project, source: str) -> str:
 
 
 @pytest.fixture(autouse=True)
-def _prepared_project_runtime(monkeypatch: pytest.MonkeyPatch) -> None:
+def _prepared_project_runtime(monkeypatch: pytest.MonkeyPatch, tmp_path: Path) -> None:
     """Configuration tests isolate orchestration from external boundaries."""
 
+    from prodockit.pdf import weasyprint_runtime
+
+    monkeypatch.setattr(weasyprint_runtime, "BUNDLE_MANIFEST", tmp_path / "no-bundles.json")
     monkeypatch.setattr(
         config,
         "_prepare_pdf_build_runtime",
@@ -1678,6 +1681,7 @@ def test_mathjax_discovery_and_directory_work_remain_enabled_for_used_maths(
         captured.update(kwargs)
 
     monkeypatch.setattr(config, "_find_tex2svg_script", find_tex2svg)
+    monkeypatch.setattr(config, "prepare_node", lambda *_args: root / "managed/node")
     monkeypatch.setattr(config, "build_pdf", build)
 
     build_pdf_from_built_site(str(root / "zensical.toml"))
@@ -1687,6 +1691,41 @@ def test_mathjax_discovery_and_directory_work_remain_enabled_for_used_maths(
     assert captured["tex2svg_script"] == "tools/mathjax/tex2svg.js"
     assert captured["math_dir"] == "math-assets"
     assert (root / "math-assets").is_dir()
+
+
+def test_used_custom_maths_adapter_prepares_only_managed_node(
+    project, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    root = project(extra='[project.extra]\npdf_tex2svg_script = "tex2svg.cjs"\n')
+    adapter = root / "tex2svg.cjs"
+    adapter.touch()
+    node = root / "managed node" / "node"
+    captured = {}
+    monkeypatch.setattr(
+        config,
+        "page_html",
+        lambda *_args: '<h1>Maths</h1><span class="arithmatex">\\(x^2\\)</span>',
+    )
+
+    def prepare_components(_config_path, components):
+        assert not components
+        return ()
+
+    def prepare_node(store, _environment):
+        assert store.root == root / ".prodockit" / "cache" / "pdf"
+        return node
+
+    monkeypatch.setattr(config, "prepare_runtime_components", prepare_components)
+    monkeypatch.setattr(config, "prepare_node", prepare_node)
+    monkeypatch.setattr(
+        config, "build_pdf", lambda _pages, _output_path, **kwargs: captured.update(kwargs)
+    )
+
+    build_pdf_from_built_site(str(root / "zensical.toml"))
+
+    assert captured["tex2svg_script"] == str(adapter)
+    assert captured["node_executable"] == str(node)
+    assert captured["mathjax_runtime"] == ""
 
 
 def test_used_maths_prepares_project_mathjax_and_passes_cached_runtime(
@@ -1715,6 +1754,8 @@ def test_used_maths_prepares_project_mathjax_and_passes_cached_runtime(
     monkeypatch.setattr(config, "prepare_runtime_components", prepare)
     monkeypatch.setattr(config, "mathjax_component_root", lambda path: path / "MathJax")
     monkeypatch.setattr(config, "mathjax_adapter_path", lambda: Path("adapter.cjs"))
+    node = root / "managed node" / "node"
+    monkeypatch.setattr(config, "cached_node", lambda *_args: node)
     monkeypatch.setattr(
         config, "build_pdf", lambda _pages, _output_path, **kwargs: captured.update(kwargs)
     )
@@ -1724,4 +1765,5 @@ def test_used_maths_prepares_project_mathjax_and_passes_cached_runtime(
     assert prepared == [("mathjax",)]
     assert captured["tex2svg_script"] == "adapter.cjs"
     assert captured["mathjax_runtime"] == str(cached / "MathJax")
+    assert captured["node_executable"] == str(node)
     assert captured["mathjax_available"] is True

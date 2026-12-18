@@ -31,10 +31,11 @@ from prodockit.config_diagnostics import inspect_config
 from prodockit.pdf.config import _find_tex2svg_script
 from prodockit.pdf.font_runtime import FontProvider
 from prodockit.pdf.font_runtime import probe_runtime as probe_font_runtime
-from prodockit.pdf.mathjax_runtime import MathJaxProvider, node_install_guidance
+from prodockit.pdf.mathjax_runtime import MathJaxProvider
 from prodockit.pdf.mathjax_runtime import probe_runtime as probe_mathjax_runtime
 from prodockit.pdf.mermaid_runtime import MermaidProvider
 from prodockit.pdf.mermaid_runtime import probe_runtime as probe_mermaid_runtime
+from prodockit.pdf.node_runtime import NODE_VERSION, cached_node
 from prodockit.pdf.pandoc_runtime import PandocProvider
 from prodockit.pdf.pandoc_runtime import probe_runtime as probe_pandoc_runtime
 from prodockit.pdf.python_requirements import (
@@ -43,19 +44,26 @@ from prodockit.pdf.python_requirements import (
     pdf_python_requirements_prepared,
 )
 from prodockit.pdf.runtime_config import PDF_SETTING_PATHS, load_pdf_runtime_config
-from prodockit.pdf.runtime_prepare import RuntimeProvider, current_runtime_environment
+from prodockit.pdf.runtime_prepare import (
+    RuntimeProvider,
+    current_runtime_environment,
+    standalone_weasyprint_available,
+)
 from prodockit.pdf.runtime_store import RuntimeStore
-from prodockit.pdf.weasyprint_runtime import WindowsWeasyPrintProvider, probe_runtime
+from prodockit.pdf.weasyprint_runtime import (
+    WindowsWeasyPrintProvider,
+    probe_runtime,
+    unix_weasyprint_provider,
+)
 from prodockit.pins import (
-    DEFAULT_PACKAGES,
     TESTED_VERSIONS,
     PinError,
     apply_version,
     discover,
-    resolve_latest,
 )
 from prodockit.project_config import ProjectConfig, ProjectConfigError, load_project_config
 from prodockit.project_integrity import renderer_requirements
+from prodockit.project_requirements import requirements_path
 from prodockit.renderer_health import probe_mathjax
 from prodockit.renderer_resilience import RetryReporter, run_with_retries
 from prodockit.shared_files import SharedFileError
@@ -63,6 +71,7 @@ from prodockit.shared_files import apply as apply_shared_files
 from prodockit.shared_files import inspect as inspect_shared_files
 from prodockit.table_jinja import untrimmed_table_controls
 from prodockit.text_encoding import inspect_project_text_encoding, project_text_files
+from prodockit.toolchain import requirement_actions
 from prodockit.weasyprint_probe import ProbeResult, pango_install_guidance, run_probe
 
 Status = Literal["pass", "warn", "fail"]
@@ -96,7 +105,6 @@ DIAGNOSTIC_IDS = frozenset(
         "renderer.mermaid",
         "renderer.mathjax",
         "renderer.inspection",
-        "renderer.security-inspection",
         "repository.git",
         "repository.template-metadata",
         "repository.template-update",
@@ -326,13 +334,13 @@ REPAIR_REGISTRY: dict[str, RepairPolicy] = {
     "renderer.weasyprint": RepairPolicy(
         "manual",
         "Diagnostics are read-only and do not install PDF runtimes or host libraries.",
-        "Run `pdk pdf --prepare weasyprint` on Windows; on macOS or Linux, install the "
-        "documented Pango prerequisite with the operating-system package manager.",
+        "Run `pdk pdf --prepare weasyprint`. For the system-backed renderer, follow "
+        "any reported host library guidance.",
     ),
     "renderer.node": RepairPolicy(
-        "prohibited",
-        "Node is system software and cannot be replaced as a project-local repair.",
-        "Install the supported Node version, then rerun diagnostics.",
+        "manual",
+        "Diagnostics are read-only and do not download project runtimes.",
+        "Run `pdk pdf --prepare mathjax` or let the next maths PDF build prepare Node.js.",
     ),
     "renderer.mermaid": RepairPolicy(
         "manual",
@@ -348,11 +356,6 @@ REPAIR_REGISTRY: dict[str, RepairPolicy] = {
         "manual",
         "The renderer must be inspectable before a safe repair can be planned.",
         "Correct the reported path or permission problem and rerun diagnostics.",
-    ),
-    "renderer.security-inspection": RepairPolicy(
-        "manual",
-        "An unavailable advisory inspection cannot justify dependency mutation.",
-        "Make `npm audit --omit=dev --json` work, then rerun online diagnostics.",
     ),
     "repository.git": RepairPolicy(
         "prohibited",
@@ -1023,6 +1026,18 @@ def _shared_files_candidates(check: DiagnosticResult) -> list[RepairCandidate]:
 def _pin_candidates(check: DiagnosticResult) -> list[RepairCandidate]:
     policy = REPAIR_REGISTRY[check.id]
     candidates: list[RepairCandidate] = []
+    if "requirements" in check.data:
+        return [
+            RepairCandidate(
+                "dependencies.pins.install-project-requirements",
+                check.id,
+                "manual",
+                "manual",
+                check.summary,
+                "Install the packages from the project's requirements file.",
+                check.details[-1] if check.details else "Review the project requirements.",
+            )
+        ]
     supported_mismatches = check.data.get("supported_mismatches", ())
     if supported_mismatches:
         candidates.append(
@@ -1759,7 +1774,7 @@ def repair_mixed_virtual_environment(
         )
     if environment.is_symlink() or not environment.is_dir():
         raise RepairTransactionError("the project .venv is missing or is a symlink")
-    requirements = project / "requirements.txt"
+    requirements = requirements_path(project)
     if not requirements.is_file() or requirements.is_symlink():
         raise RepairTransactionError("a regular project requirements.txt is required")
 
@@ -1845,7 +1860,7 @@ def repair_mixed_virtual_environment(
             [
                 str(python),
                 "-c",
-                "import prodockit, weasyprint, zensical; print(prodockit.__version__)",
+                "import prodockit, zensical; print(prodockit.__version__)",
             ],
             cwd=project,
             timeout=60,
@@ -2659,13 +2674,15 @@ def _configuration_check(config_file: Path) -> tuple[ProjectConfig | None, Diagn
 def _pdf_configuration_check(config: ProjectConfig) -> DiagnosticResult:
     policy = load_pdf_runtime_config(config.path)
     resolved = policy.resolve_pdf_settings(config.extra)
-    legacy = (*resolved.legacy, *resolved.shadowed_legacy)
+    legacy = tuple(
+        key for key in (*resolved.legacy, *resolved.shadowed_legacy) if key in PDF_SETTING_PATHS
+    )
     if not legacy:
         return DiagnosticResult(
             "project.pdf-configuration",
             "Project configuration and inputs",
             "pass",
-            "PDF-only settings use pdk-pdf.toml or supported defaults",
+            "PDF settings supported by pdk-pdf.toml use that file or supported defaults",
             (),
             {
                 "legacy_settings": [],
@@ -2871,83 +2888,26 @@ def _configuration_repairable_problems(
 
 
 def _pin_checks(root: Path, online: bool) -> list[DiagnosticResult]:
-    states = discover(str(root), DEFAULT_PACKAGES)
-    resolve_latest(states, offline=not online)
-    inconsistent = [state for state in states.values() if not state.is_consistent]
-    unsupported = [
-        state
-        for state in states.values()
-        if state.sites
-        and state.is_consistent
-        and state.current != TESTED_VERSIONS.get(state.package)
-    ]
-    behind = [state for state in states.values() if state.is_behind]
-    lookup_errors = [
-        f"{state.package}: {state.latest_error}"
-        for state in states.values()
-        if online and state.on_pypi and state.latest is None and state.latest_error
-    ]
-    details = [f"{state.package}: {', '.join(state.versions)}" for state in inconsistent]
-    details.extend(
-        (
-            f"{state.package}: declared {state.current}; supported with installed "
-            f"prodockit {prodockit.__version__}: {TESTED_VERSIONS[state.package]}; "
-            "run `pdk pins` and accept the tested default"
+    path = requirements_path(root)
+    actions = requirement_actions(path)
+    details = [action.description for action in actions]
+    if actions:
+        details.append(
+            f"Run `python -m pip install -r {path.relative_to(root).as_posix()}` "
+            "in the project environment."
         )
-        for state in unsupported
-    )
-    details.extend(
-        f"{state.package}: {state.current} -> {state.latest} available" for state in behind
-    )
-    details.extend(lookup_errors)
-    status: Status = (
-        "fail" if inconsistent else ("warn" if unsupported or behind or lookup_errors else "pass")
-    )
-    summary = (
-        f"{len(inconsistent)} package declaration(s) are inconsistent"
-        if inconsistent
-        else f"{len(unsupported)} declared version(s) are outside the supported combination"
-        if unsupported
-        else f"{len(behind)} package update(s) are available"
-        if behind
-        else "Package declarations are consistent"
-    )
     checks = [
         DiagnosticResult(
             "dependencies.pins",
             "Dependency and managed-file consistency",
-            status,
-            summary,
+            "fail" if actions else "pass",
+            (
+                f"{len(actions)} project requirement(s) need attention"
+                if actions
+                else "Installed packages satisfy the project requirements"
+            ),
             tuple(details),
-            {
-                "online": online,
-                "inconsistent": [state.package for state in inconsistent],
-                "supported_mismatches": [state.package for state in unsupported],
-                "updates": [state.package for state in behind],
-                "packages": [
-                    {
-                        "package": state.package,
-                        "versions": state.versions,
-                        "latest": state.latest,
-                        "tested": TESTED_VERSIONS.get(state.package),
-                        "fingerprint": _pin_state_fingerprint(root, state.package)
-                        if len(state.versions) > 1
-                        else None,
-                        "sites": [
-                            {
-                                "path": site.path,
-                                "line": site.line,
-                                "operator": site.op,
-                                "version": site.version,
-                                "kind": site.kind,
-                            }
-                            for site in state.sites
-                        ],
-                    }
-                    for state in states.values()
-                    if state.sites
-                ],
-            },
+            {"online": online, "requirements": path.relative_to(root).as_posix()},
         )
     ]
     try:
@@ -3001,58 +2961,6 @@ def _project_tool(root: Path, configured: object, defaults: tuple[str, ...]) -> 
             if spelling.is_file():
                 return spelling
     return None
-
-
-def _tool_result(
-    check_id: str,
-    name: str,
-    command: str,
-    *,
-    root: Path,
-    required: bool,
-    timeout_retries: int = 0,
-) -> DiagnosticResult:
-    info = (
-        _command(command, timeout_retries=timeout_retries)
-        if timeout_retries
-        else _command(command)
-    )
-    if info.path and not info.error:
-        return DiagnosticResult(
-            check_id,
-            "Rendering toolchain",
-            "pass",
-            f"{name} {info.version or 'is available'}",
-            (f"path: {_display_path(info.path, root)}",),
-            {"required": required, "path": _display_path(info.path, root), "version": info.version},
-        )
-    if info.path:
-        timed_out = bool(info.error and info.error.startswith("version probe timed out"))
-        return DiagnosticResult(
-            check_id,
-            "Rendering toolchain",
-            "fail" if required else "warn",
-            (
-                f"{name} version check timed out"
-                if timed_out
-                else f"{name} could not be used"
-            )
-            + (" but is required by this project" if required else " (optional)"),
-            ((info.error or "version check failed"),),
-            {
-                "required": required,
-                "path": _display_path(info.path, root),
-                "version": None,
-            },
-        )
-    return DiagnosticResult(
-        check_id,
-        "Rendering toolchain",
-        "fail" if required else "warn",
-        f"{name} is missing" + (" but required by this project" if required else " (optional)"),
-        ((info.error or "not found"),),
-        {"required": required, "path": None, "version": None},
-    )
 
 
 def _project_cached_runtime_check(
@@ -3149,13 +3057,17 @@ def _project_cached_runtime_check(
                 "deferred": deferred,
             },
         )
+    node = None
     try:
         if component == "pandoc":
             version = probe_pandoc_runtime(active.path, environment)
         elif component == "fonts":
             version = probe_font_runtime(active.path)
         elif component == "mathjax":
-            version = probe_mathjax_runtime(active.path)
+            node = cached_node(store, environment)
+            if node is None:
+                raise ValueError("Run `pdk pdf --prepare mathjax` to prepare managed Node.js.")
+            version = probe_mathjax_runtime(active.path, node=str(node))
         else:
             probe_mermaid_runtime(active.path)
             version = active.version
@@ -3187,6 +3099,7 @@ def _project_cached_runtime_check(
             "path": _display_path(active.path, root),
             "version": version,
             "sha256": active.sha256,
+            **({"node_path": _display_path(node, root)} if node is not None else {}),
         },
     )
 
@@ -3195,33 +3108,49 @@ def _explicit_mathjax_check(config: ProjectConfig, root: Path) -> DiagnosticResu
     """Probe the same author-selected script that the PDF build will use."""
     configured = str(config.extra["pdf_tex2svg_script"])
     script = _find_tex2svg_script(configured)
-    node = shutil.which("node")
+    node = None
+    deferred = False
     if script is None:
         problem = (
             f"Configured script {configured!r} does not exist. "
             "Correct or remove pdf_tex2svg_script."
         )
-    elif node is None:
-        problem = f"Node.js is unavailable. {node_install_guidance()}"
     else:
-        probe = probe_mathjax(node, script)
-        problem = probe.error or ""
+        try:
+            node = cached_node(RuntimeStore(root), current_runtime_environment())
+        except Exception as error:
+            problem = f"{type(error).__name__}: {error}"
+        else:
+            deferred = node is None
+            problem = (probe_mathjax(str(node), script).error or "") if node else ""
     path = _display_path(Path(script), root) if script else None
     details: tuple[str, ...] = (f"selected script: {path or configured}",)
     if problem:
         details += (
             f"{_sanitise_text(problem, root)} Remove pdf_tex2svg_script "
-            "to use the project-local JIT renderer.",
+            "to use the standard MathJax adapter.",
         )
+    if deferred:
+        details += ("Run `pdk pdf --prepare mathjax` or let the next maths build prepare Node.js.",)
+    summary = "Explicit MathJax script is healthy"
+    if problem:
+        summary = "Explicit MathJax script failed its health check"
+    elif deferred:
+        summary = "Explicit MathJax script will be checked after Node.js is prepared"
     return DiagnosticResult(
         "renderer.mathjax",
         "Rendering toolchain",
-        "fail" if problem else "pass",
-        "Explicit MathJax script failed its health check"
-        if problem
-        else "Explicit MathJax script is healthy",
+        "fail" if problem else "warn" if deferred else "pass",
+        summary,
         details,
-        {"required": True, "backend": "explicit-script", "path": path, "version": None},
+        {
+            "required": True,
+            "backend": "explicit-script",
+            "path": path,
+            "version": None,
+            "deferred": deferred,
+            "node_path": _display_path(node, root) if node is not None else None,
+        },
     )
 
 
@@ -3232,7 +3161,7 @@ def _windows_cached_weasyprint_check(
     required: bool,
 ) -> DiagnosticResult:
     environment = current_runtime_environment()
-    if environment.architecture in {"arm64", "aarch64"}:
+    if environment.system == "windows" and environment.architecture in {"arm64", "aarch64"}:
         return DiagnosticResult(
             "renderer.weasyprint",
             "Rendering toolchain",
@@ -3255,9 +3184,8 @@ def _windows_cached_weasyprint_check(
         policy = load_pdf_runtime_config(
             config.path if config is not None else root / "zensical.toml"
         ).policy_for("weasyprint")
-        descriptor = WindowsWeasyPrintProvider().resolve(
-            policy, environment
-        )
+        provider = unix_weasyprint_provider(environment) or WindowsWeasyPrintProvider()
+        descriptor = provider.resolve(policy, environment)
         store = RuntimeStore(root)
         active = store.active_for(descriptor)
         incompatible = store.active("weasyprint") if active is None else None
@@ -3540,7 +3468,7 @@ def _renderer_checks(
 
     checks.append(
         _windows_cached_weasyprint_check(config, root, required=pdf_required)
-        if sys.platform == "win32"
+        if sys.platform == "win32" or standalone_weasyprint_available(environment)
         else _system_weasyprint_check(
             root,
             required=pdf_required,
@@ -3550,33 +3478,28 @@ def _renderer_checks(
         )
     )
 
-    node = _tool_result(
+    node_path = mathjax.data.get("node_path")
+    node = DiagnosticResult(
         "renderer.node",
-        "Node",
-        "node",
-        root=root,
-        required=local_maths_required and not mathjax_deferred,
-        timeout_retries=1 if sys.platform == "win32" else 0,
+        "Rendering toolchain",
+        "pass"
+        if node_path
+        else "fail"
+        if local_maths_required and not mathjax_deferred
+        else "warn",
+        f"Managed Node.js {NODE_VERSION} is healthy"
+        if node_path
+        else "Managed Node.js has not passed the MathJax health check",
+        (f"path: {node_path}",)
+        if node_path
+        else ("Run `pdk pdf --prepare mathjax` or let the next maths build prepare Node.js.",),
+        {
+            "required": local_maths_required,
+            "deferred": mathjax_deferred,
+            "path": node_path,
+            "version": NODE_VERSION if node_path else None,
+        },
     )
-    if mathjax_deferred and node.status != "pass":
-        node = DiagnosticResult(
-            "renderer.node",
-            "Rendering toolchain",
-            "warn",
-            "Node will be checked on first MathJax use",
-            (
-                "PDF maths requires Node.js on PATH; pdk boot and pdk adopt do not "
-                "install this optional host prerequisite.",
-                f"{node_install_guidance()} Verify with `node --version`, then run "
-                "`pdk pdf` or `pdk pdf --prepare mathjax`. No npm packages, "
-                "node_modules, browser or MSYS2 are required.",
-            ),
-            {
-                **node.data,
-                "required": True,
-                "deferred": True,
-            },
-        )
     checks.extend((node, mermaid, mathjax))
     return checks
 
