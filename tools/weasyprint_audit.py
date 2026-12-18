@@ -76,7 +76,9 @@ class BundleInventory:
         licences = [{"expression": declared}] if declared else labels(classifiers)
         licences = licences or labels([dist.metadata.get("License", "").strip()])
         notices = [
-            Path(dist.locate_file(path)) for path in dist.files or () if NOTICE.search(path.name)
+            Path(dist.locate_file(path))
+            for path in dist.files or ()
+            if "licenses" in path.parts or NOTICE.search(path.name)
         ]
         return self.record(name, dist.version, licences, notices, "PyPI wheel")
 

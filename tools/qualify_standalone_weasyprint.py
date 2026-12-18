@@ -34,7 +34,15 @@ LIBRARIES = {
         "libharfbuzz-subset.so.0",
         "libfontconfig.so.1",
     ),
-    "Darwin": ("libpango-1.0.dylib", "libharfbuzz.0.dylib", "libfontconfig.1.dylib"),
+    "Darwin": (
+        "libglib-2.0.0.dylib",
+        "libgobject-2.0.0.dylib",
+        "libpango-1.0.0.dylib",
+        "libpangoft2-1.0.0.dylib",
+        "libharfbuzz.0.dylib",
+        "libharfbuzz-subset.0.dylib",
+        "libfontconfig.1.dylib",
+    ),
 }
 
 CONFIG = """[project]

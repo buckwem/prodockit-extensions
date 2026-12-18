@@ -152,7 +152,10 @@ jobs:
             https://github.com/buckwem/prodockit-extensions/releases/download/prodockit-v0.82.0/weasyprint-70.0-macos-arm64.tar.gz
           echo '1e72b3de7a57e72b799099fe35d0268acc363820411aa7c7bd8d8eba3e655a42  current-arm64.tar.gz' |
             shasum -a 256 --check
-          tar -xzf current-arm64.tar.gz weasyprint/fonts
+          tar -xzf current-arm64.tar.gz weasyprint/fonts \
+            weasyprint/licences/Inter-4.1/Inter-OFL.txt \
+            weasyprint/licences/JetBrainsMono-2.304/JetBrainsMono-OFL.txt
+          cp weasyprint/licences/*/*-OFL.txt weasyprint/fonts/
           printf '[{}]\n' > inventory-placeholder.json
           venv/bin/python "$source/tools/build_standalone_weasyprint.py" \
             --library-dir "$(brew --prefix)/lib" --fonts-dir weasyprint/fonts \

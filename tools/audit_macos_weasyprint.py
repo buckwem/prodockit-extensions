@@ -50,7 +50,9 @@ def audit(bundle: Path, analysis: Path, source_notices: Path, evidence: Path) ->
             for item in directory.glob("*")
             if NOTICE.search(item.name)
         ]
-        notices.extend((source_notices / name).glob("*"))
+        source = source_notices / name
+        notices.extend(path for path in source.glob("*") if NOTICE.search(path.name))
+        notices.extend((source / "LICENSES").glob("*.txt"))
         if name.startswith("python@"):
             notices.append(stdlib / "LICENSE.txt")
         expression = formulae[name]["license"]
@@ -104,7 +106,9 @@ def audit(bundle: Path, analysis: Path, source_notices: Path, evidence: Path) ->
             raise ValueError(f"{relative} has no unique source component: {sorted(owners)}")
         inventory.files[next(iter(owners))].add(relative)
         build = output("vtool", "-arch", "arm64", "-show-build", str(path))
-        deployment = re.findall(r"^\s+(?:minos|version)\s+(\d+(?:\.\d+)*)$", build, re.M)
+        deployment = re.findall(r"^\s+minos\s+(\d+(?:\.\d+)*)$", build, re.M)
+        if not deployment and "LC_VERSION_MIN_MACOSX" in build:
+            deployment = re.findall(r"^\s+version\s+(\d+(?:\.\d+)*)$", build, re.M)
         if not deployment or any(
             tuple(map(int, version.split(".")[:2])) > (15, 0) for version in deployment
         ):
