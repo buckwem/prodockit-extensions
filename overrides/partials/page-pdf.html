@@ -114,6 +114,11 @@
   {% include ".icons/material/file-pdf-box.svg" %}
 </a>
 {% endif %}
+{% if page.url == "devcons/portable-rendering/" %}
+<a href="{{ "page-pdfs/devcons/portable-rendering.pdf" | url }}" title="Download this page as PDF" class="md-content__button md-icon">
+  {% include ".icons/material/file-pdf-box.svg" %}
+</a>
+{% endif %}
 {% if page.url == "about/changelog/" %}
 <a href="{{ "page-pdfs/about/changelog.pdf" | url }}" title="Download this page as PDF" class="md-content__button md-icon">
   {% include ".icons/material/file-pdf-box.svg" %}
