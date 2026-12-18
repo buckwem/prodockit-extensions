@@ -72,7 +72,7 @@ _UNSUPPORTED = re.compile(_AFFECTED_SYNTAX + "|" + _CONTAINER_MARKER, re.MULTILI
 _EXPLICIT_AFFECTED = re.compile(_AFFECTED_SYNTAX)
 _HTML_CONTAINER_MARKER = re.compile(_CONTAINER_MARKER, re.MULTILINE)
 _LIST_MARKER = re.compile(r" *(?:[-+*]|[0-9]+\.)(?: {1,4}(?! )|(?=\n|$))")
-_ATTRS = re.compile(r"\s+\{(?::\s*)?([^{}]*)\}\s*$")
+_ATTRS = re.compile(r"\s+\{(?P<marker>:\s*)?(?P<values>[^{}]*)\}\s*$")
 MKDOCSTRINGS_EXTENSION = "zensical.extensions.mkdocstrings"
 _API_DIRECTIVE = re.compile(
     r"^[ \t]*(?:(?:>|[-+*]|\d+\.)[ \t]*)*(?:#{1,6}[ \t]*)?:::[ \t]*\S"
@@ -783,11 +783,13 @@ def _heading_records(
         # Preserve authored attributes, adding an explicit renderer-independent ID.
         line = re.sub(r"\s+#+\s*$", "", line)
         attrs = _ATTRS.search(line)
-        if attrs is not None:
-            if not re.search(r"(?:^|\s)(?:#\S+|id\s*=)", attrs.group(1)):
-                line = line[: attrs.start()] + f" {{: {attrs.group(1)} #{ident} }}"
-        else:
+        if attrs is None or not (attrs["marker"] or attrs["values"].strip()):
+            # Empty braces are literal heading text in the ordinary renderer.
             line += f" {{: #{ident} }}"
+        elif not re.search(r"(?:^|\s)(?:#\S+|id\s*=)", attrs["values"]):
+            # An otherwise empty colon marker is parsed as a valueless attribute.
+            values = attrs["values"] if attrs["values"].strip() else ":"
+            line = line[: attrs.start()] + f" {{: {values} #{ident} }}"
         page.edits.append(Edit(start, end, "heading", line + "\n"))
     while caption is not None:
         register(caption)

@@ -2235,6 +2235,36 @@ macros.prescan = forbidden
         validate(prepared)
 
 
+def test_portable_empty_heading_attributes_match_ordinary_build(portable_project: Path) -> None:
+    root = portable_project.parent
+    guide = root / "docs/guide/install.md"
+    guide.write_text(
+        guide.read_text(encoding="utf-8").replace(
+            "## Installation",
+            "## Installation {: }\n\n"
+            "## Compact {:}\n\n"
+            "## Spaced { : }\n\n"
+            "## Empty {}\n\n"
+            "## Empty { }\n\n"
+            '## Explicit {: #named data-note="preserved" }',
+        ),
+        encoding="utf-8",
+    )
+    authored = guide.read_bytes()
+    ordinary = CliRunner().invoke(main, ["build", "--clean", "--strict", "-f", str(portable_project)])
+    assert ordinary.exit_code == 0, ordinary.output
+    prepared = build(str(portable_project))
+    for path in ("guide/install/index.html", "search.json"):
+        assert (prepared.site / path).read_bytes() == (root / "site" / path).read_bytes()
+    built = _article(prepared.site / "guide/install/index.html")
+    assert [tag["id"] for tag in built.select("article h2")] == [
+        "installation", "compact", "spaced", "empty", "empty_1", "named",
+    ]
+    assert built.select_one("article a.prodockit-ref")["href"] == "#installation"
+    assert guide.read_bytes() == authored
+    validate(prepared, require_receipt=True)
+
+
 def test_portable_heading_with_raw_html_matches_ordinary_build(portable_project: Path) -> None:
     root = portable_project.parent
     home = root / "docs/index.md"
