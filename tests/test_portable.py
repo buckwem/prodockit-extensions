@@ -35,6 +35,26 @@ from prodockit.portable.project import Prepared, build, prepare, validate
 
 
 @pytest.fixture
+def disable_private_context(monkeypatch: pytest.MonkeyPatch) -> Callable[[], None]:
+    guard = Path(__file__).resolve().parent / "fixtures/portable/private_context_disabled"
+
+    def activate() -> None:
+        monkeypatch.setenv("PYTHONPATH", os.pathsep.join((str(guard), os.environ["PYTHONPATH"])))
+        checked = subprocess.run(
+            [
+                sys.executable, "-c",
+                "import sys; assert sys.modules['sitecustomize'].PRIVATE_CONTEXT_DISABLED",
+            ],
+            capture_output=True,
+            text=True,
+            timeout=10,
+        )
+        assert checked.returncode == 0, checked.stderr
+
+    return activate
+
+
+@pytest.fixture
 def portable_project(tmp_path: Path, monkeypatch: pytest.MonkeyPatch) -> Path:
     package_root = Path(prodockit.__file__).resolve().parents[1]
     monkeypatch.setenv("PYTHONPATH", str(package_root))
@@ -919,8 +939,9 @@ def test_portable_hotspots_match_ordinary_block_boundaries(
     assert (root / "site/search.json").read_bytes() == (portable.site / "search.json").read_bytes()
 
 
-def test_build_without_private_context_and_switch_back(
-    portable_project: Path, monkeypatch: pytest.MonkeyPatch
+def test_prepare_build_and_validate_without_private_context(
+    portable_project: Path, disable_private_context: Callable[[], None],
+    monkeypatch: pytest.MonkeyPatch,
 ) -> None:
     root = portable_project.parent
     runner = CliRunner()
@@ -928,43 +949,42 @@ def test_build_without_private_context_and_switch_back(
     assert result.exit_code == 0, result.output
     original = _article(root / "site/index.html").select_one("a.prodockit-ref")
     assert original is not None
-    # A separate Python startup hook makes private Prodockit context use fatal
-    # in the child CLI as well as in preparation. Zensical may use its own API.
-    guard = root / "guard"
-    guard.mkdir()
-    (guard / "sitecustomize.py").write_text("""import prodockit._zensical_page_context as context
-def forbidden(*args, **kwargs):
-    raise AssertionError("private page context was called")
-context._rendering_context = forbidden
-from prodockit.headings import HeadingsTreeprocessor
-HeadingsTreeprocessor.run = forbidden
-""")
-    monkeypatch.setenv("PYTHONPATH", str(guard) + os.pathsep + os.environ["PYTHONPATH"])
-    import prodockit._zensical_page_context as context
+    normal_path = os.environ["PYTHONPATH"]
+    disable_private_context()
 
-    with monkeypatch.context() as isolated:
-        isolated.setattr(
-            context, "_rendering_context", lambda *_: pytest.fail("private page context was called")
+    def invoke(*args: str) -> str:
+        result = subprocess.run(
+            [sys.executable, "-m", "prodockit", "--portable", *args],
+            cwd=root, capture_output=True, encoding="utf-8", errors="replace", timeout=60,
         )
-        from prodockit.headings import HeadingsTreeprocessor
+        assert result.returncode == 0, result.stdout + result.stderr
+        return result.stdout
 
-        isolated.setattr(
-            HeadingsTreeprocessor, "run", lambda *_: pytest.fail("legacy heading adapter was called")
-        )
-        prepared = build(str(portable_project))
-    portable = _article(prepared.site / "index.html")
+    def manifest_from(output: str) -> Path:
+        paths = [line.removeprefix("Manifest: ") for line in output.splitlines()
+                 if line.startswith("Manifest: ")]
+        assert len(paths) == 1, output
+        return Path(paths[0])
+
+    prepared = manifest_from(invoke("prepare", "-f", str(portable_project)))
+    assert read_manifest(prepared)["mode"] == "portable"
+    assert "1.1 Installation" in (prepared.parent / "docs/index.md").read_text(encoding="utf-8")
+    manifest = manifest_from(invoke("build", "-f", str(portable_project)))
+    assert "validated" in invoke("validate", "--manifest", str(manifest))
+    site = manifest.parent / "site"
+    portable = _article(site / "index.html")
     ref = portable.select_one("a.prodockit-ref")
     assert ref is not None
     assert (ref["href"], ref.get_text()) == (original["href"], original.get_text())
     assert portable.select_one("table") is not None
     assert (
-        _article(prepared.site / "guide/install/index.html").select_one("figure.pdk-hotspots")
+        _article(site / "guide/install/index.html").select_one("figure.pdk-hotspots")
         is not None
     )
-    assert json.loads((prepared.site / ".pdk-build.json").read_text())["mode"] == "portable"
+    assert json.loads((site / ".pdk-build.json").read_text())["mode"] == "portable"
     # Switching back never consumes the prepared tree, even if it is damaged.
-    (prepared.config.parent / "docs/index.md").write_text("BROKEN PREPARED SOURCE")
-    monkeypatch.setenv("PYTHONPATH", str(Path(__file__).resolve().parents[1] / "src"))
+    (manifest.parent / "docs/index.md").write_text("BROKEN PREPARED SOURCE")
+    monkeypatch.setenv("PYTHONPATH", normal_path)
     result = runner.invoke(main, ["build", "-f", str(portable_project), "--clean", "--strict"])
     assert result.exit_code == 0, result.output
     assert (
@@ -3092,7 +3112,8 @@ def _await_preview(
 
 
 def test_live_preview_rebuild_recovery_and_switching(
-    portable_project: Path, preview_address: str
+    portable_project: Path, preview_address: str,
+    disable_private_context: Callable[[], None], monkeypatch: pytest.MonkeyPatch,
 ) -> None:
     root = portable_project.parent
     address = preview_address
@@ -3128,6 +3149,8 @@ def test_live_preview_rebuild_recovery_and_switching(
 
     source = root / "docs/guide/install.md"
     log = root / "preview.log"
+    normal_path = os.environ["PYTHONPATH"]
+    disable_private_context()
     with _live_preview(portable_project, address, log) as process:
         await_value("1.1 Installation", process, log)
         source.write_text(
@@ -3171,6 +3194,7 @@ def test_live_preview_rebuild_recovery_and_switching(
         assert status("guide/renamed/") == 404
     assert not (root / ".pdk/portable/lock").exists()
     # The same original project can immediately be served through the other path.
+    monkeypatch.setenv("PYTHONPATH", normal_path)
     with _live_preview(portable_project, address, log, portable=False) as process:
         await_value("Home", process, log)
     port = int(address.rsplit(":", 1)[1])

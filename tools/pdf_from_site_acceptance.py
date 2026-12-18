@@ -22,6 +22,10 @@ import tempfile
 import venv
 from pathlib import Path
 
+PRIVATE_CONTEXT_GUARD = (
+    Path(__file__).resolve().parents[1] / "tests/fixtures/portable/private_context_disabled"
+)
+
 
 class AcceptanceError(RuntimeError):
     """The installed wheel failed an acceptance condition."""
@@ -46,9 +50,13 @@ def environment_command(environment: Path, name: str) -> Path:
     return environment / directory / f"{name}{suffix}"
 
 
-def run(command: list[str], cwd: Path) -> subprocess.CompletedProcess[str]:
+def run(
+    command: list[str], cwd: Path, *, disable_private_context: bool = False,
+) -> subprocess.CompletedProcess[str]:
     env = dict(os.environ)
     env.pop("PYTHONPATH", None)
+    if disable_private_context:
+        env["PYTHONPATH"] = str(PRIVATE_CONTEXT_GUARD)
     env["PATH"] = os.pathsep.join((str(Path(command[0]).parent), env.get("PATH", "")))
     result = subprocess.run(
         command,
@@ -553,7 +561,15 @@ docs/
     theme = b'<meta name="pdk-parity-theme" content="captured">'
     if theme not in original_html or theme not in portable_html:
         raise AcceptanceError("custom theme marker missing from a build")
-    run([pdk, "-p", "pdf", "--manifest", str(manifest)], project)
+    run(
+        [
+            str(python), "-c",
+            "import sys; assert sys.modules['sitecustomize'].PRIVATE_CONTEXT_DISABLED",
+        ],
+        project,
+        disable_private_context=True,
+    )
+    run([pdk, "-p", "pdf", "--manifest", str(manifest)], project, disable_private_context=True)
     portable = manifest.parent / "pdf/site_documentation.pdf"
     if ordinary.read_bytes() != baseline.read_bytes() or (
         ordinary_html.read_bytes() != original_html
