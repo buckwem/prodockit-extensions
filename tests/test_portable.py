@@ -15,6 +15,9 @@ import sys
 import time
 import urllib.error
 import urllib.request
+from collections.abc import Callable, Iterator
+from contextlib import contextmanager
+from io import BytesIO
 from pathlib import Path
 from unittest.mock import Mock
 
@@ -3041,14 +3044,59 @@ if not console.GenerateConsoleCtrlEvent(0, 0):
             process.wait(timeout=10)
 
 
-def test_live_preview_rebuild_recovery_and_switching(portable_project: Path) -> None:
-    root = portable_project.parent
+@pytest.fixture
+def preview_address() -> str:
     with socket.socket() as available:
         available.bind(("127.0.0.1", 0))
-        port = available.getsockname()[1]
-    address = f"127.0.0.1:{port}"
+        return f"127.0.0.1:{available.getsockname()[1]}"
+
+
+@contextmanager
+def _live_preview(
+    config: Path, address: str, log: Path, *, portable: bool = True, pandoc: str | None = None
+) -> Iterator[subprocess.Popen]:
+    command = [sys.executable, "-m", "prodockit"]
+    if portable:
+        command.append("-p")
+    command.extend(["serve", "-f", str(config), "-a", address])
+    if pandoc is not None:
+        command.extend(["--pandoc", pandoc])
+    with log.open("w", encoding="utf-8") as output:
+        process = subprocess.Popen(
+            command,
+            stdout=output,
+            stderr=subprocess.STDOUT,
+            creationflags=getattr(subprocess, "CREATE_NEW_CONSOLE", 0),
+        )
+        try:
+            yield process
+        finally:
+            _interrupt_live_preview(process)
+        assert process.returncode == 0, log.read_text(encoding="utf-8", errors="replace")
+
+
+def _await_preview(
+    process: subprocess.Popen, log: Path, description: str, matches: Callable[[], bool]
+) -> None:
+    until = time.monotonic() + 25
+    while time.monotonic() < until:
+        assert process.poll() is None, log.read_text(encoding="utf-8", errors="replace")
+        try:
+            if matches():
+                return
+        except OSError:
+            # The listener can briefly be unavailable during a generation swap.
+            pass
+        time.sleep(0.1)
+    pytest.fail(f"preview did not serve {description}: {log.read_text(encoding='utf-8', errors='replace')}")
+
+
+def test_live_preview_rebuild_recovery_and_switching(
+    portable_project: Path, preview_address: str
+) -> None:
+    root = portable_project.parent
+    address = preview_address
     opener = urllib.request.build_opener(urllib.request.ProxyHandler({}))
-    creationflags = getattr(subprocess, "CREATE_NEW_CONSOLE", 0)
 
     def fetch() -> str:
         try:
@@ -3060,13 +3108,7 @@ def test_live_preview_rebuild_recovery_and_switching(portable_project: Path) -> 
             return ""
 
     def await_value(expected: str, process: subprocess.Popen, log: Path) -> None:
-        until = time.monotonic() + 25
-        while time.monotonic() < until:
-            assert process.poll() is None, log.read_text()
-            if fetch() == expected:
-                return
-            time.sleep(0.1)
-        pytest.fail(f"preview did not reach {expected!r}: {log.read_text()}")
+        _await_preview(process, log, repr(expected), lambda: fetch() == expected)
 
     def await_error(message: str, process: subprocess.Popen) -> None:
         until = time.monotonic() + 15
@@ -3086,89 +3128,153 @@ def test_live_preview_rebuild_recovery_and_switching(portable_project: Path) -> 
 
     source = root / "docs/guide/install.md"
     log = root / "preview.log"
-    with log.open("w") as output:
-        process = subprocess.Popen(
-            [
-                sys.executable,
-                "-m",
-                "prodockit",
-                "-p",
-                "serve",
-                "-f",
-                str(portable_project),
-                "-a",
-                address,
-            ],
-            stdout=output,
-            stderr=subprocess.STDOUT,
-            creationflags=creationflags,
+    with _live_preview(portable_project, address, log) as process:
+        await_value("1.1 Installation", process, log)
+        source.write_text(
+            source.read_text().replace(
+                "## Installation", "## Updated installation {: #installation }"
+            )
         )
-        try:
-            await_value("1.1 Installation", process, log)
-            source.write_text(
-                source.read_text().replace(
-                    "## Installation", "## Updated installation {: #installation }"
-                )
-            )
-            await_value("1.1 Updated installation", process, log)
-            edited = source.read_text()
-            source.write_text("---\ntitle: [\n---\n\n" + edited)
-            await_error("invalid YAML front matter", process)
-            assert fetch() == "1.1 Updated installation"
-            source.write_text(edited)
-            home = root / "docs/index.md"
-            original = home.read_text()
-            home.write_text(original.replace("ref{installation}", "ref{missing}"))
-            await_error("unresolved reference 'missing'", process)
-            assert fetch() == "1.1 Updated installation"
-            home.write_text(original)
-            source.write_text(
-                source.read_text().replace("Updated installation", "Final installation")
-            )
-            await_value("1.1 Final installation", process, log)
+        await_value("1.1 Updated installation", process, log)
+        edited = source.read_text()
+        source.write_text("---\ntitle: [\n---\n\n" + edited)
+        await_error("invalid YAML front matter", process)
+        assert fetch() == "1.1 Updated installation"
+        source.write_text(edited)
+        home = root / "docs/index.md"
+        original = home.read_text()
+        home.write_text(original.replace("ref{installation}", "ref{missing}"))
+        await_error("unresolved reference 'missing'", process)
+        assert fetch() == "1.1 Updated installation"
+        home.write_text(original)
+        source.write_text(
+            source.read_text().replace("Updated installation", "Final installation")
+        )
+        await_value("1.1 Final installation", process, log)
 
-            renamed = source.rename(source.with_name("renamed.md"))
-            await_error("navigation pages are missing: guide/install.md", process)
-            assert status("guide/install/") == 200
-            config = portable_project.read_text()
-            portable_project.write_text(config.replace("guide/install.md", "guide/renamed.md"))
-            renamed.write_text(renamed.read_text().replace("Final installation", "Renamed guide"))
-            await_value("1.1 Renamed guide", process, log)
-            assert status("guide/renamed/") == 200
-            assert status("guide/install/") == 404
+        renamed = source.rename(source.with_name("renamed.md"))
+        await_error("navigation pages are missing: guide/install.md", process)
+        assert status("guide/install/") == 200
+        config = portable_project.read_text()
+        portable_project.write_text(config.replace("guide/install.md", "guide/renamed.md"))
+        renamed.write_text(renamed.read_text().replace("Final installation", "Renamed guide"))
+        await_value("1.1 Renamed guide", process, log)
+        assert status("guide/renamed/") == 200
+        assert status("guide/install/") == 404
 
-            renamed.unlink()
-            await_error("navigation pages are missing: guide/renamed.md", process)
-            assert status("guide/renamed/") == 200
-            portable_project.write_text(config.replace('{Guide = "guide/install.md"}, ', ""))
-            home.write_text(original.replace("{installation}", "{home}"))
-            await_value("Home", process, log)
-            assert status("guide/renamed/") == 404
-        finally:
-            _interrupt_live_preview(process)
-        assert process.returncode == 0, log.read_text()
+        renamed.unlink()
+        await_error("navigation pages are missing: guide/renamed.md", process)
+        assert status("guide/renamed/") == 200
+        portable_project.write_text(config.replace('{Guide = "guide/install.md"}, ', ""))
+        home.write_text(original.replace("{installation}", "{home}"))
+        await_value("Home", process, log)
+        assert status("guide/renamed/") == 404
     assert not (root / ".pdk/portable/lock").exists()
     # The same original project can immediately be served through the other path.
-    with log.open("w") as output:
-        process = subprocess.Popen(
-            [
-                sys.executable,
-                "-m",
-                "prodockit",
-                "serve",
-                "-f",
-                str(portable_project),
-                "-a",
-                address,
-            ],
-            stdout=output,
-            stderr=subprocess.STDOUT,
-            creationflags=creationflags,
-        )
-        try:
-            await_value("Home", process, log)
-        finally:
-            _interrupt_live_preview(process)
-        assert process.returncode == 0, log.read_text()
+    with _live_preview(portable_project, address, log, portable=False) as process:
+        await_value("Home", process, log)
+    port = int(address.rsplit(":", 1)[1])
     with pytest.raises(OSError), socket.create_connection(("127.0.0.1", port), timeout=0.5):
         pytest.fail("The ordinary preview is still listening after shutdown")
+
+
+@pytest.mark.skipif(shutil.which("pandoc") is None, reason="requires real Pandoc citeproc")
+def test_live_preview_rebuilds_for_csl_only_edit(
+    portable_project: Path, preview_address: str
+) -> None:
+    root = portable_project.parent
+    source = root / "docs/index.md"
+    bibliography = root / "references.bib"
+    style = root / "preview.csl"
+    style.write_text(
+        """<?xml version="1.0" encoding="utf-8"?>
+<style xmlns="http://purl.org/net/xbiblio/csl" version="1.0" class="in-text">
+  <info>
+    <title>Portable preview test</title>
+    <id>https://example.test/csl/portable-preview</id>
+    <updated>2026-01-01T00:00:00+00:00</updated>
+  </info>
+  <macro name="titled">
+    <text variable="title" prefix="Before: "/>
+  </macro>
+  <citation>
+    <layout prefix="(" suffix=")"><text macro="titled"/></layout>
+  </citation>
+  <bibliography>
+    <layout><text macro="titled"/></layout>
+  </bibliography>
+</style>
+""",
+        encoding="utf-8",
+    )
+    with portable_project.open("a", encoding="utf-8") as config:
+        config.write('\n[project.markdown_extensions."prodockit.bibliography"]\n')
+        config.write('csl_style = "preview.csl"\n')
+    with source.open("a", encoding="utf-8") as page:
+        page.write("\nSee \\cite{guide}.\n\n\\pagebibliography\n")
+    bibliography.write_text(
+        "@book{guide, title={Guide}, author={Doe, Jane}, year={2025}}\n", encoding="utf-8"
+    )
+    unchanged = {path: path.read_bytes() for path in (source, bibliography, portable_project)}
+    opener = urllib.request.build_opener(urllib.request.ProxyHandler({}))
+    log = root / "preview.log"
+    pandoc = shutil.which("pandoc")
+    assert pandoc is not None
+
+    def matches(label: str) -> bool:
+        with opener.open(f"http://{preview_address}/", timeout=0.5) as response:
+            soup = BeautifulSoup(response.read(), "html.parser")
+        citation = soup.select_one(".prodockit-bib-cite")
+        entry = soup.select_one("#ref-guide.csl-entry")
+        return (
+            citation is not None and citation.get_text(strip=True) == f"({label}: Guide)"
+            and entry is not None and f"{label}: Guide" in entry.get_text()
+        )
+
+    with _live_preview(portable_project, preview_address, log, pandoc=pandoc) as process:
+        _await_preview(process, log, "the original citation style", lambda: matches("Before"))
+        style.write_text(
+            style.read_text(encoding="utf-8").replace("Before: ", "After: "), encoding="utf-8"
+        )
+        _await_preview(process, log, "the updated citation style", lambda: matches("After"))
+    assert {path: path.read_bytes() for path in unchanged} == unchanged
+
+
+def test_live_preview_rebuilds_for_image_dimension_change(
+    portable_project: Path, preview_address: str
+) -> None:
+    root = portable_project.parent
+    source = root / "docs/guide/install.md"
+    image_path = root / "docs/assets/map.png"
+    unchanged = {path: path.read_bytes() for path in (source, portable_project)}
+    opener = urllib.request.build_opener(urllib.request.ProxyHandler({}))
+    base_url = f"http://{preview_address}"
+    log = root / "preview.log"
+
+    def matches(size: tuple[int, int], hotspot_size: tuple[int, int]) -> bool:
+        with opener.open(f"{base_url}/guide/install/", timeout=0.5) as response:
+            soup = BeautifulSoup(response.read(), "html.parser")
+        image = soup.select_one("figure.pdk-hotspots img")
+        hotspot = soup.select_one('.pdk-hotspots-region[aria-label="Installation"]')
+        if image is None or hotspot is None:
+            return False
+        if (image["width"], image["height"]) != tuple(map(str, size)):
+            return False
+        width, height = hotspot_size
+        if hotspot["style"] != f"left:0.0000000000%;top:0.0000000000%;width:{width:.10f}%;height:{height:.10f}%":
+            return False
+        with (
+            opener.open(f"{base_url}/assets/map.png", timeout=0.5) as response,
+            Image.open(BytesIO(response.read())) as rendered_image,
+        ):
+            return rendered_image.size == size
+
+    with _live_preview(portable_project, preview_address, log) as process:
+        _await_preview(
+            process, log, "the original image and hotspot", lambda: matches((200, 100), (50, 50))
+        )
+        Image.new("RGB", (400, 250)).save(image_path)
+        _await_preview(
+            process, log, "the resized image and hotspot", lambda: matches((400, 250), (25, 20))
+        )
+    assert {path: path.read_bytes() for path in unchanged} == unchanged
