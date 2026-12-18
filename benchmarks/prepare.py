@@ -69,7 +69,7 @@ else:
             shutil.copyfileobj(executable, output)
     binary.chmod(0o755)
     tools = base / "system-tools"
-    for name in ("bash", "sh", "env", "git", "uname", "which"):
+    for name in ("bash", "sh", "env", "git", "uname", "which", "dirname"):
         if target := shutil.which(name):
             (tools / name).symlink_to(target)
     clean_path = str(tools)
