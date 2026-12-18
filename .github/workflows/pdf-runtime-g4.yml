@@ -97,6 +97,46 @@ jobs:
             docs/gettingstarted.pdf
           if-no-files-found: warn
 
+  standalone-windows:
+    name: Cold Windows x64 maths PDF and component inventories
+    runs-on: windows-2025
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@v5
+        with:
+          fetch-depth: 0
+      - uses: actions/setup-python@v5
+        with:
+          python-version-file: .python-version
+          architecture: x64
+      - name: Build and install the candidate wheel in a fresh environment
+        shell: pwsh
+        run: |
+          python -m pip wheel --no-deps --wheel-dir "$env:RUNNER_TEMP/pdf-wheels" .
+          if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
+          python -m venv "$env:RUNNER_TEMP/pdf-venv"
+          if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
+          $wheel = (Get-ChildItem "$env:RUNNER_TEMP/pdf-wheels/prodockit-*.whl").FullName
+          & "$env:RUNNER_TEMP/pdf-venv/Scripts/python.exe" -m pip install $wheel pypdf
+      - name: Build from an empty runtime cache and verify both inventories
+        shell: pwsh
+        run: |
+          $venv = "$env:RUNNER_TEMP/pdf-venv/Scripts"
+          $env:PATH = "$venv;$env:SystemRoot/System32;$env:SystemRoot"
+          $env:PYTHONUTF8 = "1"
+          & "$venv/python.exe" tools/qualify_standalone_weasyprint.py --hosted-windows "$env:RUNNER_TEMP/windows-pdf"
+      - name: Retain the actual PDF, formulas and inventories
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: standalone-weasyprint-windows-x64
+          path: |
+            ${{ runner.temp }}/windows-pdf/docs/site_documentation.pdf
+            ${{ runner.temp }}/windows-pdf/formulae/*.svg
+            ${{ runner.temp }}/windows-pdf/qualification-licences.tsv
+            ${{ runner.temp }}/windows-pdf/qualification.cdx.json
+          if-no-files-found: warn
+
   standalone-linux:
     name: Published bundle on Ubuntu ${{ matrix.ubuntu }} ${{ matrix.architecture }}
     runs-on: ${{ matrix.runner }}

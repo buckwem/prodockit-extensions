@@ -1,0 +1,1652 @@
+{
+  "sha256": "ab1151f210b4e6bb7aa7a79e91a67e8ddb760094c107bfda55241b6aaefe7d53",
+  "coverage": "Audited for this exact upstream Windows archive. Covers shipped executable files, frozen third-party modules and identified compiled-in libraries. Versions are supplied where verified. The archive has no upstream component manifest, so exhaustive static-link coverage is unconfirmed.",
+  "components": [
+    {
+      "type": "library",
+      "bom-ref": "weasyprint-windows:brotli",
+      "name": "Brotli (MSYS2)",
+      "licenses": [
+        {
+          "license": {
+            "id": "MIT"
+          }
+        }
+      ],
+      "externalReferences": [
+        {
+          "type": "documentation",
+          "url": "https://packages.msys2.org/base/mingw-w64-brotli"
+        }
+      ],
+      "evidence": {
+        "occurrences": [
+          {
+            "location": "onedir/weasyprint/_internal/libbrotlicommon.dll"
+          },
+          {
+            "location": "onedir/weasyprint/_internal/libbrotlidec.dll"
+          }
+        ]
+      }
+    },
+    {
+      "type": "library",
+      "bom-ref": "weasyprint-windows:brotli-python",
+      "name": "Brotli (Python extension)",
+      "licenses": [
+        {
+          "license": {
+            "id": "MIT"
+          }
+        }
+      ],
+      "externalReferences": [
+        {
+          "type": "documentation",
+          "url": "https://github.com/google/brotli/blob/master/LICENSE"
+        }
+      ],
+      "evidence": {
+        "occurrences": [
+          {
+            "location": "onedir/weasyprint/_internal/_brotli.cp314-win_amd64.pyd"
+          },
+          {
+            "location": "onedir/weasyprint/weasyprint.exe!/PYZ.pyz/brotli"
+          }
+        ]
+      }
+    },
+    {
+      "type": "library",
+      "bom-ref": "weasyprint-windows:bzip2-python",
+      "name": "bzip2 (CPython)",
+      "version": "1.0.8",
+      "licenses": [
+        {
+          "license": {
+            "id": "bzip2-1.0.6"
+          }
+        }
+      ],
+      "externalReferences": [
+        {
+          "type": "documentation",
+          "url": "https://github.com/python/cpython/blob/v3.14.7/PCbuild/get_externals.bat"
+        }
+      ],
+      "evidence": {
+        "occurrences": [
+          {
+            "location": "onedir/weasyprint/_internal/_bz2.pyd"
+          }
+        ]
+      }
+    },
+    {
+      "type": "library",
+      "bom-ref": "weasyprint-windows:bzip2",
+      "name": "bzip2 (MSYS2)",
+      "licenses": [
+        {
+          "license": {
+            "id": "bzip2-1.0.6"
+          }
+        }
+      ],
+      "externalReferences": [
+        {
+          "type": "documentation",
+          "url": "https://sourceware.org/bzip2/"
+        }
+      ],
+      "evidence": {
+        "occurrences": [
+          {
+            "location": "onedir/weasyprint/_internal/libbz2-1.dll"
+          }
+        ]
+      }
+    },
+    {
+      "type": "library",
+      "bom-ref": "weasyprint-windows:cffi",
+      "name": "cffi",
+      "version": "2.1.1",
+      "licenses": [
+        {
+          "license": {
+            "id": "MIT-0"
+          }
+        }
+      ],
+      "externalReferences": [
+        {
+          "type": "documentation",
+          "url": "https://pypi.org/project/cffi/2.1.1/"
+        }
+      ],
+      "evidence": {
+        "occurrences": [
+          {
+            "location": "onedir/weasyprint/_internal/_cffi_backend.cp314-win_amd64.pyd"
+          },
+          {
+            "location": "onedir/weasyprint/weasyprint.exe!/PYZ.pyz/cffi"
+          }
+        ]
+      }
+    },
+    {
+      "type": "library",
+      "bom-ref": "weasyprint-windows:cpython",
+      "name": "CPython",
+      "version": "3.14.7",
+      "licenses": [
+        {
+          "license": {
+            "id": "PSF-2.0"
+          }
+        }
+      ],
+      "externalReferences": [
+        {
+          "type": "documentation",
+          "url": "https://github.com/python/cpython/blob/v3.14.7/LICENSE"
+        }
+      ],
+      "evidence": {
+        "occurrences": [
+          {
+            "location": "onedir/weasyprint/_internal/_asyncio.pyd"
+          },
+          {
+            "location": "onedir/weasyprint/_internal/_bz2.pyd"
+          },
+          {
+            "location": "onedir/weasyprint/_internal/_ctypes.pyd"
+          },
+          {
+            "location": "onedir/weasyprint/_internal/_decimal.pyd"
+          },
+          {
+            "location": "onedir/weasyprint/_internal/_elementtree.pyd"
+          },
+          {
+            "location": "onedir/weasyprint/_internal/_hashlib.pyd"
+          },
+          {
+            "location": "onedir/weasyprint/_internal/_lzma.pyd"
+          },
+          {
+            "location": "onedir/weasyprint/_internal/_multiprocessing.pyd"
+          },
+          {
+            "location": "onedir/weasyprint/_internal/_overlapped.pyd"
+          },
+          {
+            "location": "onedir/weasyprint/_internal/_queue.pyd"
+          },
+          {
+            "location": "onedir/weasyprint/_internal/_socket.pyd"
+          },
+          {
+            "location": "onedir/weasyprint/_internal/_ssl.pyd"
+          },
+          {
+            "location": "onedir/weasyprint/_internal/_uuid.pyd"
+          },
+          {
+            "location": "onedir/weasyprint/_internal/_wmi.pyd"
+          },
+          {
+            "location": "onedir/weasyprint/_internal/_zstd.pyd"
+          },
+          {
+            "location": "onedir/weasyprint/_internal/base_library.zip"
+          },
+          {
+            "location": "onedir/weasyprint/_internal/pyexpat.pyd"
+          },
+          {
+            "location": "onedir/weasyprint/_internal/python3.dll"
+          },
+          {
+            "location": "onedir/weasyprint/_internal/python314.dll"
+          },
+          {
+            "location": "onedir/weasyprint/_internal/select.pyd"
+          },
+          {
+            "location": "onedir/weasyprint/_internal/unicodedata.pyd"
+          }
+        ]
+      }
+    },
+    {
+      "type": "library",
+      "bom-ref": "weasyprint-windows:cssselect2",
+      "name": "cssselect2",
+      "version": "0.10.1",
+      "licenses": [
+        {
+          "license": {
+            "id": "BSD-3-Clause"
+          }
+        }
+      ],
+      "externalReferences": [
+        {
+          "type": "documentation",
+          "url": "https://pypi.org/project/cssselect2/0.10.1/"
+        }
+      ],
+      "evidence": {
+        "occurrences": [
+          {
+            "location": "onedir/weasyprint/weasyprint.exe!/PYZ.pyz/cssselect2"
+          }
+        ]
+      }
+    },
+    {
+      "type": "library",
+      "bom-ref": "weasyprint-windows:dav1d",
+      "name": "dav1d (Pillow)",
+      "licenses": [
+        {
+          "license": {
+            "id": "BSD-2-Clause"
+          }
+        }
+      ],
+      "externalReferences": [
+        {
+          "type": "documentation",
+          "url": "https://github.com/python-pillow/Pillow/blob/12.3.0/winbuild/build_prepare.py"
+        }
+      ],
+      "evidence": {
+        "occurrences": [
+          {
+            "location": "onedir/weasyprint/_internal/PIL/_avif.cp314-win_amd64.pyd"
+          }
+        ]
+      }
+    },
+    {
+      "type": "library",
+      "bom-ref": "weasyprint-windows:expat",
+      "name": "Expat",
+      "version": "2.8.3",
+      "licenses": [
+        {
+          "license": {
+            "id": "MIT"
+          }
+        }
+      ],
+      "externalReferences": [
+        {
+          "type": "documentation",
+          "url": "https://packages.msys2.org/base/mingw-w64-expat"
+        }
+      ],
+      "evidence": {
+        "occurrences": [
+          {
+            "location": "onedir/weasyprint/_internal/libexpat-1.dll"
+          }
+        ]
+      }
+    },
+    {
+      "type": "library",
+      "bom-ref": "weasyprint-windows:fontconfig",
+      "name": "Fontconfig",
+      "licenses": [
+        {
+          "license": {
+            "id": "MIT"
+          }
+        }
+      ],
+      "externalReferences": [
+        {
+          "type": "documentation",
+          "url": "https://gitlab.freedesktop.org/fontconfig/fontconfig/-/blob/main/COPYING"
+        }
+      ],
+      "evidence": {
+        "occurrences": [
+          {
+            "location": "onedir/weasyprint/_internal/libfontconfig-1.dll"
+          }
+        ]
+      }
+    },
+    {
+      "type": "library",
+      "bom-ref": "weasyprint-windows:fonttools",
+      "name": "fontTools",
+      "version": "4.64.0",
+      "licenses": [
+        {
+          "license": {
+            "id": "MIT"
+          }
+        }
+      ],
+      "externalReferences": [
+        {
+          "type": "documentation",
+          "url": "https://pypi.org/project/fonttools/4.64.0/"
+        }
+      ],
+      "evidence": {
+        "occurrences": [
+          {
+            "location": "onedir/weasyprint/_internal/fontTools/misc/bezierTools.cp314-win_amd64.pyd"
+          },
+          {
+            "location": "onedir/weasyprint/_internal/fontTools/varLib/iup.cp314-win_amd64.pyd"
+          },
+          {
+            "location": "onedir/weasyprint/weasyprint.exe!/PYZ.pyz/fontTools"
+          }
+        ]
+      }
+    },
+    {
+      "type": "library",
+      "bom-ref": "weasyprint-windows:freetype",
+      "name": "FreeType",
+      "version": "2.14.3",
+      "licenses": [
+        {
+          "expression": "FTL OR GPL-2.0-or-later"
+        }
+      ],
+      "externalReferences": [
+        {
+          "type": "documentation",
+          "url": "https://packages.msys2.org/base/mingw-w64-freetype"
+        }
+      ],
+      "evidence": {
+        "occurrences": [
+          {
+            "location": "onedir/weasyprint/_internal/libfreetype-6.dll"
+          }
+        ]
+      }
+    },
+    {
+      "type": "library",
+      "bom-ref": "weasyprint-windows:fribidi",
+      "name": "FriBidi",
+      "licenses": [
+        {
+          "license": {
+            "id": "LGPL-2.1-or-later"
+          }
+        }
+      ],
+      "externalReferences": [
+        {
+          "type": "documentation",
+          "url": "https://packages.msys2.org/base/mingw-w64-fribidi"
+        }
+      ],
+      "evidence": {
+        "occurrences": [
+          {
+            "location": "onedir/weasyprint/_internal/libfribidi-0.dll"
+          }
+        ]
+      }
+    },
+    {
+      "type": "library",
+      "bom-ref": "weasyprint-windows:gcc-runtime",
+      "name": "GCC runtime libraries",
+      "licenses": [
+        {
+          "expression": "GPL-3.0-or-later WITH GCC-exception-3.1"
+        }
+      ],
+      "externalReferences": [
+        {
+          "type": "documentation",
+          "url": "https://packages.msys2.org/base/mingw-w64-gcc"
+        }
+      ],
+      "evidence": {
+        "occurrences": [
+          {
+            "location": "onedir/weasyprint/_internal/libgcc_s_seh-1.dll"
+          },
+          {
+            "location": "onedir/weasyprint/_internal/libstdc++-6.dll"
+          }
+        ]
+      }
+    },
+    {
+      "type": "library",
+      "bom-ref": "weasyprint-windows:glib",
+      "name": "GLib, GIO, GModule and GObject",
+      "version": "2.88.3",
+      "licenses": [
+        {
+          "license": {
+            "id": "LGPL-2.1-or-later"
+          }
+        }
+      ],
+      "externalReferences": [
+        {
+          "type": "documentation",
+          "url": "https://packages.msys2.org/base/mingw-w64-glib2"
+        }
+      ],
+      "evidence": {
+        "occurrences": [
+          {
+            "location": "onedir/weasyprint/_internal/libgio-2.0-0.dll"
+          },
+          {
+            "location": "onedir/weasyprint/_internal/libglib-2.0-0.dll"
+          },
+          {
+            "location": "onedir/weasyprint/_internal/libgmodule-2.0-0.dll"
+          },
+          {
+            "location": "onedir/weasyprint/_internal/libgobject-2.0-0.dll"
+          }
+        ]
+      }
+    },
+    {
+      "type": "library",
+      "bom-ref": "weasyprint-windows:gettext",
+      "name": "GNU gettext runtime (libintl)",
+      "licenses": [
+        {
+          "license": {
+            "id": "LGPL-2.1-or-later"
+          }
+        }
+      ],
+      "externalReferences": [
+        {
+          "type": "documentation",
+          "url": "https://packages.msys2.org/base/mingw-w64-gettext"
+        }
+      ],
+      "evidence": {
+        "occurrences": [
+          {
+            "location": "onedir/weasyprint/_internal/libintl-8.dll"
+          }
+        ]
+      }
+    },
+    {
+      "type": "library",
+      "bom-ref": "weasyprint-windows:libiconv",
+      "name": "GNU libiconv",
+      "version": "1.19",
+      "licenses": [
+        {
+          "license": {
+            "id": "LGPL-2.1-or-later"
+          }
+        }
+      ],
+      "externalReferences": [
+        {
+          "type": "documentation",
+          "url": "https://packages.msys2.org/base/mingw-w64-libiconv"
+        }
+      ],
+      "evidence": {
+        "occurrences": [
+          {
+            "location": "onedir/weasyprint/_internal/libiconv-2.dll"
+          }
+        ]
+      }
+    },
+    {
+      "type": "library",
+      "bom-ref": "weasyprint-windows:graphite2",
+      "name": "Graphite2",
+      "licenses": [
+        {
+          "license": {
+            "id": "LGPL-2.1-or-later"
+          }
+        }
+      ],
+      "externalReferences": [
+        {
+          "type": "documentation",
+          "url": "https://packages.msys2.org/base/mingw-w64-graphite2"
+        }
+      ],
+      "evidence": {
+        "occurrences": [
+          {
+            "location": "onedir/weasyprint/_internal/libgraphite2.dll"
+          }
+        ]
+      }
+    },
+    {
+      "type": "library",
+      "bom-ref": "weasyprint-windows:harfbuzz",
+      "name": "HarfBuzz",
+      "version": "14.3.1",
+      "licenses": [
+        {
+          "license": {
+            "id": "MIT"
+          }
+        }
+      ],
+      "externalReferences": [
+        {
+          "type": "documentation",
+          "url": "https://packages.msys2.org/base/mingw-w64-harfbuzz"
+        }
+      ],
+      "evidence": {
+        "occurrences": [
+          {
+            "location": "onedir/weasyprint/_internal/libharfbuzz-0.dll"
+          },
+          {
+            "location": "onedir/weasyprint/_internal/libharfbuzz-subset-0.dll"
+          }
+        ]
+      }
+    },
+    {
+      "type": "library",
+      "bom-ref": "weasyprint-windows:libaom",
+      "name": "libaom (Pillow)",
+      "licenses": [
+        {
+          "license": {
+            "id": "BSD-2-Clause"
+          }
+        }
+      ],
+      "externalReferences": [
+        {
+          "type": "documentation",
+          "url": "https://github.com/python-pillow/Pillow/blob/12.3.0/winbuild/build_prepare.py"
+        }
+      ],
+      "evidence": {
+        "occurrences": [
+          {
+            "location": "onedir/weasyprint/_internal/PIL/_avif.cp314-win_amd64.pyd"
+          }
+        ]
+      }
+    },
+    {
+      "type": "library",
+      "bom-ref": "weasyprint-windows:libavif",
+      "name": "libavif (Pillow)",
+      "version": "1.4.2",
+      "licenses": [
+        {
+          "license": {
+            "id": "BSD-2-Clause"
+          }
+        }
+      ],
+      "externalReferences": [
+        {
+          "type": "documentation",
+          "url": "https://github.com/python-pillow/Pillow/blob/12.3.0/winbuild/build_prepare.py"
+        }
+      ],
+      "evidence": {
+        "occurrences": [
+          {
+            "location": "onedir/weasyprint/_internal/PIL/_avif.cp314-win_amd64.pyd"
+          }
+        ]
+      }
+    },
+    {
+      "type": "library",
+      "bom-ref": "weasyprint-windows:libdatrie",
+      "name": "libdatrie",
+      "licenses": [
+        {
+          "license": {
+            "id": "LGPL-2.1-or-later"
+          }
+        }
+      ],
+      "externalReferences": [
+        {
+          "type": "documentation",
+          "url": "https://packages.msys2.org/base/mingw-w64-libdatrie"
+        }
+      ],
+      "evidence": {
+        "occurrences": [
+          {
+            "location": "onedir/weasyprint/_internal/libdatrie-1.dll"
+          }
+        ]
+      }
+    },
+    {
+      "type": "library",
+      "bom-ref": "weasyprint-windows:libffi",
+      "name": "libffi (MSYS2)",
+      "licenses": [
+        {
+          "license": {
+            "id": "MIT"
+          }
+        }
+      ],
+      "externalReferences": [
+        {
+          "type": "documentation",
+          "url": "https://packages.msys2.org/base/mingw-w64-libffi"
+        }
+      ],
+      "evidence": {
+        "occurrences": [
+          {
+            "location": "onedir/weasyprint/_internal/libffi-8.dll"
+          }
+        ]
+      }
+    },
+    {
+      "type": "library",
+      "bom-ref": "weasyprint-windows:jpeg-turbo",
+      "name": "libjpeg-turbo (Pillow)",
+      "version": "3.1.4.1",
+      "licenses": [
+        {
+          "expression": "IJG AND BSD-3-Clause AND Zlib"
+        }
+      ],
+      "externalReferences": [
+        {
+          "type": "documentation",
+          "url": "https://github.com/python-pillow/Pillow/blob/12.3.0/winbuild/build_prepare.py"
+        }
+      ],
+      "evidence": {
+        "occurrences": [
+          {
+            "location": "onedir/weasyprint/_internal/PIL/_imaging.cp314-win_amd64.pyd"
+          }
+        ]
+      }
+    },
+    {
+      "type": "library",
+      "bom-ref": "weasyprint-windows:libpng",
+      "name": "libpng",
+      "version": "1.6.58",
+      "licenses": [
+        {
+          "license": {
+            "id": "libpng-2.0"
+          }
+        }
+      ],
+      "externalReferences": [
+        {
+          "type": "documentation",
+          "url": "https://github.com/pnggroup/libpng/blob/v1.6.58/LICENSE"
+        }
+      ],
+      "evidence": {
+        "occurrences": [
+          {
+            "location": "onedir/weasyprint/_internal/libpng16-16.dll"
+          }
+        ]
+      }
+    },
+    {
+      "type": "library",
+      "bom-ref": "weasyprint-windows:libthai",
+      "name": "LibThai",
+      "licenses": [
+        {
+          "license": {
+            "id": "LGPL-2.1-or-later"
+          }
+        }
+      ],
+      "externalReferences": [
+        {
+          "type": "documentation",
+          "url": "https://packages.msys2.org/base/mingw-w64-libthai"
+        }
+      ],
+      "evidence": {
+        "occurrences": [
+          {
+            "location": "onedir/weasyprint/_internal/libthai-0.dll"
+          }
+        ]
+      }
+    },
+    {
+      "type": "library",
+      "bom-ref": "weasyprint-windows:libtiff",
+      "name": "LibTIFF (Pillow)",
+      "version": "4.7.1",
+      "licenses": [
+        {
+          "license": {
+            "id": "libtiff"
+          }
+        }
+      ],
+      "externalReferences": [
+        {
+          "type": "documentation",
+          "url": "https://github.com/python-pillow/Pillow/blob/12.3.0/winbuild/build_prepare.py"
+        }
+      ],
+      "evidence": {
+        "occurrences": [
+          {
+            "location": "onedir/weasyprint/_internal/PIL/_imaging.cp314-win_amd64.pyd"
+          }
+        ]
+      }
+    },
+    {
+      "type": "library",
+      "bom-ref": "weasyprint-windows:libwebp",
+      "name": "libwebp and SharpYUV (Pillow)",
+      "version": "1.6.0",
+      "licenses": [
+        {
+          "license": {
+            "id": "BSD-3-Clause"
+          }
+        }
+      ],
+      "externalReferences": [
+        {
+          "type": "documentation",
+          "url": "https://github.com/python-pillow/Pillow/blob/12.3.0/winbuild/build_prepare.py"
+        }
+      ],
+      "evidence": {
+        "occurrences": [
+          {
+            "location": "onedir/weasyprint/_internal/PIL/_webp.cp314-win_amd64.pyd"
+          }
+        ]
+      }
+    },
+    {
+      "type": "library",
+      "bom-ref": "weasyprint-windows:lcms2",
+      "name": "Little CMS (Pillow)",
+      "version": "2.19.1",
+      "licenses": [
+        {
+          "license": {
+            "id": "MIT"
+          }
+        }
+      ],
+      "externalReferences": [
+        {
+          "type": "documentation",
+          "url": "https://github.com/python-pillow/Pillow/blob/12.3.0/winbuild/build_prepare.py"
+        }
+      ],
+      "evidence": {
+        "occurrences": [
+          {
+            "location": "onedir/weasyprint/_internal/PIL/_imagingcms.cp314-win_amd64.pyd"
+          }
+        ]
+      }
+    },
+    {
+      "type": "library",
+      "bom-ref": "weasyprint-windows:ucrt",
+      "name": "Microsoft Universal CRT",
+      "version": "10.0.26100.1742",
+      "licenses": [
+        {
+          "license": {
+            "name": "Microsoft Software Licence Terms for redistributable code"
+          }
+        }
+      ],
+      "externalReferences": [
+        {
+          "type": "documentation",
+          "url": "https://learn.microsoft.com/en-us/visualstudio/releases/2026/redistribution"
+        }
+      ],
+      "evidence": {
+        "occurrences": [
+          {
+            "location": "onedir/weasyprint/_internal/ucrtbase.dll"
+          }
+        ]
+      }
+    },
+    {
+      "type": "library",
+      "bom-ref": "weasyprint-windows:msvc",
+      "name": "Microsoft Visual C++ runtime",
+      "version": "14.51.36247.0",
+      "licenses": [
+        {
+          "license": {
+            "name": "Microsoft Software Licence Terms for redistributable code"
+          }
+        }
+      ],
+      "externalReferences": [
+        {
+          "type": "documentation",
+          "url": "https://learn.microsoft.com/en-us/visualstudio/releases/2026/redistribution"
+        }
+      ],
+      "evidence": {
+        "occurrences": [
+          {
+            "location": "onedir/weasyprint/_internal/VCRUNTIME140.dll"
+          },
+          {
+            "location": "onedir/weasyprint/_internal/VCRUNTIME140_1.dll"
+          }
+        ]
+      }
+    },
+    {
+      "type": "library",
+      "bom-ref": "weasyprint-windows:msvc-zopfli",
+      "name": "Microsoft Visual C++ runtime (zopfli)",
+      "version": "14.40.33810.0",
+      "licenses": [
+        {
+          "license": {
+            "name": "Microsoft Software Licence Terms for redistributable code"
+          }
+        }
+      ],
+      "externalReferences": [
+        {
+          "type": "documentation",
+          "url": "https://learn.microsoft.com/en-us/visualstudio/releases/2026/redistribution"
+        }
+      ],
+      "evidence": {
+        "occurrences": [
+          {
+            "location": "onedir/weasyprint/_internal/zopfli.libs/msvcp140-a4c2229bdc2a2a630acdc095b4d86008.dll"
+          }
+        ]
+      }
+    },
+    {
+      "type": "library",
+      "bom-ref": "weasyprint-windows:api-set",
+      "name": "Microsoft Windows API set forwarders",
+      "licenses": [
+        {
+          "license": {
+            "name": "Microsoft Software Licence Terms for redistributable code"
+          }
+        }
+      ],
+      "externalReferences": [
+        {
+          "type": "documentation",
+          "url": "https://learn.microsoft.com/en-us/visualstudio/releases/2026/redistribution"
+        }
+      ],
+      "evidence": {
+        "occurrences": [
+          {
+            "location": "onedir/weasyprint/_internal/api-ms-win-core-console-l1-1-0.dll"
+          },
+          {
+            "location": "onedir/weasyprint/_internal/api-ms-win-core-datetime-l1-1-0.dll"
+          },
+          {
+            "location": "onedir/weasyprint/_internal/api-ms-win-core-debug-l1-1-0.dll"
+          },
+          {
+            "location": "onedir/weasyprint/_internal/api-ms-win-core-errorhandling-l1-1-0.dll"
+          },
+          {
+            "location": "onedir/weasyprint/_internal/api-ms-win-core-fibers-l1-1-0.dll"
+          },
+          {
+            "location": "onedir/weasyprint/_internal/api-ms-win-core-fibers-l1-1-1.dll"
+          },
+          {
+            "location": "onedir/weasyprint/_internal/api-ms-win-core-file-l1-1-0.dll"
+          },
+          {
+            "location": "onedir/weasyprint/_internal/api-ms-win-core-file-l1-2-0.dll"
+          },
+          {
+            "location": "onedir/weasyprint/_internal/api-ms-win-core-file-l2-1-0.dll"
+          },
+          {
+            "location": "onedir/weasyprint/_internal/api-ms-win-core-handle-l1-1-0.dll"
+          },
+          {
+            "location": "onedir/weasyprint/_internal/api-ms-win-core-heap-l1-1-0.dll"
+          },
+          {
+            "location": "onedir/weasyprint/_internal/api-ms-win-core-interlocked-l1-1-0.dll"
+          },
+          {
+            "location": "onedir/weasyprint/_internal/api-ms-win-core-kernel32-legacy-l1-1-1.dll"
+          },
+          {
+            "location": "onedir/weasyprint/_internal/api-ms-win-core-libraryloader-l1-1-0.dll"
+          },
+          {
+            "location": "onedir/weasyprint/_internal/api-ms-win-core-localization-l1-2-0.dll"
+          },
+          {
+            "location": "onedir/weasyprint/_internal/api-ms-win-core-memory-l1-1-0.dll"
+          },
+          {
+            "location": "onedir/weasyprint/_internal/api-ms-win-core-namedpipe-l1-1-0.dll"
+          },
+          {
+            "location": "onedir/weasyprint/_internal/api-ms-win-core-processenvironment-l1-1-0.dll"
+          },
+          {
+            "location": "onedir/weasyprint/_internal/api-ms-win-core-processthreads-l1-1-0.dll"
+          },
+          {
+            "location": "onedir/weasyprint/_internal/api-ms-win-core-processthreads-l1-1-1.dll"
+          },
+          {
+            "location": "onedir/weasyprint/_internal/api-ms-win-core-profile-l1-1-0.dll"
+          },
+          {
+            "location": "onedir/weasyprint/_internal/api-ms-win-core-rtlsupport-l1-1-0.dll"
+          },
+          {
+            "location": "onedir/weasyprint/_internal/api-ms-win-core-string-l1-1-0.dll"
+          },
+          {
+            "location": "onedir/weasyprint/_internal/api-ms-win-core-synch-l1-1-0.dll"
+          },
+          {
+            "location": "onedir/weasyprint/_internal/api-ms-win-core-synch-l1-2-0.dll"
+          },
+          {
+            "location": "onedir/weasyprint/_internal/api-ms-win-core-sysinfo-l1-1-0.dll"
+          },
+          {
+            "location": "onedir/weasyprint/_internal/api-ms-win-core-sysinfo-l1-2-0.dll"
+          },
+          {
+            "location": "onedir/weasyprint/_internal/api-ms-win-core-timezone-l1-1-0.dll"
+          },
+          {
+            "location": "onedir/weasyprint/_internal/api-ms-win-core-util-l1-1-0.dll"
+          },
+          {
+            "location": "onedir/weasyprint/_internal/api-ms-win-crt-conio-l1-1-0.dll"
+          },
+          {
+            "location": "onedir/weasyprint/_internal/api-ms-win-crt-convert-l1-1-0.dll"
+          },
+          {
+            "location": "onedir/weasyprint/_internal/api-ms-win-crt-environment-l1-1-0.dll"
+          },
+          {
+            "location": "onedir/weasyprint/_internal/api-ms-win-crt-filesystem-l1-1-0.dll"
+          },
+          {
+            "location": "onedir/weasyprint/_internal/api-ms-win-crt-heap-l1-1-0.dll"
+          },
+          {
+            "location": "onedir/weasyprint/_internal/api-ms-win-crt-locale-l1-1-0.dll"
+          },
+          {
+            "location": "onedir/weasyprint/_internal/api-ms-win-crt-math-l1-1-0.dll"
+          },
+          {
+            "location": "onedir/weasyprint/_internal/api-ms-win-crt-multibyte-l1-1-0.dll"
+          },
+          {
+            "location": "onedir/weasyprint/_internal/api-ms-win-crt-private-l1-1-0.dll"
+          },
+          {
+            "location": "onedir/weasyprint/_internal/api-ms-win-crt-process-l1-1-0.dll"
+          },
+          {
+            "location": "onedir/weasyprint/_internal/api-ms-win-crt-runtime-l1-1-0.dll"
+          },
+          {
+            "location": "onedir/weasyprint/_internal/api-ms-win-crt-stdio-l1-1-0.dll"
+          },
+          {
+            "location": "onedir/weasyprint/_internal/api-ms-win-crt-string-l1-1-0.dll"
+          },
+          {
+            "location": "onedir/weasyprint/_internal/api-ms-win-crt-time-l1-1-0.dll"
+          },
+          {
+            "location": "onedir/weasyprint/_internal/api-ms-win-crt-utility-l1-1-0.dll"
+          }
+        ]
+      }
+    },
+    {
+      "type": "library",
+      "bom-ref": "weasyprint-windows:winpthreads",
+      "name": "MinGW-w64 winpthreads",
+      "licenses": [
+        {
+          "expression": "MIT AND BSD-3-Clause"
+        }
+      ],
+      "externalReferences": [
+        {
+          "type": "documentation",
+          "url": "https://packages.msys2.org/base/mingw-w64-winpthreads"
+        }
+      ],
+      "evidence": {
+        "occurrences": [
+          {
+            "location": "onedir/weasyprint/_internal/libwinpthread-1.dll"
+          }
+        ]
+      }
+    },
+    {
+      "type": "library",
+      "bom-ref": "weasyprint-windows:openjpeg",
+      "name": "OpenJPEG (Pillow)",
+      "version": "2.5.4",
+      "licenses": [
+        {
+          "license": {
+            "id": "BSD-2-Clause"
+          }
+        }
+      ],
+      "externalReferences": [
+        {
+          "type": "documentation",
+          "url": "https://github.com/python-pillow/Pillow/blob/12.3.0/winbuild/build_prepare.py"
+        }
+      ],
+      "evidence": {
+        "occurrences": [
+          {
+            "location": "onedir/weasyprint/_internal/PIL/_imaging.cp314-win_amd64.pyd"
+          }
+        ]
+      }
+    },
+    {
+      "type": "library",
+      "bom-ref": "weasyprint-windows:openssl",
+      "name": "OpenSSL",
+      "version": "3.5.7",
+      "licenses": [
+        {
+          "license": {
+            "id": "Apache-2.0"
+          }
+        }
+      ],
+      "externalReferences": [
+        {
+          "type": "documentation",
+          "url": "https://packages.msys2.org/base/mingw-w64-openssl"
+        }
+      ],
+      "evidence": {
+        "occurrences": [
+          {
+            "location": "onedir/weasyprint/_internal/libcrypto-3.dll"
+          },
+          {
+            "location": "onedir/weasyprint/_internal/libssl-3.dll"
+          }
+        ]
+      }
+    },
+    {
+      "type": "library",
+      "bom-ref": "weasyprint-windows:packaging",
+      "name": "packaging",
+      "version": "26.3",
+      "licenses": [
+        {
+          "expression": "Apache-2.0 OR BSD-2-Clause"
+        }
+      ],
+      "externalReferences": [
+        {
+          "type": "documentation",
+          "url": "https://pypi.org/project/packaging/26.3/"
+        }
+      ],
+      "evidence": {
+        "occurrences": [
+          {
+            "location": "onedir/weasyprint/weasyprint.exe!/PYZ.pyz/packaging"
+          }
+        ]
+      }
+    },
+    {
+      "type": "library",
+      "bom-ref": "weasyprint-windows:pango",
+      "name": "Pango and PangoFT2",
+      "version": "1.58.2",
+      "licenses": [
+        {
+          "license": {
+            "id": "LGPL-2.1-or-later"
+          }
+        }
+      ],
+      "externalReferences": [
+        {
+          "type": "documentation",
+          "url": "https://packages.msys2.org/base/mingw-w64-pango"
+        }
+      ],
+      "evidence": {
+        "occurrences": [
+          {
+            "location": "onedir/weasyprint/_internal/libpango-1.0-0.dll"
+          },
+          {
+            "location": "onedir/weasyprint/_internal/libpangoft2-1.0-0.dll"
+          }
+        ]
+      }
+    },
+    {
+      "type": "library",
+      "bom-ref": "weasyprint-windows:pcre2",
+      "name": "PCRE2",
+      "licenses": [
+        {
+          "license": {
+            "id": "BSD-3-Clause"
+          }
+        }
+      ],
+      "externalReferences": [
+        {
+          "type": "documentation",
+          "url": "https://packages.msys2.org/base/mingw-w64-pcre2"
+        }
+      ],
+      "evidence": {
+        "occurrences": [
+          {
+            "location": "onedir/weasyprint/_internal/libpcre2-8-0.dll"
+          }
+        ]
+      }
+    },
+    {
+      "type": "library",
+      "bom-ref": "weasyprint-windows:pillow",
+      "name": "Pillow",
+      "version": "12.3.0",
+      "licenses": [
+        {
+          "license": {
+            "id": "MIT-CMU"
+          }
+        }
+      ],
+      "externalReferences": [
+        {
+          "type": "documentation",
+          "url": "https://pypi.org/project/pillow/12.3.0/"
+        }
+      ],
+      "evidence": {
+        "occurrences": [
+          {
+            "location": "onedir/weasyprint/_internal/PIL/_avif.cp314-win_amd64.pyd"
+          },
+          {
+            "location": "onedir/weasyprint/_internal/PIL/_imaging.cp314-win_amd64.pyd"
+          },
+          {
+            "location": "onedir/weasyprint/_internal/PIL/_imagingcms.cp314-win_amd64.pyd"
+          },
+          {
+            "location": "onedir/weasyprint/_internal/PIL/_imagingmath.cp314-win_amd64.pyd"
+          },
+          {
+            "location": "onedir/weasyprint/_internal/PIL/_imagingtk.cp314-win_amd64.pyd"
+          },
+          {
+            "location": "onedir/weasyprint/_internal/PIL/_webp.cp314-win_amd64.pyd"
+          },
+          {
+            "location": "onedir/weasyprint/weasyprint.exe!/PYZ.pyz/PIL"
+          }
+        ]
+      }
+    },
+    {
+      "type": "library",
+      "bom-ref": "weasyprint-windows:pycparser",
+      "name": "pycparser",
+      "version": "3.00",
+      "licenses": [
+        {
+          "license": {
+            "id": "BSD-3-Clause"
+          }
+        }
+      ],
+      "externalReferences": [
+        {
+          "type": "documentation",
+          "url": "https://pypi.org/project/pycparser/3.00/"
+        }
+      ],
+      "evidence": {
+        "occurrences": [
+          {
+            "location": "onedir/weasyprint/weasyprint.exe!/PYZ.pyz/pycparser"
+          }
+        ]
+      }
+    },
+    {
+      "type": "library",
+      "bom-ref": "weasyprint-windows:pydyf",
+      "name": "pydyf",
+      "version": "0.12.1",
+      "licenses": [
+        {
+          "license": {
+            "id": "BSD-3-Clause"
+          }
+        }
+      ],
+      "externalReferences": [
+        {
+          "type": "documentation",
+          "url": "https://pypi.org/project/pydyf/0.12.1/"
+        }
+      ],
+      "evidence": {
+        "occurrences": [
+          {
+            "location": "onedir/weasyprint/weasyprint.exe!/PYZ.pyz/pydyf"
+          }
+        ]
+      }
+    },
+    {
+      "type": "library",
+      "bom-ref": "weasyprint-windows:pyinstaller",
+      "name": "PyInstaller bootloader and runtime hooks",
+      "licenses": [
+        {
+          "license": {
+            "name": "GPL-2.0-or-later with PyInstaller bootloader exception"
+          }
+        }
+      ],
+      "externalReferences": [
+        {
+          "type": "documentation",
+          "url": "https://pyinstaller.org/en/stable/license.html"
+        }
+      ],
+      "evidence": {
+        "occurrences": [
+          {
+            "location": "onedir/weasyprint/weasyprint.exe"
+          }
+        ]
+      }
+    },
+    {
+      "type": "library",
+      "bom-ref": "weasyprint-windows:pyphen",
+      "name": "Pyphen",
+      "version": "0.18.1",
+      "licenses": [
+        {
+          "expression": "GPL-2.0-or-later OR LGPL-2.1-or-later OR MPL-1.1"
+        }
+      ],
+      "externalReferences": [
+        {
+          "type": "documentation",
+          "url": "https://pypi.org/project/pyphen/0.18.1/"
+        }
+      ],
+      "evidence": {
+        "occurrences": [
+          {
+            "location": "onedir/weasyprint/weasyprint.exe!/PYZ.pyz/pyphen"
+          }
+        ]
+      }
+    },
+    {
+      "type": "library",
+      "bom-ref": "weasyprint-windows:setuptools",
+      "name": "setuptools",
+      "licenses": [
+        {
+          "license": {
+            "id": "MIT"
+          }
+        }
+      ],
+      "externalReferences": [
+        {
+          "type": "documentation",
+          "url": "https://pypi.org/project/setuptools/"
+        }
+      ],
+      "evidence": {
+        "occurrences": [
+          {
+            "location": "onedir/weasyprint/weasyprint.exe!/PYZ.pyz/setuptools"
+          }
+        ]
+      }
+    },
+    {
+      "type": "library",
+      "bom-ref": "weasyprint-windows:tinycss2",
+      "name": "tinycss2",
+      "version": "1.5.1",
+      "licenses": [
+        {
+          "license": {
+            "id": "BSD-3-Clause"
+          }
+        }
+      ],
+      "externalReferences": [
+        {
+          "type": "documentation",
+          "url": "https://pypi.org/project/tinycss2/1.5.1/"
+        }
+      ],
+      "evidence": {
+        "occurrences": [
+          {
+            "location": "onedir/weasyprint/weasyprint.exe!/PYZ.pyz/tinycss2"
+          }
+        ]
+      }
+    },
+    {
+      "type": "library",
+      "bom-ref": "weasyprint-windows:tinyhtml5",
+      "name": "tinyhtml5",
+      "version": "2.1.0",
+      "licenses": [
+        {
+          "license": {
+            "id": "MIT"
+          }
+        }
+      ],
+      "externalReferences": [
+        {
+          "type": "documentation",
+          "url": "https://pypi.org/project/tinyhtml5/2.1.0/"
+        }
+      ],
+      "evidence": {
+        "occurrences": [
+          {
+            "location": "onedir/weasyprint/weasyprint.exe!/PYZ.pyz/tinyhtml5"
+          }
+        ]
+      }
+    },
+    {
+      "type": "library",
+      "bom-ref": "weasyprint-windows:webencodings",
+      "name": "webencodings",
+      "version": "0.6.1",
+      "licenses": [
+        {
+          "license": {
+            "id": "BSD-3-Clause"
+          }
+        }
+      ],
+      "externalReferences": [
+        {
+          "type": "documentation",
+          "url": "https://pypi.org/project/webencodings/0.6.1/"
+        }
+      ],
+      "evidence": {
+        "occurrences": [
+          {
+            "location": "onedir/weasyprint/weasyprint.exe!/PYZ.pyz/webencodings"
+          }
+        ]
+      }
+    },
+    {
+      "type": "library",
+      "bom-ref": "weasyprint-windows:liblzma-python",
+      "name": "XZ Utils liblzma (CPython)",
+      "version": "5.2.5",
+      "licenses": [
+        {
+          "license": {
+            "name": "Public domain (liblzma under XZ Utils 5.2.5)"
+          }
+        }
+      ],
+      "externalReferences": [
+        {
+          "type": "documentation",
+          "url": "https://github.com/python/cpython/blob/v3.14.7/PCbuild/get_externals.bat"
+        }
+      ],
+      "evidence": {
+        "occurrences": [
+          {
+            "location": "onedir/weasyprint/_internal/_lzma.pyd"
+          }
+        ]
+      }
+    },
+    {
+      "type": "library",
+      "bom-ref": "weasyprint-windows:xz-pillow",
+      "name": "XZ Utils liblzma (Pillow)",
+      "version": "5.8.3",
+      "licenses": [
+        {
+          "license": {
+            "id": "0BSD"
+          }
+        }
+      ],
+      "externalReferences": [
+        {
+          "type": "documentation",
+          "url": "https://github.com/python-pillow/Pillow/blob/12.3.0/winbuild/build_prepare.py"
+        }
+      ],
+      "evidence": {
+        "occurrences": [
+          {
+            "location": "onedir/weasyprint/_internal/PIL/_imaging.cp314-win_amd64.pyd"
+          }
+        ]
+      }
+    },
+    {
+      "type": "library",
+      "bom-ref": "weasyprint-windows:zlib",
+      "name": "zlib",
+      "version": "1.3.2",
+      "licenses": [
+        {
+          "license": {
+            "id": "Zlib"
+          }
+        }
+      ],
+      "externalReferences": [
+        {
+          "type": "documentation",
+          "url": "https://packages.msys2.org/base/mingw-w64-zlib"
+        }
+      ],
+      "evidence": {
+        "occurrences": [
+          {
+            "location": "onedir/weasyprint/_internal/zlib1.dll"
+          }
+        ]
+      }
+    },
+    {
+      "type": "library",
+      "bom-ref": "weasyprint-windows:zlib-ng-python",
+      "name": "zlib-ng (CPython)",
+      "version": "2.2.4",
+      "licenses": [
+        {
+          "license": {
+            "id": "Zlib"
+          }
+        }
+      ],
+      "externalReferences": [
+        {
+          "type": "documentation",
+          "url": "https://github.com/python/cpython/blob/v3.14.7/PCbuild/get_externals.bat"
+        }
+      ],
+      "evidence": {
+        "occurrences": [
+          {
+            "location": "onedir/weasyprint/_internal/python314.dll"
+          }
+        ]
+      }
+    },
+    {
+      "type": "library",
+      "bom-ref": "weasyprint-windows:zlib-ng-pillow",
+      "name": "zlib-ng (Pillow)",
+      "version": "2.3.3",
+      "licenses": [
+        {
+          "license": {
+            "id": "Zlib"
+          }
+        }
+      ],
+      "externalReferences": [
+        {
+          "type": "documentation",
+          "url": "https://github.com/python-pillow/Pillow/blob/12.3.0/winbuild/build_prepare.py"
+        }
+      ],
+      "evidence": {
+        "occurrences": [
+          {
+            "location": "onedir/weasyprint/_internal/PIL/_imaging.cp314-win_amd64.pyd"
+          }
+        ]
+      }
+    },
+    {
+      "type": "library",
+      "bom-ref": "weasyprint-windows:zopfli",
+      "name": "zopfli",
+      "licenses": [
+        {
+          "license": {
+            "id": "Apache-2.0"
+          }
+        }
+      ],
+      "externalReferences": [
+        {
+          "type": "documentation",
+          "url": "https://pypi.org/project/zopfli/"
+        }
+      ],
+      "evidence": {
+        "occurrences": [
+          {
+            "location": "onedir/weasyprint/_internal/zopfli/zopfli.pyd"
+          },
+          {
+            "location": "onedir/weasyprint/weasyprint.exe!/PYZ.pyz/zopfli"
+          }
+        ]
+      }
+    },
+    {
+      "type": "library",
+      "bom-ref": "weasyprint-windows:zstd-python",
+      "name": "Zstandard (CPython)",
+      "version": "1.5.7",
+      "licenses": [
+        {
+          "expression": "BSD-3-Clause OR GPL-2.0-only"
+        }
+      ],
+      "externalReferences": [
+        {
+          "type": "documentation",
+          "url": "https://github.com/python/cpython/blob/v3.14.7/PCbuild/get_externals.bat"
+        }
+      ],
+      "evidence": {
+        "occurrences": [
+          {
+            "location": "onedir/weasyprint/_internal/_zstd.pyd"
+          }
+        ]
+      }
+    }
+  ]
+}

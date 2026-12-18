@@ -52,6 +52,29 @@ def test_licence_listing_includes_spdx_ids_from_bundled_components() -> None:
     ]
 
 
+def test_windows_inventory_is_available_before_download_only_for_audited_archive(
+    monkeypatch, tmp_path
+) -> None:
+    from prodockit import inventory
+    from prodockit.pdf import weasyprint_runtime
+    from prodockit.pdf.runtime_prepare import RuntimeEnvironment
+
+    environment = RuntimeEnvironment("windows", "amd64", "cpython", "3.14")
+    monkeypatch.setattr(inventory, "current_runtime_environment", lambda: environment)
+    bom = inventory.cyclonedx(tmp_path)
+    component = next(item for item in bom["components"] if item["name"] == "weasyprint")
+    names = {item["name"] for item in component["components"]}
+    assert {"CPython", "Pango and PangoFT2", "Microsoft Universal CRT"} <= names
+    assert len(names) == len(component["components"])
+    assert "CPython 3.14.7\tPSF-2.0" in licence_lines(bom)
+    assert list(tmp_path.iterdir()) == []
+
+    monkeypatch.setattr(weasyprint_runtime, "WEASYPRINT_ASSET_SHA256", "a" * 64)
+    bom = inventory.cyclonedx(tmp_path)
+    component = next(item for item in bom["components"] if item["name"] == "weasyprint")
+    assert "components" not in component
+
+
 def test_unix_release_manifest_selects_standalone_renderer(monkeypatch, tmp_path) -> None:
     from prodockit.pdf import weasyprint_runtime
     from prodockit.pdf.runtime_config import ComponentPolicy

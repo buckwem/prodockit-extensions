@@ -114,11 +114,20 @@ def cyclonedx(project_root: Path | None = None) -> dict[str, Any]:
         component["hashes"] = [{"alg": "SHA-256", "content": artifact.sha256}]
         component["externalReferences"] = [{"type": "distribution", "url": artifact.source_url}]
         component["scope"] = "optional"
-        if artifact.component == "weasyprint" and (cached := store.active_for(artifact)):
-            inventory = cached.path / "weasyprint" / "inventory.json"
-            if inventory.is_file():
-                children = json.loads(inventory.read_text(encoding="utf-8"))
-                component["components"] = children
+        if artifact.component == "weasyprint":
+            if environment.system == "windows":
+                inventory = Path(__file__).with_name("pdf") / "weasyprint_windows_inventory.json"
+                reviewed = json.loads(inventory.read_text(encoding="utf-8"))
+                if reviewed["sha256"] == artifact.sha256:
+                    component["components"] = reviewed["components"]
+                    component["properties"] = [{
+                        "name": "prodockit:inventory-coverage",
+                        "value": reviewed["coverage"],
+                    }]
+            elif (cached := store.active_for(artifact)):
+                inventory = cached.path / "weasyprint" / "inventory.json"
+                if inventory.is_file():
+                    component["components"] = json.loads(inventory.read_text(encoding="utf-8"))
         runtimes.append(component)
     components = [component for name, component in sorted(python.items()) if name != "prodockit"]
     components.extend(runtimes)
