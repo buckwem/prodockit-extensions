@@ -83,6 +83,26 @@ The example shows **1b Compile source** within **1 Prodockit Markdown preprocess
 A cross-page reference in authored Markdown and the prepared generation
 ///
 
+## Website build parity and resource use
+
+Standard CI builds the Extensions, User Guide and Template sites with the candidate wheel in both modes. It uses the canonical GitHub Pages configurations with a test analytics ID and checks the canonical homepage URL and consent controls. It compares every generated file by path and bytes, including the HTML, navigation, search index and assets. The portable build receipt is the sole exception. The comparison ends at website rendering, before deployment-only steps. The installed-wheel PDF workflow checks PDF parity separately. Both modes use the same declarative branding settings while the pinned User Guide and Template revisions still carry their original Python branding helper.
+
+### Before and after on macOS
+
+The measurements compare ordinary and portable website builds from the same source snapshots with the same candidate wheel. Each value for time and memory is the median of three clean builds per mode, run sequentially with alternating order. The baseline used `pdk build --clean --strict`. The portable runs used `pdk -p build --clean --strict --pandoc PATH`, with the same prepared Pandoc used by the ordinary builds. Both commands pointed to the same canonical Pages configuration for each project.
+
+The run used an eight-core Apple M3 with 24 GB of RAM, macOS 26.6.2, Python 3.14.8, Zensical 0.1.3 and Pandoc 3.10.1. Source revisions were `3a964b0` for Extensions, `b4e8bf6` for User Guide and `e5f09f8` for Template. The wheel included the image-hotspot block-boundary fix. Runtime preparation, dependency installation and PDF generation were outside the measured command.
+
+| Site | Elapsed time (s) | CPU time (s) | Peak resident memory (MiB) | Retained build files (MiB) | Website payload (MiB) |
+| --- | ---: | ---: | ---: | ---: | ---: |
+| Extensions | 14.28 → 24.11 | 7.30 → 14.61 | 122.4 → 299.0 | 30.0 → 56.6 | 20.1 in both |
+| User Guide | 4.44 → 7.53 | 1.83 → 3.20 | 96.5 → 256.8 | 10.7 → 25.5 | 8.9 in both |
+| Template | 5.47 → 10.90 | 2.03 → 2.60 | 119.9 → 247.0 | 7.8 → 17.5 | 5.9 in both |
+
+The arrows read ordinary → portable. macOS `/usr/bin/time -l` reported elapsed time, user and system CPU time, and maximum resident set size. Disk figures sum logical file sizes. Ordinarily that is the website and its renderer cache. For portable mode it is one complete generation, including the website, prepared Markdown, captured inputs, renderer cache and manifest. Both figures exclude shared runtime caches. Retaining multiple portable generations increases disk use.
+
+Portable builds took about 1.7 to 2.0 times as long in these measurements. The preprocessor captures inputs, resolves the source and validates the completed website, adding work and retained files while the website payload stays identical. These measurements cover clean website builds on one machine. Preview refresh and PDF times require separate measurements.
+
 ## Additional risks and controls
 
 | Area | Risk added by the preprocessor | Control and remaining exposure |
