@@ -133,6 +133,14 @@ def _render(src: str, source: str, docs: Path) -> str:
     return ET.tostring(figure, encoding="unicode", method="html")
 
 
+PREPARED_HOTSPOTS_FENCE = "pdk-prepared-hotspots"
+
+
+def format_prepared_hotspot_html(src: str, *_args: object, **_kwargs: object) -> str:
+    """Let SuperFences insert HTML already rendered with explicit source paths."""
+    return src
+
+
 def format_hotspots(
     src: str,
     language: str,

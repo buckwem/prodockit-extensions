@@ -27,6 +27,7 @@ from markdown.extensions.attr_list import get_attrs_and_remainder
 
 from prodockit._zensical_defaults import DOCUMENTED_MARKDOWN_DEFAULTS
 from prodockit.bibliography import BibliographyResolverTreeprocessor, _BibliographyCache
+from prodockit.image_hotspots import PREPARED_HOTSPOTS_FENCE
 from prodockit.image_hotspots import _render as render_hotspots
 from prodockit.portable import PortableError, macros, snippets, step_blocks, tree_blocks
 from prodockit.portable.captions import (
@@ -434,6 +435,8 @@ def scan(
                 read_caption(source, start, _source_line(page, start), block, caption_options)
             )
         elif token.type == "fence":
+            if token.info.strip() == PREPARED_HOTSPOTS_FENCE:
+                raise _error(page, start, "reserved portable image-hotspots fence")
             if container_depth and re.match(
                 r"\s*(?:\{\s*)?\.?image-hotspots(?=\s|}|$)", token.info,
             ):
@@ -1002,7 +1005,12 @@ def compile_pages(
                 ):
                     raise _error(page, edit.start, "image-hotspots formatter must be configured")
                 try:
-                    edit.value = render_hotspots(edit.value, source, inputs.docs_dir) + "\n"
+                    rendered = render_hotspots(edit.value, source, inputs.docs_dir)
+                    # Use the same SuperFences block insertion as ordinary rendering.
+                    # Raw block HTML adds a blank line and changes paragraph boundaries.
+                    longest_run = max(map(len, re.findall(r"~+", rendered)), default=0)
+                    delimiter = "~" * max(3, longest_run + 1)
+                    edit.value = f"{delimiter}{PREPARED_HOTSPOTS_FENCE}\n{rendered}\n{delimiter}\n"
                 except (ValueError, yaml.YAMLError) as error:
                     raise _error(page, edit.start, str(error)) from error
             elif edit.kind == "bibliography":

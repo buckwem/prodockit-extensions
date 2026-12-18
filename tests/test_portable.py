@@ -900,6 +900,21 @@ def test_portable_pdf_uses_selected_site_and_matches_ordinary_pdf(
         assert "Same page:" in text and "Unchanged table" not in text
 
 
+@pytest.mark.parametrize("spacing", ["", "\n", "\n\n"])
+def test_portable_hotspots_match_ordinary_block_boundaries(
+    portable_project: Path, spacing: str,
+) -> None:
+    root = portable_project.parent
+    with (root / "docs/guide/install.md").open("a", encoding="utf-8") as guide:
+        guide.write(f"{spacing}Text after the hotspot block.\n")
+    ordinary = CliRunner().invoke(main, ["build", "--clean", "--strict", "-f", str(portable_project)])
+    assert ordinary.exit_code == 0, ordinary.output
+    portable = build(str(portable_project))
+    page = "guide/install/index.html"
+    assert (root / "site" / page).read_bytes() == (portable.site / page).read_bytes()
+    assert (root / "site/search.json").read_bytes() == (portable.site / "search.json").read_bytes()
+
+
 def test_build_without_private_context_and_switch_back(
     portable_project: Path, monkeypatch: pytest.MonkeyPatch
 ) -> None:

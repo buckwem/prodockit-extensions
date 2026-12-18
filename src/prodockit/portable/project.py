@@ -32,6 +32,7 @@ from prodockit import __version__
 from prodockit._zensical_defaults import DOCUMENTED_MARKDOWN_DEFAULTS
 from prodockit.branding import SETTINGS, Branding, resolve_branding
 from prodockit.headings import PREPARED_CAPTION_NUMBER_ATTR, PREPARED_CAPTION_PREFIX
+from prodockit.image_hotspots import PREPARED_HOTSPOTS_FENCE
 from prodockit.pdf.site import output_path
 from prodockit.portable import PortableError, macros, snippets
 from prodockit.portable.captions import CAPTION_EXTENSION
@@ -332,14 +333,14 @@ def _generated_config(
         extensions = {
             new if name == old else name: options for name, options in extensions.items()
         }
-    # Only the migrated custom formatter is removed; Mermaid and other fences stay.
-    superfences = extensions.get("pymdownx.superfences", {})
-    if "custom_fences" in superfences:
-        superfences["custom_fences"] = [
-            fence
-            for fence in superfences["custom_fences"]
-            if fence.get("format") != "prodockit.image_hotspots.format_hotspots"
-        ]
+    # Preserve other custom fences. The prepared formatter inserts existing
+    # HTML and never asks Zensical for the current source page or its paths.
+    for fence in extensions.get("pymdownx.superfences", {}).get("custom_fences", []):
+        if fence.get("format") == "prodockit.image_hotspots.format_hotspots":
+            fence.update(
+                name=PREPARED_HOTSPOTS_FENCE,
+                format="prodockit.image_hotspots.format_prepared_hotspot_html",
+            )
     project["markdown_extensions"] = extensions
     return {"project": project}
 

@@ -262,10 +262,84 @@ jobs:
       - name: Validate the wheel, source distribution and PyPI README
         run: python -m twine check --strict dist/*.whl dist/*.tar.gz
 
+      - uses: actions/upload-artifact@v4
+        with:
+          name: candidate-wheel
+          path: dist/*.whl
+          if-no-files-found: error
+
+  pages-parity:
+    name: Pages parity (${{ matrix.project }})
+    needs: package
+    runs-on: ubuntu-24.04
+    timeout-minutes: 15
+    permissions:
+      contents: read
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - project: prodockit-extensions
+          - project: prodockit-userguide
+            revision: b4e8bf6854d428d53184d0621d3126f36a6b701e
+          - project: prodockit-template
+            revision: e5f09f83500d8421e9353715525cfe3ccf1951a2
+    steps:
+      - uses: actions/checkout@v5
+        with:
+          fetch-depth: 0
+          persist-credentials: false
+      - uses: actions/checkout@v5
+        if: matrix.revision != ''
+        with:
+          repository: buckwem/${{ matrix.project }}
+          ref: ${{ matrix.revision }}
+          path: companion
+          fetch-depth: 0
+          persist-credentials: false
+      - uses: actions/setup-python@v5
+        with:
+          python-version-file: .python-version
+      - uses: actions/download-artifact@v4
+        with:
+          name: candidate-wheel
+          path: dist
+      - name: Install the candidate wheel and Pages dependencies
+        env:
+          COMPANION_REVISION: ${{ matrix.revision }}
+        run: |
+          wheel=("$PWD"/dist/*.whl)
+          if [[ -n "$COMPANION_REVISION" ]]; then
+            python -m pip install "${wheel[0]}[portable]" -r companion/requirements.txt
+          else
+            python -m pip install "${wheel[0]}[portable]" "zensical==0.1.3" "Markdown==3.10.3" "pymdown-extensions==12.0.1"
+          fi
+      - name: Sync companion site metadata for GitHub Pages
+        if: matrix.revision != ''
+        working-directory: companion
+        run: pdk sync-repo --branch main
+      - name: Prepare the Template release stamp and citation style
+        if: matrix.project == 'prodockit-template'
+        working-directory: companion
+        run: |
+          pdk _record-template-release
+          curl --fail --silent --show-error --location --retry 3 --max-time 60 \
+            -o harvard-cite-them-right.csl https://www.zotero.org/styles/harvard-cite-them-right
+      - name: Build and compare both Pages outputs
+        env:
+          PROJECT: ${{ matrix.project }}
+          COMPANION_REVISION: ${{ matrix.revision }}
+        run: |
+          checkout=.
+          if [[ -n "$COMPANION_REVISION" ]]; then
+            checkout=companion
+          fi
+          python tools/portable_pages_ci.py "$PROJECT" "$checkout"
+
   result:
     name: CI result
     if: always()
-    needs: [scope, test, docs, package]
+    needs: [scope, test, docs, package, pages-parity]
     runs-on: ubuntu-24.04
     steps:
       - name: Require every selected CI layer
@@ -274,8 +348,9 @@ jobs:
           TEST_RESULT: ${{ needs.test.result }}
           DOCS_RESULT: ${{ needs.docs.result }}
           PACKAGE_RESULT: ${{ needs.package.result }}
+          PAGES_PARITY_RESULT: ${{ needs.pages-parity.result }}
         run: |
-          for result in "$SCOPE_RESULT" "$TEST_RESULT" "$DOCS_RESULT" "$PACKAGE_RESULT"; do
+          for result in "$SCOPE_RESULT" "$TEST_RESULT" "$DOCS_RESULT" "$PACKAGE_RESULT" "$PAGES_PARITY_RESULT"; do
             if [ "$result" != success ]; then
               echo "A required CI layer did not pass: $result"
               exit 1
