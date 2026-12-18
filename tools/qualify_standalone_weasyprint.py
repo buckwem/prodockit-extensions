@@ -51,7 +51,7 @@ pdf_math_dir = "formulae"
 
 MARKDOWN = r"""# Standalone PDF qualification
 
-This PDF exercises inline maths $\sqrt{x^2+1}$.
+This PDF exercises inline maths $\sqrt{x^2+1}$ in the same sentence.
 
 $$
 \int_0^1 x^2\,dx = \frac{1}{3}
@@ -188,6 +188,12 @@ def qualify(root: Path) -> None:
     text = "\n".join(page.extract_text() for page in document.pages)
     if "Standalone PDF qualification" not in text or "exercises inline maths" not in text:
         raise ValueError("the qualification document is missing from the generated PDF")
+    cover_lines = document.pages[0].extract_text(extraction_mode="layout").splitlines()
+    if not any(
+        "exercises inline maths" in line and "in the same sentence" in line
+        for line in cover_lines
+    ):
+        raise ValueError("the inline formula split the sentence across lines")
     if windows and "Complete project build" not in text:
         raise ValueError("the Windows PDF must include both chapters")
     formulae = sorted((root / "formulae").glob("formula_*.svg"))
