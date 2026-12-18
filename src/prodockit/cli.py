@@ -4371,7 +4371,6 @@ def _run_template_sync(
         append_ignores,
         append_log,
         apply_config_changes,
-        apply_dependency_updates,
         apply_file_actions,
         apply_seeds,
         atomic_write,
@@ -4382,7 +4381,6 @@ def _run_template_sync(
         classification_report,
         config_changes,
         default_branch,
-        dependency_updates,
         derive_baseline,
         edited_managed_stylesheets,
         git_reader,
@@ -4554,7 +4552,9 @@ def _run_template_sync(
             if requirements_path.exists()
             else None
         )
-        package_plan = plan_prodockit(template, installed=__version__, offline=offline)
+        package_plan = plan_prodockit(
+            template, installed=__version__, offline=offline, project=project
+        )
         if package_requirement:
             say_detail(f"Template Prodockit declaration: {package_requirement.specifier}")
         say_detail(f"Template-compatible Prodockit release: {package_plan.target}")
@@ -4758,7 +4758,6 @@ def _run_template_sync(
         # input managed by `pdk pins`, not only Prodockit and Zensical. The
         # resulting deterministic, offline alignment is applied below before
         # the branch is committed and sent for review (#705).
-        dependency_plan = dependency_updates(template, project)
         shared_drift = shared_file_drift(incoming_shared)
 
         adopt_steps = (
@@ -4803,7 +4802,6 @@ def _run_template_sync(
             or added
             or updated
             or ignores
-            or dependency_plan
             or shared_drift
             or stamp_is_stale
             or manifest_needs_update
@@ -4845,12 +4843,6 @@ def _run_template_sync(
             say_key(f"  Other project setup updates: {len(ignores)}")
             for entry in ignores:
                 say_detail(f"      {entry}")
-        if dependency_plan:
-            say_key("  Build dependency declarations to align:")
-            for dependency in dependency_plan:
-                say_key(f"      {dependency.package}: {dependency.version}")
-                for path in dependency.paths:
-                    say_detail(f"        {path}")
         if shared_drift:
             say_key(f"  Shared files to refresh: {len(shared_drift)}")
             for state in shared_drift:
@@ -4873,11 +4865,12 @@ def _run_template_sync(
         package_say = say_key if package_plan.needs_work else say
         package_say(f"  Action:   {package_plan.action.upper()}")
         package_say(f"  Current:  Prodockit {package_plan.installed}")
-        package_say(f"  Required: Prodockit {package_plan.target} (incoming template)")
+        compatible = " or later" if package_plan.minimum else ""
+        package_say(f"  Required: Prodockit {package_plan.target}{compatible} (incoming template)")
         package_say(
             f"  Will do:  install {package_plan.specifier} in the active interpreter"
             if package_plan.needs_work
-            else "  Will do:  verify the exact release in the active interpreter"
+            else "  Will do:  verify the active interpreter meets the template requirement"
         )
         say(f"  Command:  {_template_sync_command(package_plan.command)}")
         say(
@@ -4895,7 +4888,7 @@ def _run_template_sync(
         say(
             "  Result:   fresh-process handoff required"
             if package_plan.needs_work
-            else "  Result:   exact release already active; no installation"
+            else "  Result:   compatible release already active; no installation"
         )
         if package_plan.action == "downgrade":
             say_warning(
@@ -5270,11 +5263,6 @@ def _run_template_sync(
             )
             say_detail(f".gitignore: {len(ignores)} entries added")
             also_written.append(".gitignore")
-
-        dependency_files = apply_dependency_updates(project, dependency_plan)
-        if dependency_files:
-            also_written.extend(dependency_files)
-            say(f"Build dependencies: aligned managed pins in {len(dependency_files)} file(s)")
 
         try:
             refreshed_shared = apply_shared_files(

@@ -31,15 +31,15 @@ Adopting Prodockit into an existing document
 
 The standard installation adds:
 
-- Exact declarations for Zensical, Prodockit, Markdown and PyMdown Extensions
-    in the site's existing requirements file. It uses
-    `requirements.txt`, `requirements/docs.txt` or `docs/requirements.txt`, in
-    that order, and creates `requirements.txt` when none exists. An existing
-    operator and any legacy extras are preserved while
-    its version is aligned; a missing declaration is added with `==`.
-- `.python-version` and `.prodockit-toolchain.toml`. The latter records every
-    managed version, including Python and Pandoc, from the same tested-version
-    manifest used by `prodockit pins` and `pdk diag`.
+- Bare `zensical` and `prodockit` entries when the project has not declared
+    them. Adopt uses `requirements.txt`, `requirements/docs.txt` or
+    `docs/requirements.txt`, in that order, and creates `requirements.txt`
+    when needed. Existing versions, extras, markers, includes and constraints
+    stay in place. Installed package metadata supplies the standard Markdown
+    dependencies.
+- `.python-version` when the project has yet to choose its Python version.
+    The requirements file governs Python dependencies. An old
+    `.prodockit-toolchain.toml` can be reviewed separately with `pdk pins`.
 - The standard prodockit Markdown extensions to the existing
     `zensical.toml`, `zensical.yml` or `zensical.yaml`.
 - Four standard stylesheets: `zensical.toml` records managed `pdk.css`
@@ -97,8 +97,8 @@ overwriting your existing values. Software and health checks still run normally.
 See [Template settings and the review ledger](commands/adopt.md#template-settings-and-the-review-ledger)
 for the source, cache, exceptions and reset behaviour.
 
-Adoption installs, upgrades or downgrades the managed Python packages in the
-active virtual environment. Pandoc and PDF fonts are prepared separately in
+Adopt installs the project requirements in the active virtual environment when
+packages are missing, incompatible or have broken dependencies. Pandoc and PDF fonts are prepared separately in
 the project cache by `pdk pdf`. Adoption does not replace the Python interpreter that is running
 it: a different Python minor release blocks the whole stage before packages or
 project files are changed, and the report gives the exact Bootstrap or virtual
@@ -297,10 +297,9 @@ prodockit adopt --apply
 ```
 
 The command asks before each stage that writes files or installs software. The
-toolchain stage says which Python packages will be installed, upgraded or
-downgraded, then verifies their versions before writing matching declarations.
-A failed installation therefore cannot leave the project claiming a
-combination that was not reached.
+dependency stage shows the packages that need attention and the installation
+command. It checks the installed environment before writing any missing
+declarations.
 
 Pip uses its normal wheel cache, five request retries and bounded request
 timeouts. Set `PDK_PYPI_MIRROR` to add an institutional Python package mirror.

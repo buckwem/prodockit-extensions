@@ -655,10 +655,10 @@ valid but laid out unexpectedly.
 
 ### The active environment is older than the project requires
 
-Before it changes the generated site, `prodockit pdf` compares the active
-`prodockit` and Zensical commands with their `>=` floors in the project's
-`requirements.txt`. If either is older, the build stops and names the active
-version, the required version, the Python executable and the requirement file.
+Before it changes the generated site, `prodockit pdf` checks the active
+Prodockit and Zensical versions against constraints in the project's
+requirements. A mismatch stops the build and names the active version,
+the constraint, the Python executable and the requirement file.
 
 Activate the project's virtual environment, install its requirements with the
 exact command printed in the error, and run `prodockit pdf` again. This is a

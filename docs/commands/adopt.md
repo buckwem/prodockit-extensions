@@ -6,8 +6,8 @@ icon: lucide/blocks
 
 # `pdk adopt`
 
-`pdk adopt` adds selected Prodockit components and the supported toolchain to
-an existing Zensical document. Its final apply phase offers separately confirmed
+`pdk adopt` adds selected Prodockit components and checks the Python requirements
+of an existing Zensical document. Its final apply phase offers separately confirmed
 site details and optional Git/remote setup. It does not configure SSH, editors
 or Pages, and it never commits or pushes.
 
@@ -128,9 +128,8 @@ Adopt output structure
 
 ## Effects and ownership {: #cmd-adopt-effects-and-ownership }
 
-Adopt can install, upgrade, or downgrade software in the active project
-environment to the combination supported by the installed Prodockit release.
-It can also align version declarations, enable the standard extensions, install
+Adopt installs software in the active project environment using the
+project’s requirements. It can also enable the standard extensions, install
 the managed `pdk.css` and `pdk.js` files; create missing user-managed
 `extra.css` and `extra.js` files without replacing their contents; record the
 stylesheet and JavaScript cascades; save component choices; provision the
@@ -182,8 +181,8 @@ Adopt stops if the project's managed declarations require a newer Prodockit
 than the command currently running. Activate the project's environment and
 install that release (or a compatible newer release) before trying again.
 This prevents an older Adopt from replacing files supplied by a newer template
-sync. Once Prodockit is compatible, Adopt can still upgrade or downgrade its
-dependencies to the supported combination.
+sync. Once Prodockit is compatible, pip resolves the project's declared
+requirements and respects its explicit constraints.
 
 Adopt records selected authoring components but does not create PDF policy
 files or install their runtimes. Its final diagnostics label a clean missing project cache as deferred

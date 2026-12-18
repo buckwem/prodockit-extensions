@@ -17,10 +17,12 @@ from pathlib import Path
 from packaging.version import InvalidVersion, Version
 
 from prodockit.pins import discover
+from prodockit.project_requirements import declarations, requirements_path
 from prodockit.renderer_resilience import RetryReporter
 from prodockit.template_sync import TemplateSyncError, prodockit_requirement
 from prodockit.toolchain import (
     ToolchainError,
+    pip_install_requirements_command,
     pip_install_specifier_command,
     run_install_command,
 )
@@ -35,10 +37,16 @@ class ProdockitPrerequisite:
     extras: str
     command: tuple[str, ...]
     offline: bool = False
+    minimum: bool = False
 
     @property
     def needs_work(self) -> bool:
-        return self.installed != self.target
+        if not self.minimum:
+            return self.installed != self.target
+        try:
+            return Version(self.installed) < Version(self.target)
+        except InvalidVersion:
+            return self.installed != self.target
 
     @property
     def action(self) -> str:
@@ -100,17 +108,34 @@ def plan_prodockit(
     *,
     installed: str | None = None,
     offline: bool = False,
+    project: Path | None = None,
 ) -> ProdockitPrerequisite:
-    target, extras = template_prodockit_version(template)
     current = installed if installed is not None else installed_prodockit_version()
-    specifier = f"prodockit{extras}=={target}"
-    return ProdockitPrerequisite(
-        current,
-        target,
-        extras,
-        pip_install_specifier_command((specifier,), offline=offline),
-        offline,
+    template_file = requirements_path(template)
+    direct = [
+        item.requirement
+        for item in declarations(template_file)
+        if item.requirement.name.lower() == "prodockit"
+        and not item.constraint
+        and item.requirement.marker is None
+        and not item.requirement.url
+    ]
+    floor = next((item for item in direct if not item.specifier), None)
+    if floor:
+        target, extras = current, ""
+    else:
+        target, extras = template_prodockit_version(template)
+    minimum = all(spec.operator == ">=" for item in direct for spec in item.specifier) and bool(
+        direct
     )
+    specifier = f"prodockit{extras}=={target}"
+    path = requirements_path(project) if project is not None else None
+    command = (
+        pip_install_requirements_command(path, (specifier,), offline=offline)
+        if path is not None and path.is_file()
+        else pip_install_specifier_command((specifier,), offline=offline)
+    )
+    return ProdockitPrerequisite(current, target, extras, command, offline, minimum)
 
 
 def install_prodockit(

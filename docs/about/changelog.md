@@ -21,6 +21,9 @@ requests rather than here.
 
 ## 0.100.0 (2026-12-17)
 
+- Boot, Adopt, Diag, PDF and template sync respect the project's Python
+  requirements. Adopt adds bare core entries when needed and keeps explicit
+  constraints. Use `pdk pins` for a separate, explicit pin review.
 - Prodockit automatically prepares standalone WeasyPrint on compatible Linux
   x64, Linux ARM64 and macOS ARM64 systems. See
   [standalone renderer compatibility](../pdf.md#pdf-prerequisites) for the

@@ -650,10 +650,9 @@ If Adopt selects any activities, review them and apply the required alignment:
 pdk adopt --apply
 ```
 
-Adopt installs, upgrades, or downgrades the project software to the combination
-supported by the active Prodockit release. A second dry run is harmless when
-Template Sync has already performed this alignment; it reports that no work is
-needed.
+Adopt uses the project's requirements to install missing or incompatible Python
+packages. If Template Sync has already prepared a compatible environment, a
+second dry run reports the requirements as satisfied.
 
 Finish with Diagnostics before rebuilding or publishing:
 

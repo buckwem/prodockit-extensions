@@ -1,12 +1,7 @@
 # Copyright (c) 2026 Mark Buckwell and contributors
 # SPDX-License-Identifier: MIT
 
-"""Align an adopted project's active tools with Prodockit's tested versions.
-
-The tested-version manifest lives in :mod:`prodockit.pins`.  This module is
-deliberately a consumer of that manifest: Adopt, Pins and Diagnostics must not
-grow three subtly different answers to "which combination is supported?".
-"""
+"""Plan and verify the active Python environment from project requirements."""
 
 from __future__ import annotations
 
@@ -14,7 +9,6 @@ import importlib
 import importlib.metadata
 import json
 import os
-import re
 import subprocess
 import sys
 from collections.abc import Mapping, Sequence
@@ -26,14 +20,8 @@ from packaging.utils import canonicalize_name
 from packaging.version import InvalidVersion, Version
 
 from prodockit.installer_process import InstallerCleanupError, run_installer
-from prodockit.pins import (
-    DEFAULT_PACKAGES,
-    TESTED_VERSIONS,
-    PackageState,
-    PinError,
-    apply_version,
-    discover,
-)
+from prodockit.pins import TESTED_VERSIONS
+from prodockit.project_requirements import declarations, requirements_path
 from prodockit.renderer_resilience import (
     DEFAULT_RETRY_DELAYS,
     RetryReporter,
@@ -75,12 +63,12 @@ class ToolAction:
 
     @property
     def description(self) -> str:
-        name = DISPLAY_NAMES[self.package]
+        name = DISPLAY_NAMES.get(self.package, self.package)
         if self.action == "install":
-            return f"install {name} {self.supported}"
+            return f"install {self.supported}"
         if self.action == "repair":
-            return f"repair {name} {self.supported} Python dependencies"
-        return f"{self.action} {name} {self.installed} to {self.supported}"
+            return f"repair {name} Python dependencies"
+        return f"resolve {self.supported} from installed {self.installed}"
 
 
 @dataclass(frozen=True)
@@ -102,31 +90,12 @@ class ToolchainPlan:
             return self.blocked
         changes = [action.description for action in self.actions]
         if self.declaration_changes:
-            changes.append("align version declarations in " + ", ".join(self.declaration_changes))
-        return "; ".join(changes) if changes else "all installed tools and declarations match"
-
-
-def _normalise_version(value: str) -> Version | None:
-    try:
-        return Version(value)
-    except InvalidVersion:
-        return None
-
-
-def _action(package: str, installed: str | None) -> ToolAction | None:
-    supported = TESTED_VERSIONS[package]
-    if installed == supported:
-        return None
-    if installed is None:
-        kind = "install"
-    else:
-        current = _normalise_version(installed)
-        wanted = _normalise_version(supported)
-        if current is None or wanted is None:
-            kind = "align"
-        else:
-            kind = "upgrade" if current < wanted else "downgrade"
-    return ToolAction(package, installed, supported, kind)
+            changes.append(
+                "add missing project declarations in " + ", ".join(self.declaration_changes)
+            )
+        return (
+            "; ".join(changes) if changes else "installed packages satisfy the project requirements"
+        )
 
 
 def installed_distribution_version(package: str) -> str | None:
@@ -186,55 +155,18 @@ def is_limited_test_python(version: str) -> bool:
         return False
 
 
-def _requirements_path(root: Path) -> Path:
-    candidates = (
-        Path("requirements.txt"),
-        Path("requirements/docs.txt"),
-        Path("docs/requirements.txt"),
-    )
-    return next(
-        (root / item for item in candidates if (root / item).is_file()),
-        root / candidates[0],
-    )
-
-
-def _local_declarations(root: Path) -> dict[str, PackageState]:
-    """Leave CI files to the baseline-verified workflow planner, not Pins."""
-    states = discover(str(root))
-    for state in states.values():
-        state.sites = [
-            site
-            for site in state.sites
-            if not (
-                site.path.replace("\\", "/").startswith((".github/workflows/", ".gitlab/"))
-                or site.path in {".gitlab-ci.yml", ".gitlab-ci.yaml"}
-            )
-        ]
-    return states
-
-
-def _declarations(root: Path) -> tuple[tuple[str, ...], tuple[Path, ...]]:
-    states = _local_declarations(root)
-    changed: set[str] = set()
-    for package in DEFAULT_PACKAGES:
-        state = states[package]
-        if not state.sites or any(site.version != TESTED_VERSIONS[package] for site in state.sites):
-            changed.update(site.path for site in state.sites)
-            if not state.sites:
-                changed.add(TOOLCHAIN_MANIFEST)
-
-    requirements = _requirements_path(root)
-    source = requirements.read_text(encoding="utf-8") if requirements.is_file() else ""
-    for package in PYTHON_PACKAGES:
-        pattern = re.compile(rf"(?im)^\s*{re.escape(package)}(?:\[[^]]+\])?(?=\s*(?:[<>=~!;#]|$))")
-        if pattern.search(source) is None:
-            changed.add(requirements.relative_to(root).as_posix())
+def _declarations(root: Path) -> tuple[Path, tuple[str, ...], tuple[Path, ...]]:
+    requirements = requirements_path(root)
+    names = {
+        canonicalize_name(item.requirement.name)
+        for item in declarations(requirements)
+        if not item.constraint
+    }
+    missing = tuple(package for package in ("zensical", "prodockit") if package not in names)
+    files: tuple[Path, ...] = (requirements,) if missing else ()
     if not (root / ".python-version").is_file():
-        changed.add(".python-version")
-    if not (root / TOOLCHAIN_MANIFEST).is_file():
-        changed.add(TOOLCHAIN_MANIFEST)
-    paths = tuple(root / relative for relative in sorted(changed))
-    return tuple(sorted(changed)), paths
+        files += (root / ".python-version",)
+    return requirements, missing, files
 
 
 def pip_install_command(
@@ -313,7 +245,9 @@ def pip_install_requirements_command(
     return tuple(command)
 
 
-def dependency_repairs(packages: Sequence[str]) -> tuple[str, ...]:
+def dependency_repairs(
+    packages: Sequence[str], *, selected_extras: Mapping[str, frozenset[str]] | None = None
+) -> tuple[str, ...]:
     """Check each installed runtime's dependency graph, excluding unused extras."""
 
     def broken(
@@ -344,13 +278,64 @@ def dependency_repairs(packages: Sequence[str]) -> tuple[str, ...]:
                 return True
         return False
 
-    return tuple(package for package in packages if broken(package, set()))
+    return tuple(
+        package
+        for package in packages
+        if broken(package, set(), (selected_extras or {}).get(package, frozenset()))
+    )
+
+
+def requirement_actions(
+    requirements: Path, *, missing: Sequence[str] = (), fresh: bool = False
+) -> tuple[ToolAction, ...]:
+    """Check declared dependencies against the active environment."""
+    requirements_plan = tuple(
+        item
+        for item in declarations(requirements)
+        if item.requirement.marker is None or item.requirement.marker.evaluate()
+    )
+    required: dict[str, list[Requirement]] = {
+        package: [Requirement(package)] for package in missing
+    }
+    for item in requirements_plan:
+        if not item.constraint:
+            required.setdefault(canonicalize_name(item.requirement.name), []).append(
+                item.requirement
+            )
+    for item in requirements_plan:
+        name = canonicalize_name(item.requirement.name)
+        if item.constraint and name in required:
+            required[name].append(item.requirement)
+    installed = (
+        _fresh_distribution_versions(tuple(required))
+        if fresh
+        else {package: installed_distribution_version(package) for package in required}
+    )
+    actions = [
+        ToolAction(package, version, str(requirement), "install" if version is None else "resolve")
+        for package, items in required.items()
+        for version in (installed[package],)
+        for requirement in items
+        if version is None
+        or (requirement.specifier and not requirement.specifier.contains(version, prereleases=True))
+    ]
+    if not actions:
+        extras = {
+            package: frozenset(extra for item in items for extra in item.extras)
+            for package, items in required.items()
+        }
+        actions.extend(
+            ToolAction(package, installed[package], package, "repair")
+            for package in dependency_repairs(tuple(required), selected_extras=extras)
+        )
+    return tuple(actions)
 
 
 def plan(root: Path, *, offline: bool = False, fresh: bool = False) -> ToolchainPlan:
     python = installed_python_version()
     supported_python = TESTED_VERSIONS["python"]
-    declaration_changes, files = _declarations(root)
+    requirements, missing, files = _declarations(root)
+    declaration_changes = tuple(path.relative_to(root).as_posix() for path in files)
     if python != supported_python:
         if is_limited_test_python(python):
             reason = (
@@ -376,125 +361,38 @@ def plan(root: Path, *, offline: bool = False, fresh: bool = False) -> Toolchain
             offline=offline,
         )
 
-    installed = (
-        _fresh_distribution_versions(PYTHON_PACKAGES)
-        if fresh
-        else {package: installed_distribution_version(package) for package in PYTHON_PACKAGES}
-    )
-    actions = tuple(
-        action
-        for package in PYTHON_PACKAGES
-        if (action := _action(package, installed[package])) is not None
-    )
-    repairs = dependency_repairs(tuple(p for p in PYTHON_PACKAGES if installed[p] is not None))
-    actions += tuple(
-        ToolAction(p, installed[p], TESTED_VERSIONS[p], "repair")
-        for p in repairs
-        if p in PYTHON_PACKAGES
-        if not any(action.package == p for action in actions)
-    )
-    missing_packages = tuple(
-        action.package
-        for action in actions
-        if action.package in PYTHON_PACKAGES
-        and (action.installed is None or action.package in repairs)
-    )
-    installed_packages = tuple(
-        action.package
-        for action in actions
-        if action.package in PYTHON_PACKAGES
-        and action.installed is not None
-        and action.package not in repairs
-    )
-    commands: list[tuple[str, ...]] = []
-    if missing_packages:
-        commands.append(pip_install_command(missing_packages, offline=offline))
-    if installed_packages:
-        commands.append(
-            pip_install_command(
-                installed_packages,
-                offline=offline,
-                dependencies=False,
-            )
+    actions = requirement_actions(requirements, missing=missing, fresh=fresh)
+    commands = (
+        (
+            pip_install_requirements_command(
+                requirements if requirements.is_file() else None, missing, offline=offline
+            ),
         )
-    return ToolchainPlan(actions, declaration_changes, tuple(commands), files, offline=offline)
-
-
-def _replace_requirement(source: str, package: str, version: str) -> tuple[str, bool]:
-    pattern = re.compile(
-        rf"(?im)^(?P<lead>\s*)(?P<name>{re.escape(package)})(?P<extras>\[[^]]+\])?"
-        rf"(?P<space>\s*)(?:(?P<op>==|>=|~=|<=|!=|>|<)\s*(?P<version>[^\s;#]+))?"
-        rf"(?P<tail>\s*(?:;[^#]*)?(?:#.*)?)$"
+        if actions
+        else ()
     )
-    match = pattern.search(source)
-    if match is None:
-        lead = "" if not source or source.endswith("\n") else "\n"
-        return f"{source}{lead}{package}=={version}\n", True
-    operator = match.group("op") or "=="
-    replacement = (
-        f"{match.group('lead')}{match.group('name')}{match.group('extras') or ''}"
-        f"{match.group('space')}{operator}{version}{match.group('tail')}"
-    )
-    if match.group(0) == replacement:
-        return source, False
-    return source[: match.start()] + replacement + source[match.end() :], True
-
-
-def _manifest_source() -> str:
-    lines = [
-        "# Exact combination supported by the installed Prodockit release.",
-        "# `prodockit adopt` and `prodockit pins` maintain this file.",
-        "schema = 1",
-        "",
-        "[versions]",
-    ]
-    lines.extend(f'{package} = "{TESTED_VERSIONS[package]}"' for package in DEFAULT_PACKAGES)
-    return "\n".join(lines) + "\n"
+    return ToolchainPlan(tuple(actions), declaration_changes, commands, files, offline=offline)
 
 
 def write_declarations(root: Path) -> list[Path]:
-    """Align existing sites, then add the canonical missing declarations."""
+    """Add missing core dependencies without altering project requirements."""
 
-    from prodockit.config_integrity import before_write, check_project
+    from prodockit.config_integrity import check_project
 
     check_project(root, ToolchainError)
-    written: set[Path] = set()
-    states = _local_declarations(root)
-    try:
-        for package, state in states.items():
-            differs = any(site.version != TESTED_VERSIONS[package] for site in state.sites)
-            if (
-                state.sites
-                and differs
-                and apply_version(str(root), state, TESTED_VERSIONS[package])
-            ):
-                written.update(root / site.path for site in state.sites)
-    except PinError as error:
-        raise ToolchainError(str(error)) from error
-
-    requirements = _requirements_path(root)
-    source = requirements.read_text(encoding="utf-8") if requirements.is_file() else ""
-    updated = source
-    for package in PYTHON_PACKAGES:
-        updated, _changed = _replace_requirement(updated, package, TESTED_VERSIONS[package])
-    if updated != source:
+    requirements, missing, files = _declarations(root)
+    if missing:
+        source = requirements.read_bytes() if requirements.is_file() else b""
+        newline = b"\r\n" if b"\r\n" in source else b"\n"
+        separator = newline if source and not source.endswith(b"\n") else b""
         requirements.parent.mkdir(parents=True, exist_ok=True)
-        requirements.write_text(updated, encoding="utf-8")
-        written.add(requirements)
-
+        requirements.write_bytes(
+            source + separator + newline.join(p.encode() for p in missing) + newline
+        )
     python_file = root / ".python-version"
-    python_source = TESTED_VERSIONS["python"] + "\n"
-    if not python_file.is_file() or python_file.read_text(encoding="utf-8") != python_source:
-        python_file.write_text(python_source, encoding="utf-8")
-        written.add(python_file)
-
-    manifest = root / TOOLCHAIN_MANIFEST
-    manifest_source = _manifest_source()
-    if not manifest.is_file() or manifest.read_text(encoding="utf-8") != manifest_source:
-        before_write(manifest, manifest_source, ToolchainError)
-        manifest.write_text(manifest_source, encoding="utf-8")
-        written.add(manifest)
-    return sorted(written)
+    if python_file in files:
+        python_file.write_text(TESTED_VERSIONS["python"] + "\n", encoding="utf-8")
+    return list(files)
 
 
 def _command_detail(result: subprocess.CompletedProcess[str]) -> str:
@@ -563,18 +461,6 @@ def apply(
         _run_resilient(command, root=root, reporter=reporter, offline=offline)
         importlib.invalidate_caches()
 
-    # A changed distribution may introduce dependencies absent from the old
-    # metadata. Resolve those once, then verify rather than retry indefinitely.
-    repairs = dependency_repairs(PYTHON_PACKAGES)
-    if repairs:
-        _run_resilient(
-            pip_install_command(repairs, offline=offline),
-            root=root,
-            reporter=reporter,
-            offline=offline,
-        )
-        importlib.invalidate_caches()
-
     # Verify installed state before changing the project's declarations. A
     # failed package/download step therefore cannot claim the project uses a
     # combination that was never actually reached.
@@ -587,7 +473,7 @@ def apply(
     written = write_declarations(root)
     verified = plan(root, offline=offline, fresh=True)
     if verified.blocked or verified.needs_work:
-        raise ToolchainError(f"supported-toolchain verification is incomplete: {verified.detail}")
+        raise ToolchainError(f"project requirements verification is incomplete: {verified.detail}")
     return written
 
 

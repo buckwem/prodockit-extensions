@@ -56,15 +56,14 @@ from prodockit.pdf.weasyprint_runtime import (
     unix_weasyprint_provider,
 )
 from prodockit.pins import (
-    DEFAULT_PACKAGES,
     TESTED_VERSIONS,
     PinError,
     apply_version,
     discover,
-    resolve_latest,
 )
 from prodockit.project_config import ProjectConfig, ProjectConfigError, load_project_config
 from prodockit.project_integrity import renderer_requirements
+from prodockit.project_requirements import requirements_path
 from prodockit.renderer_health import probe_mathjax
 from prodockit.renderer_resilience import RetryReporter, run_with_retries
 from prodockit.shared_files import SharedFileError
@@ -72,6 +71,7 @@ from prodockit.shared_files import apply as apply_shared_files
 from prodockit.shared_files import inspect as inspect_shared_files
 from prodockit.table_jinja import untrimmed_table_controls
 from prodockit.text_encoding import inspect_project_text_encoding, project_text_files
+from prodockit.toolchain import requirement_actions
 from prodockit.weasyprint_probe import ProbeResult, pango_install_guidance, run_probe
 
 Status = Literal["pass", "warn", "fail"]
@@ -1026,6 +1026,18 @@ def _shared_files_candidates(check: DiagnosticResult) -> list[RepairCandidate]:
 def _pin_candidates(check: DiagnosticResult) -> list[RepairCandidate]:
     policy = REPAIR_REGISTRY[check.id]
     candidates: list[RepairCandidate] = []
+    if "requirements" in check.data:
+        return [
+            RepairCandidate(
+                "dependencies.pins.install-project-requirements",
+                check.id,
+                "manual",
+                "manual",
+                check.summary,
+                "Install the packages from the project's requirements file.",
+                check.details[-1] if check.details else "Review the project requirements.",
+            )
+        ]
     supported_mismatches = check.data.get("supported_mismatches", ())
     if supported_mismatches:
         candidates.append(
@@ -1762,7 +1774,7 @@ def repair_mixed_virtual_environment(
         )
     if environment.is_symlink() or not environment.is_dir():
         raise RepairTransactionError("the project .venv is missing or is a symlink")
-    requirements = project / "requirements.txt"
+    requirements = requirements_path(project)
     if not requirements.is_file() or requirements.is_symlink():
         raise RepairTransactionError("a regular project requirements.txt is required")
 
@@ -2876,83 +2888,26 @@ def _configuration_repairable_problems(
 
 
 def _pin_checks(root: Path, online: bool) -> list[DiagnosticResult]:
-    states = discover(str(root), DEFAULT_PACKAGES)
-    resolve_latest(states, offline=not online)
-    inconsistent = [state for state in states.values() if not state.is_consistent]
-    unsupported = [
-        state
-        for state in states.values()
-        if state.sites
-        and state.is_consistent
-        and state.current != TESTED_VERSIONS.get(state.package)
-    ]
-    behind = [state for state in states.values() if state.is_behind]
-    lookup_errors = [
-        f"{state.package}: {state.latest_error}"
-        for state in states.values()
-        if online and state.on_pypi and state.latest is None and state.latest_error
-    ]
-    details = [f"{state.package}: {', '.join(state.versions)}" for state in inconsistent]
-    details.extend(
-        (
-            f"{state.package}: declared {state.current}; supported with installed "
-            f"prodockit {prodockit.__version__}: {TESTED_VERSIONS[state.package]}; "
-            "run `pdk pins` and accept the tested default"
+    path = requirements_path(root)
+    actions = requirement_actions(path)
+    details = [action.description for action in actions]
+    if actions:
+        details.append(
+            f"Run `python -m pip install -r {path.relative_to(root).as_posix()}` "
+            "in the project environment."
         )
-        for state in unsupported
-    )
-    details.extend(
-        f"{state.package}: {state.current} -> {state.latest} available" for state in behind
-    )
-    details.extend(lookup_errors)
-    status: Status = (
-        "fail" if inconsistent else ("warn" if unsupported or behind or lookup_errors else "pass")
-    )
-    summary = (
-        f"{len(inconsistent)} package declaration(s) are inconsistent"
-        if inconsistent
-        else f"{len(unsupported)} declared version(s) are outside the supported combination"
-        if unsupported
-        else f"{len(behind)} package update(s) are available"
-        if behind
-        else "Package declarations are consistent"
-    )
     checks = [
         DiagnosticResult(
             "dependencies.pins",
             "Dependency and managed-file consistency",
-            status,
-            summary,
+            "fail" if actions else "pass",
+            (
+                f"{len(actions)} project requirement(s) need attention"
+                if actions
+                else "Installed packages satisfy the project requirements"
+            ),
             tuple(details),
-            {
-                "online": online,
-                "inconsistent": [state.package for state in inconsistent],
-                "supported_mismatches": [state.package for state in unsupported],
-                "updates": [state.package for state in behind],
-                "packages": [
-                    {
-                        "package": state.package,
-                        "versions": state.versions,
-                        "latest": state.latest,
-                        "tested": TESTED_VERSIONS.get(state.package),
-                        "fingerprint": _pin_state_fingerprint(root, state.package)
-                        if len(state.versions) > 1
-                        else None,
-                        "sites": [
-                            {
-                                "path": site.path,
-                                "line": site.line,
-                                "operator": site.op,
-                                "version": site.version,
-                                "kind": site.kind,
-                            }
-                            for site in state.sites
-                        ],
-                    }
-                    for state in states.values()
-                    if state.sites
-                ],
-            },
+            {"online": online, "requirements": path.relative_to(root).as_posix()},
         )
     ]
     try:
