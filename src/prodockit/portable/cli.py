@@ -7,6 +7,7 @@ from __future__ import annotations
 
 import subprocess
 from collections.abc import Callable
+from contextlib import nullcontext
 from pathlib import Path
 from typing import Any, TypeVar
 
@@ -90,7 +91,7 @@ def register_commands(group: click.Group) -> None:
         ctx: click.Context, config_file: str, pandoc: Path | None, clean: bool, strict: bool
     ) -> None:
         """Build normally, or prepare and validate with --portable/-p."""
-        from prodockit.portable.project import _environment, command
+        from prodockit.portable.project import _BUILD_RECEIPT, _environment, command, workspace_lock
         from prodockit.portable.project import build as build_project
 
         try:
@@ -109,12 +110,18 @@ def register_commands(group: click.Group) -> None:
                 config = load_project_config(config_file)
                 _prepare_ordinary_branding(config)
                 options = (["--clean"] if clean else []) + (["--strict"] if strict else [])
-                ctx.exit(
-                    subprocess.run(
+                lock = (
+                    workspace_lock(config)
+                    if config.extra.get("pdk_build_mode") == "portable"
+                    else nullcontext()
+                )
+                with lock:
+                    (config.site_dir / _BUILD_RECEIPT).unlink(missing_ok=True)
+                    result = subprocess.run(
                         command(config.path, "build", *options), cwd=config.root,
                         env=_environment(config.path), check=False,
-                    ).returncode
-                )
+                    )
+                ctx.exit(result.returncode)
         except click.exceptions.Exit:
             raise
         except (ValueError, OSError, RuntimeError) as error:
