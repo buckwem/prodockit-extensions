@@ -117,11 +117,11 @@ def register_commands(group: click.Group) -> None:
                 )
                 with lock:
                     (config.site_dir / _BUILD_RECEIPT).unlink(missing_ok=True)
-                    result = subprocess.run(
+                    ordinary_build = subprocess.run(
                         command(config.path, "build", *options), cwd=config.root,
                         env=_environment(config.path), check=False,
                     )
-                ctx.exit(result.returncode)
+                ctx.exit(ordinary_build.returncode)
         except click.exceptions.Exit:
             raise
         except (ValueError, OSError, RuntimeError) as error:
