@@ -52,7 +52,7 @@ another optional layout feature.
 //// step | Build the website strictly
 
 ```bash
-zensical build --clean --strict
+pdk build --clean --strict
 ```
 
 The PDF command consumes this completed website. Building it first also makes

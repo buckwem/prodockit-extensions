@@ -220,6 +220,16 @@ def _warn_if_release_sources_disagree(api_release_tag: str) -> str | None:
     return message
 
 
+def pdf_output_path(
+    docs_dir: str | Path, markdown_file: str | None, configured_output: object,
+) -> Path:
+    if configured_output:
+        return Path(str(configured_output))
+    if markdown_file:
+        return Path(docs_dir) / f"{Path(markdown_file).stem}.pdf"
+    return Path(docs_dir) / "site_documentation.pdf"
+
+
 def build_pdf_from_built_site(
     config_path: str = "zensical.toml",
     *,
@@ -549,16 +559,10 @@ def build_pdf_from_built_site(
             cover_html = cover_html.replace("{{ site_name }}", site_name)
         cover.html = cover_html
 
-    configured_output = pdf_settings.value("pdf_output")
-    if configured_output:
-        output_path = str(configured_output)
-    elif markdown_file:
-        stem = os.path.splitext(os.path.basename(markdown_file))[0]
-        output_path = os.path.join(docs_dir, f"{stem}.pdf")
-    else:
-        output_path = os.path.join(docs_dir, "site_documentation.pdf")
+    destination = pdf_output_path(docs_dir, markdown_file, pdf_settings.value("pdf_output"))
     if output_directory is not None:
-        output_path = str(output_directory / Path(output_path).name)
+        destination = output_directory / destination.name
+    output_path = str(destination)
     (
         reference_style,
         reference_spacing_european,

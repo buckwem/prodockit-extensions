@@ -126,7 +126,7 @@ from prodockit.pdf.runtime_prepare import (
 from prodockit.pdf.runtime_store import RuntimeStoreError
 from prodockit.pdf.site import BuiltSiteError, reject_portable_site
 from prodockit.pdf.source_bundle import SourceBundleError
-from prodockit.portable.cli import register_commands
+from prodockit.portable.cli import configured_portable, register_commands
 from prodockit.project_config import ProjectConfigError, load_project_config
 from prodockit.renderer_resilience import RetryNotice
 from prodockit.revision_dates import RevisionDateError, update_built_site_revision_dates
@@ -428,12 +428,16 @@ def _show_inventory(ctx: click.Context, option: click.Parameter, enabled: bool) 
     "--portable", "-p", is_flag=True,
     help="Use experimental source preparation and generation outputs.",
 )
+@click.option("--ordinary", is_flag=True, help="Use the ordinary Zensical build path.")
 @click.pass_context
-def main(ctx: click.Context, portable: bool = False) -> None:
+def main(ctx: click.Context, portable: bool = False, ordinary: bool = False) -> None:
     """prodockit - extensions for Zensical needed for professional and
     academic documentation."""
     ctx.ensure_object(dict)
+    if portable and ordinary:
+        raise click.UsageError("choose either --portable or --ordinary")
     ctx.obj["portable"] = portable
+    ctx.obj["ordinary"] = ordinary
     if portable and ctx.invoked_subcommand not in {"prepare", "build", "serve", "validate", "pdf"}:
         raise click.UsageError(
             "--portable/-p currently supports prepare, build, serve, validate and pdf only; "
@@ -2808,6 +2812,7 @@ def _run_pdf_command(
     markdown_file: str | None,
     *,
     portable: Prepared | None = None,
+    publish_portable: bool = False,
 ) -> None:
     """Run the supported built-site PDF renderer with CLI presentation."""
     if markdown_file:
@@ -2885,7 +2890,8 @@ def _run_pdf_command(
             from prodockit.portable.project import render_portable_pdf
 
             output_path = render_portable_pdf(
-                config_file, portable, markdown_file=markdown_file, on_stage=say
+                config_file, portable, markdown_file=markdown_file, on_stage=say,
+                publish=publish_portable,
             )
     except (
         BuiltSiteError,
@@ -3033,20 +3039,28 @@ def pdf(
         return
     if unsupported := _windows_arm64_local_pdf_error():
         raise click.ClickException(unsupported)
-    if manifest is not None:
+    try:
+        default_portable = configured_portable(ctx, config_file)
+    except (OSError, ValueError) as error:
+        raise click.ClickException(str(error)) from error
+    if manifest is not None or default_portable:
         from prodockit.portable.project import portable_pdf_generation
 
         selected_config = (
-            None
-            if ctx.get_parameter_source("config_file") is click.core.ParameterSource.DEFAULT
-            else config_file
+            config_file
+            if default_portable or ctx.get_parameter_source("config_file")
+            is not click.core.ParameterSource.DEFAULT
+            else None
         )
         try:
             with portable_pdf_generation(manifest, selected_config, markdown_file) as (
                 original, generation
             ):
                 check_pdf_environment(original)
-                _run_pdf_command(str(original), markdown_file, portable=generation)
+                _run_pdf_command(
+                    str(original), markdown_file, portable=generation,
+                    publish_portable=default_portable,
+                )
         except (OSError, ValueError, RuntimeError) as error:
             raise click.ClickException(str(error)) from error
         return

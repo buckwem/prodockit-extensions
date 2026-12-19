@@ -1,7 +1,7 @@
 # Copyright (c) 2026 Mark Buckwell and contributors
 # SPDX-License-Identifier: MIT
 
-"""Lazy CLI dispatch: the default path remains the ordinary Zensical CLI."""
+"""Dispatch site commands according to the project and CLI options."""
 
 from __future__ import annotations
 
@@ -15,8 +15,18 @@ import click
 from prodockit.branding import SETTINGS, apply_branding_assets, resolve_branding
 from prodockit.portable import PortableError
 from prodockit.project_config import ProjectConfig, load_project_config
+from prodockit.settings import EXTRA_SETTING_BY_KEY
 
 F = TypeVar("F", bound=Callable[..., Any])
+
+
+def configured_portable(ctx: click.Context, config_file: str) -> bool:
+    flags = ctx.find_root().obj
+    if flags.get("ordinary") or flags.get("portable") or not Path(config_file).is_file():
+        return False
+    mode = load_project_config(config_file).extra.get("pdk_build_mode", "ordinary")
+    EXTRA_SETTING_BY_KEY["pdk_build_mode"].validate(mode)
+    return mode == "portable"
 
 
 def _prepare_ordinary_branding(config: ProjectConfig) -> None:
@@ -84,8 +94,13 @@ def register_commands(group: click.Group) -> None:
         from prodockit.portable.project import build as build_project
 
         try:
-            if portable(ctx):
-                result = build_project(config_file, pandoc=pandoc, clean=clean)
+            default_portable = configured_portable(ctx, config_file)
+            if portable(ctx) or default_portable:
+                result = build_project(
+                    config_file, pandoc=pandoc, clean=clean, publish=default_portable,
+                )
+                if default_portable:
+                    click.echo(f"Published site: {load_project_config(config_file).site_dir}")
                 click.echo(f"Portable site: {result.site}")
                 click.echo(f"Manifest: {result.manifest}")
             else:
@@ -116,8 +131,12 @@ def register_commands(group: click.Group) -> None:
         from prodockit.portable.project import serve as serve_project
 
         try:
-            if portable(ctx):
-                serve_project(config_file, pandoc=pandoc, address=dev_addr, report=click.echo)
+            default_portable = configured_portable(ctx, config_file)
+            if portable(ctx) or default_portable:
+                serve_project(
+                    config_file, pandoc=pandoc, address=dev_addr, report=click.echo,
+                    managed_pandoc=default_portable,
+                )
             else:
                 if pandoc is not None:
                     raise PortableError("--pandoc applies only to --portable preparation")

@@ -49,6 +49,7 @@ class InputSnapshot:
     branding: Branding | None = None
     icon_dirs: tuple[Path, ...] = ()
     cover: dict[str, str] | None = None
+    uses_bibliography: bool = False
 
     @property
     def hashes(self) -> dict[str, str]:

@@ -22,6 +22,7 @@ extra_css = [
 ]
 # Keep chapter numbering on both the reference website and the downloadable
 # PDF, including the PDF's numbered bookmark outline.
+extra.pdk_build_mode = "portable"
 extra.heading_numbering = true
 extra.website_heading_numbering = true
 # Opt in on this reference website. Package installation and Adopt leave it disabled.

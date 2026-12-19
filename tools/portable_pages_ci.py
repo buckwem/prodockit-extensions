@@ -61,7 +61,8 @@ def configure(project: str, root: Path) -> Path:
     if project == "prodockit-template":
         arguments.append(CANONICAL_URLS[project])
     run(arguments, root)
-    if project != "prodockit-extensions":
+    settings = tomllib.loads(destination.read_text(encoding="utf-8"))["project"]
+    if project != "prodockit-extensions" and "pdk_branding" not in settings.get("extra", {}):
         data = destination.read_text(encoding="utf-8")
         # Keep the original project helper available to its own tools and tests.
         data, count = re.subn(
@@ -82,7 +83,7 @@ def build(root: Path, config: Path, *, pandoc: Path | None = None) -> Path:
     options = ["build", "--config-file", str(config), "--clean", "--strict"]
     pdk = str(Path(sys.executable).with_name("pdk"))
     if pandoc is None:
-        run([pdk, *options], root)
+        run([pdk, "--ordinary", *options], root)
         settings = tomllib.loads(config.read_text(encoding="utf-8"))["project"]
         return root / settings.get("site_dir", "site")
 
@@ -151,6 +152,12 @@ def main() -> None:
         ordinary = build(root, config)
         portable = build(root, config, pandoc=pandoc)
         summary = compare(args.project, ordinary, portable)
+        settings = tomllib.loads(config.read_text(encoding="utf-8"))["project"]
+        if settings.get("extra", {}).get("pdk_build_mode") == "portable":
+            pdk = str(Path(sys.executable).with_name("pdk"))
+            run([pdk, "build", "-f", str(config), "--clean", "--strict"], root)
+            if inventory(ordinary) != inventory(portable):
+                raise ValueError("default build differs from explicit portable output")
     except (OSError, ValueError, RuntimeError, subprocess.CalledProcessError) as error:
         parser.exit(1, f"{error}\n")
     print(summary)

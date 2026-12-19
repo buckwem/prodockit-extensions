@@ -6,7 +6,7 @@ icon: lucide/workflow
 
 # Portable rendering {: #portable-rendering }
 
-Portable rendering removes Prodockit's dependency on an undocumented Zensical API for identifying the page being rendered. It is an opt-in way to build and preview a Prodockit project. The **Prodockit Markdown preprocessor** resolves cross-references and establishes heading and caption numbering for both the website and the PDF. Zensical renders the prepared Markdown into website HTML, which the existing PDF renderer then uses. Both workflows start from the same Markdown, configuration and styles.
+Portable rendering removes Prodockit's dependency on an undocumented Zensical API for identifying the page being rendered. It is the default for Extensions, the Prodockit Template and the User Guide. The **Prodockit Markdown preprocessor** resolves cross-references and establishes heading and caption numbering for both the website and the PDF. Zensical renders the prepared Markdown into website HTML, which the existing PDF renderer then uses. Both workflows start from the same Markdown, configuration and styles.
 
 ## Why prepare the source first
 
@@ -31,7 +31,7 @@ The ordinary build, preview and PDF workflow
 
 Run `pdk build --clean --strict` before `pdk pdf`, or use `pdk serve` for a live website preview. `pdk build` and `pdk serve` call Zensical, whose Markdown renderer invokes the configured Prodockit extensions as it renders each page. The PDF command reads the completed site from the configured site directory.
 
-### Opt-in portable workflow
+### Portable workflow
 
 \ref{fig-portable-opt-in-rendering} shows the Prodockit Markdown preprocessor running before the Zensical build and passing captured inputs directly to the PDF pipeline.
 
@@ -57,7 +57,27 @@ Use the manifest path printed by the build. The website and PDF are written unde
 
 For a project that uses the Pandoc bibliography extension, pass `--pandoc /path/to/pandoc` to the portable build or preview command.
 
-Run `pdk -p serve` for preview. The supervisor watches the original files and prepares a new generation when inputs change. Switch back by running the ordinary commands without the flag. You can switch with the same source files because portable preparation writes its own copies.
+For projects with `project.extra.pdk_build_mode = "portable"` and the
+`prodockit[portable]` extra installed, use the unflagged commands.
+
+```sh
+pdk build --clean --strict
+pdk pdf
+pdk serve
+```
+
+Prodockit prepares managed Pandoc when the site uses a bibliography. A
+successful build publishes its validated site to `site_dir`, and `pdk pdf`
+uses that build's receipt to select the generation. The default PDF appears
+in the published site alongside its HTML. A configured output outside
+`docs_dir` is written to the configured path. Run `pdk build` again after
+changing build inputs.
+
+Use `pdk --ordinary build`, `pdk --ordinary pdf` and
+`pdk --ordinary serve` to select the ordinary path. Projects without the
+setting use that path by default. The explicit `-p` commands above retain a
+separate generation for inspection and scripting. The preview supervisor
+watches the original files and prepares a new generation when inputs change.
 
 ### Includes, macros and page selection
 
