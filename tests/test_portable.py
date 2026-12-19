@@ -1019,13 +1019,31 @@ def test_bibliography_uses_citeproc_before_zensical_indexes(portable_project: Pa
     )
 
 
-@pytest.mark.skipif(shutil.which("pandoc") is None, reason="requires real Pandoc citeproc")
+@pytest.fixture
+def bibliography_runtime(
+    portable_project: Path, monkeypatch: pytest.MonkeyPatch,
+) -> tuple[str, Path]:
+    pandoc = shutil.which("pandoc")
+    if pandoc is None:
+        pytest.skip("requires real Pandoc citeproc")
+    guard = portable_project.parent / "runtime"
+    guard.mkdir()
+    startup = guard / "sitecustomize.py"
+    startup.write_text(
+        "from pathlib import Path\n"
+        "import prodockit.bibliography as bibliography\n"
+        f"bibliography._project_pandoc_executable = lambda: Path({pandoc!r})\n",
+        encoding="utf-8",
+    )
+    monkeypatch.setenv("PYTHONPATH", os.pathsep.join((str(guard), os.environ["PYTHONPATH"])))
+    return pandoc, startup
+
+
 @pytest.mark.parametrize(("backlinks", "numbered"), [(True, False), (True, True), (False, False)])
 def test_page_bibliographies_match_legacy_in_real_builds(
-    portable_project: Path, monkeypatch: pytest.MonkeyPatch, backlinks: bool, numbered: bool
+    portable_project: Path, bibliography_runtime: tuple[str, Path], backlinks: bool, numbered: bool
 ) -> None:
-    pandoc = shutil.which("pandoc")
-    assert pandoc
+    pandoc, startup = bibliography_runtime
     root = portable_project.parent
     with portable_project.open("a", encoding="utf-8") as config:
         config.write(
@@ -1066,16 +1084,6 @@ def test_page_bibliographies_match_legacy_in_real_builds(
     )
     originals = {path: path.read_bytes() for path in (guide, index, references, alternate)}
 
-    guard = root / "runtime"
-    guard.mkdir()
-    startup = guard / "sitecustomize.py"
-    startup.write_text(
-        "from pathlib import Path\n"
-        "import prodockit.bibliography as bibliography\n"
-        f"bibliography._project_pandoc_executable = lambda: Path({pandoc!r})\n",
-        encoding="utf-8",
-    )
-    monkeypatch.setenv("PYTHONPATH", str(guard) + os.pathsep + os.environ["PYTHONPATH"])
     result = CliRunner().invoke(
         main, ["build", "-f", str(portable_project), "--strict", "--clean"]
     )
@@ -1173,6 +1181,89 @@ def test_page_bibliography_uses_default_file_and_heading(portable_project: Path)
         page.write("\n\\bibliography\n")
     with pytest.raises(PortableError, match=r"index\.md: duplicate bibliography entry anchor"):
         build(str(portable_project), pandoc=Path(pandoc))
+
+
+def test_global_and_page_local_bibliography_match_in_both_build_modes(
+    portable_project: Path, bibliography_runtime: tuple[str, Path],
+) -> None:
+    pandoc, _ = bibliography_runtime
+    root = portable_project.parent
+    with portable_project.open("a", encoding="utf-8") as config:
+        config.write(
+            '\n[project.markdown_extensions."prodockit.bibliography"]\n'
+            'page_backlinks = true\npage_backlink_numbers = true\n'
+        )
+    (root / "references.bib").write_text(
+        "@book{shared, title={Shared source}, author={Doe, Jane}, year={2025}}\n"
+        "@book{project, title={Project source}, author={Roe, John}, year={2024}}\n"
+        "@book{unused, title={Unused source}, author={Other, Jo}, year={2023}}\n",
+        encoding="utf-8",
+    )
+    with (root / "docs/index.md").open("a", encoding="utf-8") as page:
+        page.write("\nRead \\cite{shared}, \\cite{project}, and \\cite{shared} again.\n")
+    with (root / "docs/guide/install.md").open("a", encoding="utf-8") as page:
+        page.write(
+            "\n\\pagebibliography{}{Guide references}\n"
+            "\nStart with \\cite{shared}.\n\nLater, revisit \\cite{shared}.\n"
+        )
+    with (root / "docs/references.md").open("a", encoding="utf-8") as page:
+        page.write("\n## Project references\n\n\\bibliography{}{true}\n")
+
+    runner = CliRunner()
+    result = runner.invoke(main, ["build", "--strict", "--clean", "-f", str(portable_project)])
+    assert result.exit_code == 0, result.output
+    result = runner.invoke(
+        main, ["--portable", "build", "--clean", "-f", str(portable_project), "--pandoc", pandoc]
+    )
+    assert result.exit_code == 0, result.output
+    manifests = [
+        Path(line.removeprefix("Manifest: ")) for line in result.output.splitlines()
+        if line.startswith("Manifest: ")
+    ]
+    assert len(manifests) == 1, result.output
+    portable_site = manifests[0].parent / "site"
+
+    guide_bibliographies = []
+    ordinary_site = root / "site"
+    for site in (ordinary_site, portable_site):
+        home = _article(site / "index.html")
+        guide = _article(site / "guide/install/index.html")
+        references = _article(site / "references/index.html")
+        for soup, heading in ((guide, "guide-references"), (references, "project-references")):
+            assert soup.select_one(f"h2#{heading}") is not None
+            assert soup.select_one(f'nav.md-nav--secondary a[href="#{heading}"]') is not None
+
+        assert {entry["id"] for entry in references.select(".csl-entry")} == {
+            "ref-shared", "ref-project",
+        }
+        local_entries = guide.select(".prodockit-page-bibliography .csl-entry")
+        assert [entry["id"] for entry in local_entries] == ["ref-shared"]
+        assert [
+            link["href"] for link in home.select(".prodockit-bib-cite a")
+        ] == ["references/#ref-shared", "references/#ref-project", "references/#ref-shared"]
+        assert not references.select("a.prodockit-bib-backlink")
+
+        occurrences = guide.select(".prodockit-bib-cite")
+        assert len(occurrences) == 2
+        assert [citation.a["href"] for citation in occurrences] == ["#ref-shared", "#ref-shared"]
+        ids = [citation["id"] for citation in occurrences]
+        assert len(set(ids)) == 2
+        backlinks = local_entries[0].select("a.prodockit-bib-backlink")
+        assert [link["href"] for link in backlinks] == [f"#{occurrence}" for occurrence in ids]
+        assert [link.get_text() for link in backlinks] == ["↩1", "↩2"]
+
+        # Portable emits the heading before the section so Zensical can index it.
+        # Compare rendered heading, contents, entries and citations independently.
+        guide_bibliographies.append((
+            guide.select_one("h2#guide-references"),
+            guide.select('nav.md-nav--secondary a[href="#guide-references"]'),
+            local_entries,
+            occurrences,
+        ))
+
+    assert guide_bibliographies[0] == guide_bibliographies[1]
+    for page in ("index.html", "references/index.html"):
+        assert (portable_site / page).read_bytes() == (ordinary_site / page).read_bytes(), page
 
 
 def test_default_wrapper_selects_nonstandard_configuration(
