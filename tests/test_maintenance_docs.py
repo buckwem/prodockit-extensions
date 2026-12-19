@@ -485,9 +485,9 @@ def test_command_map_lists_every_public_command() -> None:
 def test_template_sync_guide_covers_environment_prerequisites() -> None:
     guide = (ROOT / "docs" / "devcons" / "template-sync.md").read_text(encoding="utf-8")
 
-    assert "after the exact Prodockit" in guide
-    assert "newer package is downgraded" in guide
-    assert "fresh-process handoff" in guide
+    assert "active Prodockit version is below the incoming template's floor" in guide
+    assert "An explicit exact\ntemplate requirement still calls for its exact version" in guide
+    assert "fresh Python process" in guide
     assert "When only the environment needs aligning" in guide
     assert "--accept-prodockit" in guide and "--accept-adopt" in guide
     assert "--offline" in guide and "PDK_WHEELHOUSE" in guide

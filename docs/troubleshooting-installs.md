@@ -199,7 +199,7 @@ activated again.
     source .venv/bin/activate
     ```
 
-If an operating-system installer has just added Git, Node.js, or Visual Studio
+If an operating-system installer has just added Git or Visual Studio
 Code, close the terminal, open a new one, return to the project, and activate
 `.venv` again. Windows in particular does not add a newly installed command to
 terminals that are already open.
@@ -340,26 +340,19 @@ network request. A failed acquisition preserves the last-known-good runtime;
 the error names the download, digest, archive, probe, or unsupported
 architecture boundary that stopped activation.
 
-## Repair the Node.js installation {: #installtooling-npm-missing }
+## Repair the managed Node.js runtime {: #installtooling-npm-missing }
 
-Open a new terminal first, then check Node directly:
-
-``` bash
-node --version
-```
-
-If the command is missing, return to [Install
-Node.js](manual-install.md#install-nodejs) and use the supported installer for
-the operating system. The project-local MathJax adapter needs Node.js but does
-not use npm or a `node_modules` directory.
+Run `pdk pdf --prepare mathjax` to prepare and validate the project-local
+MathJax and Node.js cache. Run `pdk diag` to check the selected Node version
+and path. For a custom `pdf_tex2svg_script`, diagnostics also checks that
+the selected script can render maths with the managed executable.
 
 ## Build a PDF without optional renderers {: #pdf-without-renderers }
 
-If your account cannot install Node.js, you can still generate a local PDF
-that does not use MathJax, provided the other PDF prerequisites (including
-Pango on macOS or Linux) are available. Mermaid itself is Python-only; the
-following route removes both optional renderer requirements so the document
-does not prepare either one:
+If you need to build while the optional renderer archives are unavailable,
+build a document that uses neither renderer. The other PDF prerequisites,
+including host Pango for the [system-backed renderer](pdf.md#pdf-prerequisites),
+still apply.
 
 1. Remove Mermaid diagrams and MathJax notation from the Markdown that the
    website builds. Check included pages as well as the page you edited.
@@ -377,10 +370,9 @@ does not prepare either one:
     pdk pdf
     ```
 
-Do not run `pdk pdf --prepare all` for this route: it deliberately prepares
-MathJax even when the document has no maths and therefore still needs Node.js.
-If `pdk pdf` asks for Node.js after these checks, search the built pages for
-remaining maths or a MathJax preload override.
+For this route, skip `pdk pdf --prepare all`, which prepares MathJax and Node.js
+even for a document without maths. If a build still tries to prepare MathJax,
+check the built pages for maths and check the MathJax preload setting.
 {% if is_surrey %}On Surrey RemoteLabs, Pango is also unavailable to
 unprivileged accounts, so use the Surrey GitLab build for the PDF instead of
 attempting a local render.{% endif %}
@@ -411,7 +403,6 @@ Before repeating a larger stage, check what completed. Useful examples are:
 ``` bash
 brew list --formula pango
 python -m pip check
-node --version
 ```
 
 Bootstrap and Adopt are designed to resume: rerunning them rechecks completed
@@ -455,7 +446,7 @@ route shown by each check in \ref{tab-first-site-diagnostic-corrections}:
 | Diagnostic finding | Where to correct it |
 | --- | --- |
 | Starter site title, example website address, or missing repository link | Run `pdk adopt --apply` and answer the final questions. If an existing remote has changed, use `pdk sync-repo --create-readme`. |
-| Missing PDF libraries, fonts, or renderer prerequisites | Let `pdk pdf` prepare project-local runtimes on first use, or run `pdk pdf --prepare COMPONENT`. Install only a specifically reported host prerequisite such as Node or macOS/Linux Pango. |
+| Missing PDF libraries, fonts, or renderer prerequisites | Let `pdk pdf` prepare project-local runtimes on first use, or run `pdk pdf --prepare COMPONENT`. If diagnostics specifically reports missing Pango on macOS or Linux, follow its guidance for that platform. |
 | Missing ignore rules for local or generated files | Run `pdk adopt --apply` for the baseline rules. Custom output paths need matching ignore rules. |
 | Generated files already tracked by Git | Review them before removing them from Git tracking, retaining local copies. Ignore rules alone do not fix this; diagnostics never deletes files. |
 | A stock workflow installs only Zensical | Run `pdk adopt --apply` to review its repair. |

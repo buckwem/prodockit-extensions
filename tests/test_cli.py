@@ -391,7 +391,7 @@ paths = [".prodockit-template.toml"]
 """
     (template / ".prodockit-template.toml").write_text(manifest, encoding="utf-8")
     (template / "managed.txt").write_text("current\n", encoding="utf-8")
-    (template / "requirements.txt").write_text("prodockit>=0.42.1\n", encoding="utf-8")
+    (template / "requirements.txt").write_text("prodockit==0.42.1\n", encoding="utf-8")
     subprocess.run(["git", "-C", str(template), "init", "-q"], check=True)
     subprocess.run(["git", "-C", str(template), "add", "."], check=True)
     subprocess.run(
@@ -895,7 +895,7 @@ paths = []
 
     assert result.exit_code == 0, result.output
     assert "No Git commands are needed" in result.output
-    assert "Build dependencies: aligned managed pins" in result.output
+    assert "Build dependencies: aligned managed pins" not in result.output
     assert "Shared files: refreshed 1 managed file" in result.output
     assert "Adopt applied and verified" in result.output
     assert config_plans == [
@@ -916,8 +916,7 @@ paths = []
     config = read_config((project / "zensical.toml").read_text(encoding="utf-8"))["project"]
     assert config["extra_css"] == ["stylesheets/pdk.css"]
     assert config["extra_javascript"] == ["javascripts/pdk.js"]
-    assert f"prodockit[index]>={cli.__version__}" in (project / "requirements.txt").read_text()
-    assert "zensical>=0.0.57" in (project / "requirements.txt").read_text()
+    assert (project / "requirements.txt").read_text() == "prodockit[index]>=0.39.0\nzensical>=0.0.53\n"
     assert "prodockit==" + cli.__version__ in (
         project / ".github" / "workflows" / "docs.yml"
     ).read_text()

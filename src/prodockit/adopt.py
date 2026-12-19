@@ -32,7 +32,6 @@ from typing import Any
 
 import tomlkit
 import yaml  # type: ignore[import-untyped, unused-ignore]
-from packaging.version import InvalidVersion, Version
 
 from prodockit import __version__, adopt_settings, adopt_workflow
 from prodockit import toolchain as supported_toolchain
@@ -49,7 +48,7 @@ from prodockit.csl import (
     install as install_csl,
 )
 from prodockit.csl import validate as validate_csl
-from prodockit.pins import TESTED_VERSIONS
+from prodockit.project_requirements import declarations, requirements_path
 from prodockit.renderer_resilience import RetryReporter
 from prodockit.settings import EXTRA_SETTINGS
 from prodockit.shared_files import resource_bytes, same_text_content
@@ -72,11 +71,6 @@ CONFIG_NAMES = (
     "zensical.yaml",
     "mkdocs.yml",
     "mkdocs.yaml",
-)
-REQUIREMENT_CANDIDATES = (
-    Path("requirements.txt"),
-    Path("requirements/docs.txt"),
-    Path("docs/requirements.txt"),
 )
 
 # These are the Python-only authoring additions.  They are safe to enable in
@@ -375,44 +369,20 @@ def _interpreter_problem(root: Path) -> str | None:
     )
 
 
-def _requirements_path(root: Path) -> Path:
-    return next(
-        (root / relative for relative in REQUIREMENT_CANDIDATES if (root / relative).is_file()),
-        root / REQUIREMENT_CANDIDATES[0],
-    )
-
-
-def _requirement_ok(root: Path) -> bool:
-    path = _requirements_path(root)
-    if not path.is_file():
-        return False
-    match = re.search(
-        r"(?im)^\s*prodockit(?:\[[^]]+\])?\s*>=\s*([^\s;#]+)",
-        path.read_text(encoding="utf-8"),
-    )
-    if match is None:
-        return False
-    try:
-        return Version(match.group(1)) >= Version(__version__)
-    except InvalidVersion:
-        return False
-
-
 def ensure_requirement(root: Path) -> Path:
-    """Record a floor in the site's requirements file, never an exact package pin."""
-    path = _requirements_path(root)
-    current = path.read_text(encoding="utf-8") if path.is_file() else ""
-    pattern = re.compile(
-        r"(?im)^(?P<lead>\s*)prodockit(?:\[[^]]+\])?\s*"
-        r"(?:==|>=|~=|<=|>|<)\s*[^\s#]+(?P<tail>\s*(?:#.*)?)$"
-    )
-    replacement = rf"\g<lead>prodockit>={__version__}\g<tail>"
-    if pattern.search(current):
-        updated = pattern.sub(replacement, current, count=1)
-    else:
-        lead = "" if not current or current.endswith("\n") else "\n"
-        updated = f"{current}{lead}prodockit>={__version__}\n"
-    path.write_text(updated, encoding="utf-8")
+    """Add the Prodockit requirement when the project has no declaration."""
+
+    path = requirements_path(root)
+    if any(
+        item.requirement.name.lower() == "prodockit" and not item.constraint
+        for item in declarations(path)
+    ):
+        return path
+    current = path.read_bytes() if path.is_file() else b""
+    newline = b"\r\n" if b"\r\n" in current else b"\n"
+    separator = newline if current and not current.endswith(b"\n") else b""
+    path.parent.mkdir(parents=True, exist_ok=True)
+    _atomic_write(path, current + separator + b"prodockit" + newline)
     return path
 
 
@@ -1416,23 +1386,26 @@ def ensure_local_ignores(root: Path) -> list[Path]:
 
 
 def _check_project_release(root: Path) -> None:
-    """Do not rewrite a newer project's managed files with an older release."""
-    from prodockit.pins import discover
+    """Keep package resolution from replacing the interpreter's active Prodockit."""
 
-    state = discover(str(root), ("prodockit",))["prodockit"]
-    for site in state.sites:
-        if site.kind != "manifest" and site.op not in {"==", ">="}:
-            continue
-        try:
-            newer = Version(site.version) > Version(__version__)
-        except InvalidVersion:
-            continue
-        if newer:
+    path = requirements_path(root)
+    declared = [
+        item
+        for item in declarations(path)
+        if item.requirement.name.lower() == "prodockit"
+        and (item.requirement.marker is None or item.requirement.marker.evaluate())
+    ]
+    if not any(not item.constraint for item in declared):
+        return
+    for item in declared:
+        requirement = item.requirement
+        if requirement.specifier and not requirement.specifier.contains(
+            __version__, prereleases=True
+        ):
             raise AdoptError(
-                f"{site.path} declares Prodockit {site.version}, but this command uses "
-                f"{__version__}. Activate the project's environment and install "
-                f"Prodockit {site.version} or a compatible newer release before running Adopt. "
-                "No project files or software have been changed."
+                f"{item.path.name} requires {requirement}, but this command uses Prodockit "
+                f"{__version__}. Activate the project environment and run "
+                f"`python -m pip install -r {path.relative_to(root).as_posix()}` before Adopt."
             )
 
 
@@ -1624,28 +1597,13 @@ def assess(
         Step(
             "dependency",
             "Integrate",
-            "Supported toolchain",
+            "Project requirements",
             "wrong" if toolchain.blocked else ("missing" if toolchain.needs_work else "ok"),
             toolchain.detail,
             commands=toolchain.commands,
             files=toolchain.files,
-            plan_lines=tuple(
-                f"{action.action.upper()}: "
-                f"{supported_toolchain.DISPLAY_NAMES[action.package]} "
-                + (
-                    f"{action.installed} → {action.supported}"
-                    if action.action in {"upgrade", "downgrade", "align"}
-                    else action.supported
-                )
-                for action in toolchain.actions
-            )
-            + tuple(
-                f"READY: {supported_toolchain.DISPLAY_NAMES[package]} {TESTED_VERSIONS[package]}"
-                for package in supported_toolchain.PYTHON_PACKAGES
-                if not toolchain.blocked
-                and not any(action.package == package for action in toolchain.actions)
-            )
-            + (("CONFIGURE: Project version settings",) if toolchain.declaration_changes else ()),
+            plan_lines=tuple(action.description for action in toolchain.actions)
+            + tuple(f"CONFIGURE: {path}" for path in toolchain.declaration_changes),
         ),
         Step(
             "core",

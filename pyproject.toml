@@ -4,7 +4,7 @@ build-backend = "hatchling.build"
 
 [project]
 name = "prodockit"
-version = "0.82.0"
+version = "0.100.0"
 description = "A family of extensions for Zensical needed for professional and academic documentation: cross-references to sections, figures and tables, bibliography/citation handling, a glossary, a back-of-book index, table headers and directory trees, clickable image regions, a Pandoc/WeasyPrint PDF pipeline, Jinja macros for word counts and reference-style spacing, project diagnostics and opt-in repairs, repo-metadata syncing, build-input version pinning, template syncing, and machine setup automation"
 readme = "README.md"
 license = "MIT"
@@ -76,6 +76,8 @@ dependencies = [
   # already-adopted project is upgraded rather than accepted merely because
   # some older ``>=`` requirement is present.
   "packaging>=24.0",
+  # Use native Windows certificate chain validation for managed runtime downloads.
+  "truststore>=0.10.4; sys_platform == 'win32'",
 ]
 classifiers = [
   "Development Status :: 3 - Alpha",

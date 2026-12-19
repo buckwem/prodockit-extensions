@@ -147,7 +147,6 @@ def _progress_label(command: Sequence[str]) -> str:
             "font-inter": "Inter font",
             "font-jetbrains-mono": "JetBrains Mono font",
             "pandoc": "Pandoc document converter",
-            "node": "Node.js and npm",
             "python@3.14": "Python 3.14",
         }
         packages = [names[item] for item in command[1:] if item in names]
@@ -160,10 +159,6 @@ def _progress_label(command: Sequence[str]) -> str:
             if package:
                 return _progress_label(["brew", "install", package.group(1)])
         return "Preparing required system software and environment settings"
-    if executable == "npm":
-        return "Installing project diagram or maths dependencies"
-    if executable == "node" and "browsers" in command and "install" in command:
-        return "Preparing the browser used to render diagrams"
     if executable in {"curl", "wget"}:
         return "Downloading required software"
     if executable in {"apt", "apt-get", "dpkg", "winget", "pacman", "installer"}:

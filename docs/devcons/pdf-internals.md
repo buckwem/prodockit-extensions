@@ -45,6 +45,214 @@ Run `zensical build --clean --strict` before `pdk pdf`. The completed site is
 the single supported input; Prodockit no longer contains a second renderer
 using undocumented Zensical Python interfaces.
 
+## Compare the runtime architectures {: #pdf-runtime-architectures }
+
+All three architectures use the completed Zensical site as input to the PDF
+pipeline. They differ in how the PDF runtimes reach the project. Prodockit
+0.100.0 uses managed runtimes on compatible systems. A fully bundled
+distribution is being considered for a future release.
+
+\ref{tab-pdf-runtime-architectures} compares installation, offline use and
+release maintenance.
+
+| Architecture | Runtime setup | Offline maths PDFs | Release maintenance |
+|---|---|---|---|
+| Released in 0.82.0 | System Node.js for PDF maths. The system-backed Unix renderer needs native PDF libraries. Installing these system prerequisites typically requires administrator access or sudo. | Install the host prerequisites and prepare the project cache while online. | Host updates supply Node.js and the native libraries. |
+| Managed in 0.100.0 | Prodockit downloads, verifies and caches the versions it supports. On compatible systems the standalone WeasyPrint bundle and managed Node.js run as the ordinary user. | Prepare the required components while online, then reuse the project cache. | Prodockit maintains the runtime manifests, compatibility checks, licence inventories and SBOMs. |
+| Fully bundled, being considered | A platform-specific distribution would include Python, Zensical, Prodockit and the PDF runtimes. | A first maths PDF could run offline once the distribution and project inputs were available locally. | Larger platform-specific distributions would need their own packaging, security updates and qualification. |
+/// table-caption | <
+    attrs: {id: tab-pdf-runtime-architectures}
+
+PDF runtime architecture comparison
+///
+
+### Released architecture in 0.82.0
+
+\ref{fig-pdf-runtime-082} shows where the project uses installed tools and
+where Prodockit fetches components such as MathJax, Pandoc and fonts. On a
+clean machine, installing the system prerequisites typically requires
+administrator access or sudo. Windows x64 already has a standalone WeasyPrint
+path.
+
+![The 0.82.0 website and PDF workflow, with privileged installation of missing system prerequisites and a separate project cache for downloaded components.](../assets/architecture/pdf-runtimes/current-0.82.0.png){ .documentation-diagram }
+/// figure-caption
+    attrs: {id: fig-pdf-runtime-082}
+
+Released PDF runtime architecture in 0.82.0
+///
+
+### Managed runtimes for 0.100.0
+
+\ref{fig-pdf-runtime-managed} shows first-use downloads into
+`.prodockit/cache/pdf/`. For maths, Prodockit uses its project-local
+Node.js and MathJax. On compatible systems it also uses standalone WeasyPrint.
+Hosts using the system-backed fallback still need the corresponding native
+PDF libraries.
+
+![The 0.100.0 website and PDF workflow, with verified first-use downloads supplying a project-local PDF runtime cache.](../assets/architecture/pdf-runtimes/managed-0.100.0.png){ .documentation-diagram }
+/// figure-caption
+    attrs: {id: fig-pdf-runtime-managed}
+
+Managed PDF runtime architecture for 0.100.0
+///
+
+GitHub Releases remains the source for Prodockit's standalone WeasyPrint
+bundles. Cloudflare remains an option for a future mirror. The
+[runtime trust boundary](#pdf-runtime-trust-boundary) describes verification
+before activation.
+
+### Fully bundled distribution under consideration
+
+\ref{fig-pdf-runtime-fully-bundled} shows an alternative in which a
+platform-specific distribution supplies the site builder and all standard PDF
+runtimes at installation. With the project inputs already available locally,
+the first maths PDF could run without a separate runtime download.
+
+![A possible platform-specific distribution containing Python, Zensical, Prodockit and the PDF runtimes, producing website and PDF output.](../assets/architecture/pdf-runtimes/fully-bundled-being-considered.png){ .documentation-diagram }
+/// figure-caption
+    attrs: {id: fig-pdf-runtime-fully-bundled}
+
+Fully bundled PDF runtime architecture under consideration
+///
+
+## Compare PDF build time and resource use {: #pdf-runtime-performance }
+
+The same template and release revisions were measured within each operating
+system. Each pair uses the same Zensical, Markdown, PyMdown Extensions, Node.js
+and WeasyPrint versions. The tests use three fresh projects and six repeat
+PDF builds per release. Reported wall times show the median and observed
+range. Compare the two releases within each platform, since host hardware
+and memory measurement vary.
+
+### macOS ARM64 {: #pdf-runtime-performance-macos }
+
+On 18 December 2026, the same template built a 30-page PDF in both releases on
+an Apple M3 Mac with 24 GiB of RAM and macOS 26.6.2. The site used Python
+3.14.8, Zensical 0.1.7, Markdown 3.11.4 and PyMdown Extensions 14.0. Both
+PDFs used WeasyPrint 70.0 and Node.js 22.23.5. The released path used
+externally provided Node.js and Homebrew PDF libraries. The managed candidate
+used project-local Node.js and standalone WeasyPrint. Both rendered the
+maths and Mermaid examples.
+
+\ref{tab-pdf-runtime-performance} reports medians from three fresh project
+runs and six repeat PDF builds per release. Wall times include the observed
+ranges.
+
+| Measurement {: width="44%" } | 0.82.0 released | 0.100.0 managed candidate |
+|---|---:|---:|
+| Strict site build | 9.7 s (9.4–9.8) | 8.3 s (7.9–8.3) |
+| First full PDF after the site build | 23.0 s (20.3–23.7) | 38.0 s (34.6–42.3) |
+| Strict site build and first PDF combined | 32.7 s (29.7–33.5) | 46.3 s (42.5–50.6) |
+| Repeat full PDF from the same site and cache | 8.4 s (6.4–10.9) | 8.8 s (6.7–9.2) |
+| First PDF peak resident memory | 211 MiB | 213 MiB |
+| Repeat PDF peak resident memory | 213 MiB | 212 MiB |
+| Prodockit wheel | 2.93 MiB | 2.94 MiB |
+| Runtime download payload across site and first PDF | 91.2 MiB | 150.8 MiB |
+| Additional PyPI wheels on first PDF use | 7.3 MiB | 0.0 MiB |
+| Total download payload across site and first PDF | 98.5 MiB | 150.8 MiB |
+| Python virtual environment after PDF build | 131 MiB | 95 MiB |
+| Project PDF cache after PDF build | 268 MiB | 588 MiB |
+| Python environment and project PDF cache combined | 399 MiB | 683 MiB |
+/// table-caption | <
+    attrs: {id: tab-pdf-runtime-performance}
+
+PDF runtime benchmark on macOS ARM64
+///
+
+The median time for the first site and PDF together rose from 32.7 s to
+46.3 s. Repeat PDFs took 8.4 s and 8.8 s respectively.
+Download payloads totalled 98.5 MiB and 150.8 MiB across the
+site and first PDF, counting release archive payloads and PDF-only Python wheels. Managing Node.js and
+the standalone renderer added about 320 MiB to the project PDF cache
+and reduced the virtual environment by about 36 MiB. The measured
+environment and cache together grew by about 284 MiB.
+
+Each trial started with a fresh project and virtual environment. The strict
+site build prepared Pandoc for the bibliography, and the first PDF reused it.
+Repeat PDFs reused the completed site and the project runtime cache. Timing
+starts after the site’s Python dependencies and any host prerequisites are
+installed. Memory is the maximum resident set size reported by
+`/usr/bin/time -l`. Disk figures count logical bytes in the virtual
+environment and project PDF cache. Host installations and pip’s download
+cache sit outside those totals. [Raw macOS measurements and revisions](../assets/benchmarks/pdf-runtime-macos-arm64-0.100.0.json)
+
+### Ubuntu 24.04 x64 {: #pdf-runtime-performance-ubuntu }
+
+On Ubuntu, 0.82.0 used the host’s Pango libraries, Python WeasyPrint and
+externally provided Node.js. The managed candidate selected the published
+standalone Linux x64 renderer and project-local Node.js. Both paths produced
+a 30-page PDF with maths on page 24.
+
+\ref{tab-pdf-runtime-performance-ubuntu} gives results for the 4-vCPU
+GitHub-hosted runner with Python 3.14.8.
+
+| Measurement {: width="44%" } | 0.82.0 released | 0.100.0 managed candidate |
+|---|---:|---:|
+| Strict site build | 4.0 s (4.0–4.2) | 4.0 s (3.8–4.0) |
+| First full PDF after the site build | 16.1 s (16.0–17.6) | 21.0 s (20.8–21.0) |
+| Strict site build and first PDF combined | 20.1 s (20.0–21.7) | 25.0 s (24.6–25.0) |
+| Repeat full PDF from the same site and cache | 8.1 s (8.0–8.1) | 9.5 s (9.4–9.7) |
+| First PDF peak sampled resident memory | 241 MiB | 244 MiB |
+| Repeat PDF peak sampled resident memory | 240 MiB | 244 MiB |
+| Prodockit wheel | 2.93 MiB | 2.94 MiB |
+| Runtime download payload across site and first PDF | 92.0 MiB | 156.9 MiB |
+| Additional PyPI wheels on first PDF use | 11.2 MiB | 0.0 MiB |
+| Total download payload across site and first PDF | 103.1 MiB | 156.9 MiB |
+| Python virtual environment after PDF build | 161 MiB | 109 MiB |
+| Project PDF cache after PDF build | 251 MiB | 594 MiB |
+| Python environment and project PDF cache combined | 412 MiB | 703 MiB |
+/// table-caption | <
+    attrs: {id: tab-pdf-runtime-performance-ubuntu}
+
+PDF runtime benchmark on Ubuntu 24.04 x64
+///
+
+[Raw Ubuntu 24.04 x64 measurements and revisions](../assets/benchmarks/pdf-runtime-ubuntu-x64-0.100.0.json)
+
+### Windows Server 2025 x64 {: #pdf-runtime-performance-windows }
+
+Both Windows paths used the same official standalone WeasyPrint archive.
+The released path used externally provided Node.js, and the managed candidate
+stores Node.js in the project cache. Both paths produced a 30-page PDF with
+maths on page 24.
+
+\ref{tab-pdf-runtime-performance-windows} gives results for the 4-vCPU
+GitHub-hosted runner with Python 3.14.8.
+
+| Measurement {: width="44%" } | 0.82.0 released | 0.100.0 managed candidate |
+|---|---:|---:|
+| Strict site build | 5.9 s (5.9–6.5) | 5.7 s (5.5–5.7) |
+| First full PDF after the site build | 18.5 s (14.3–22.8) | 19.7 s (19.0–23.0) |
+| Strict site build and first PDF combined | 24.5 s (20.3–29.4) | 25.4 s (24.7–28.6) |
+| Repeat full PDF from the same site and cache | 8.4 s (8.2–8.7) | 10.7 s (10.6–11.9) |
+| First PDF peak sampled resident memory | 294 MiB | 292 MiB |
+| Repeat PDF peak sampled resident memory | 271 MiB | 298 MiB |
+| Prodockit wheel | 2.93 MiB | 2.95 MiB |
+| Runtime download payload across site and first PDF | 122.3 MiB | 156.2 MiB |
+| Additional PyPI wheels on first PDF use | 0.0 MiB | 0.0 MiB |
+| Total download payload across site and first PDF | 122.3 MiB | 156.2 MiB |
+| Python virtual environment after PDF build | 106 MiB | 106 MiB |
+| Project PDF cache after PDF build | 403 MiB | 532 MiB |
+| Python environment and project PDF cache combined | 509 MiB | 637 MiB |
+/// table-caption | <
+    attrs: {id: tab-pdf-runtime-performance-windows}
+
+PDF runtime benchmark on Windows Server 2025 x64
+///
+
+[Raw Windows Server 2025 x64 measurements and revisions](../assets/benchmarks/pdf-runtime-windows-x64-0.100.0.json)
+
+These timings predate the [Windows stylesheet path fix](https://github.com/buckwem/prodockit-extensions/pull/1127).
+They provide a baseline for [follow-up profiling](https://github.com/buckwem/prodockit-extensions/issues/1129).
+
+The Windows and Linux trials followed the same site-then-PDF sequence as
+macOS. Each first PDF started with the cache prepared during its own
+strict site build. Each repeat reused that site's output and runtime cache.
+The hosted measurements sample the largest resident process in the build
+tree at 50 ms intervals. Windows reports the process working set. The macOS
+table uses the operating system’s reported peak resident size.
+[psutil memory definitions](https://psutil.io/api/#psutil.Process.memory_info)
+
 ## Use the public Python surface
 
 Choose the public entry point that matches the caller's available input from

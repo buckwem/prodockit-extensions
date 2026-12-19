@@ -110,7 +110,7 @@ def main() -> int:
     cold = _run(prepare, cwd=project)
     cache = project / ".prodockit/cache/pdf"
     current_after_cold = json.loads((cache / "current.json").read_text(encoding="utf-8"))
-    if sorted(current_after_cold) != ["mathjax", "mermaid"]:
+    if sorted(current_after_cold) != ["mathjax", "mermaid", "node"]:
         raise AssertionError(f"renderer preparation selected {sorted(current_after_cold)}")
 
     blocked_network = os.environ.copy()
@@ -123,6 +123,9 @@ def main() -> int:
         }
     )
     warm = _run(prepare, cwd=project, environment=blocked_network)
+    current_after_warm = json.loads((cache / "current.json").read_text(encoding="utf-8"))
+    if current_after_warm != current_after_cold:
+        raise AssertionError("offline preparation changed the renderer or Node cache")
 
     _run([_console_script("zensical"), "build", "--clean", "--strict"], cwd=project)
     build = _run([_console_script("pdk"), "pdf"], cwd=project)
@@ -143,7 +146,7 @@ def main() -> int:
             "sha256": current[component]["sha256"],
             "bytes": _tree_bytes(cache / current[component]["path"]),
         }
-        for component in ("mathjax", "mermaid")
+        for component in ("mathjax", "mermaid", "node")
     }
     report = {
         "platform": sys.platform,

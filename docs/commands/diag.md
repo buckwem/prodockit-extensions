@@ -71,7 +71,7 @@ than repairing the unrelated folder.
 |---|---|
 | `-f`, `--config-file PATH` | Read a configuration other than `zensical.toml`. |
 | `-v`, `--verbose` | Show resolved paths, versions, and passing evidence. |
-| `-o`, `--online` | Also query PyPI, npm advisories, and the recorded template revision. |
+| `-o`, `--online` | Also query PyPI and the recorded template revision. |
 | `--json` | Emit stable structured output for CI or a support request. |
 | `-n`, `--dry-run` | Show every bounded repair option and command; change nothing. |
 | `-a`, `--apply` | Consider supported repairs, with a separate default-No confirmation before every mutation. |

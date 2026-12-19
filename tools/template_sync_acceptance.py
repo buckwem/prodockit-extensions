@@ -148,7 +148,7 @@ paths = [".prodockit-template.toml"]
 """,
         encoding="utf-8",
     )
-    (template / "requirements.txt").write_text(f"prodockit>={version}\n", encoding="utf-8")
+    (template / "requirements.txt").write_text(f"prodockit=={version}\n", encoding="utf-8")
     (template / "managed.txt").write_text("before\n", encoding="utf-8")
     git(template, "init", "-b", "main", "-q")
     git(template, "config", "user.name", "Acceptance")
@@ -352,7 +352,7 @@ def scenario(
     if "already up to date with the template" not in clean:
         raise acceptance.AcceptanceError(f"{action}: second run was not idempotent\n{clean}")
     acceptance.run(
-        [str(python), "-m", "prodockit", "pins", "--check", "--offline"],
+        [str(python), "-m", "pip", "check"],
         cwd=project,
     )
     prepare_pdf_runtime(python, project)

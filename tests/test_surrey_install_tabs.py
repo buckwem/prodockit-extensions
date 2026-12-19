@@ -198,7 +198,7 @@ def test_remotelabs_tabs_and_privilege_badges_are_surrey_specific() -> None:
     assert alias_step in public_install
     assert "The Surrey tabs above use `python3`" in surrey_install
     assert "The Surrey tabs above use `python3`" not in public_install
-    assert "cannot be generated\n    there" in surrey_bootstrap
+    assert "If the host PDF libraries are unavailable" in surrey_bootstrap
     assert "These packages go into the active setup `.venv`; no `sudo` is needed" in surrey_bootstrap
     assert '!!! note "Surrey RemoteLabs: use GitLab for PDFs"' in surrey_bootstrap
     assert '!!! note "Surrey RemoteLabs: use GitLab for PDFs"' not in public_bootstrap
@@ -223,6 +223,6 @@ def test_no_node_pdf_recovery_keeps_host_guidance_scoped() -> None:
         assert "## Build a PDF without optional renderers" in rendered
         assert "preload = true" in rendered
         assert "zensical build --clean --strict" in rendered
-        assert "Do not run `pdk pdf --prepare all`" in rendered
+        assert "skip `pdk pdf --prepare all`" in rendered
     assert "On Surrey RemoteLabs, Pango is also unavailable" in surrey
     assert "Surrey RemoteLabs" not in public
