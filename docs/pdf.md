@@ -42,7 +42,9 @@ the author direct control of every dependency. Use the matching row under
 //// step | Configure only what the document needs
 
 The defaults produce an A4 PDF containing every page in `nav`, in the same
-order, at `docs/site_documentation.pdf`. Continue without adding settings for
+order. A project using the portable default writes `site_documentation.pdf`
+to its website directory. An ordinary build also writes a copy in `docs/`.
+Continue without adding settings for
 a first build. Use [Configure the PDF](#pdf-quick-start) only when the document
 needs a different output path, page size, margins, a single-page build, or
 another optional layout feature.

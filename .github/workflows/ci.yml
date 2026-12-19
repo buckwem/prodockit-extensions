@@ -281,9 +281,9 @@ jobs:
         include:
           - project: prodockit-extensions
           - project: prodockit-userguide
-            revision: 5a05192779c2744d8ac24c978a63c42cbc23eb81
+            revision: 448f7d7c937f5c11ec440491b7f564456ff97029
           - project: prodockit-template
-            revision: 1bbb1842745d9ec3b3609217afcd887c8735b2e3
+            revision: 4ffb8d74a072ccf82a88d797f18b38a38f580d81
     steps:
       - uses: actions/checkout@v5
         with:

@@ -100,7 +100,9 @@ def test_verifier_requires_each_built_page_and_its_action(tmp_path):
 def test_workflow_copies_each_successful_build_and_checks_final_site():
     workflow = (ROOT / ".github/workflows/docs.yml").read_text()
     build = workflow.index('subprocess.run(["prodockit", "pdf", "-m", path], check=True)')
-    assert build < workflow.index("publish(path)", build)
+    preserved = workflow.index('publish(path, built=Path("site")', build)
+    staged = workflow.index('shutil.copytree("site/page-pdfs", "docs/page-pdfs"', preserved)
+    assert build < preserved < staged
     assert workflow.index("Build the canonical prodockit.org website") < workflow.index(
         "python tools/docs_page_pdfs.py verify"
     ) < workflow.index("actions/upload-pages-artifact")
