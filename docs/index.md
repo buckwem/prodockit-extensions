@@ -18,6 +18,11 @@ A docs-as-code workflow for professional and academic documentation, built on Ze
 <p class="cover-hero-release">Release: {{ git.short_tag }}</p>
 {% endif %}
 
+On supported platforms, `pdk pdf` prepares the PDF tools automatically,
+including Node.js and MathJax for maths. See the [PDF guide](pdf.md) for
+platform support.
+{: .web-only }
+
 [:material-file-pdf-box: Download PDF](site_documentation.pdf){ .md-button .md-button--primary target="_blank" .web-only } [Getting Started :material-arrow-right:](https://prodockit.org/gettingstarted/){ .md-button .web-only }
 
 </div>
