@@ -227,6 +227,7 @@ jobs:
       # to catch a browser-fixture regression: it leaves main undeployable.
       - run: pytest tests/test_pdf_web_render.py tests/test_carousel.py -k real_browser -q
       - run: zensical build --clean --strict
+      - run: pytest tests/test_built_docs.py -m built -k documentation_diagrams_have_rendered_figure_captions -q
       - run: prodockit update-dates
       - name: Check the reusable website has no analytics controls
         run: |
