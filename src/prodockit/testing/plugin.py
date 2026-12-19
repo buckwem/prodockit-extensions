@@ -51,7 +51,7 @@ def pytest_addoption(parser: pytest.Parser) -> None:
         help=(
             "Built PDF the prodockit_pdf fixture opens, relative to the "
             "rootdir. Defaults to pdk-pdf.toml [document].output, or "
-            "<docs_dir>/site_documentation.pdf."
+            "site_documentation.pdf under the built site or documentation directory."
         ),
         default="",
     )
@@ -106,6 +106,14 @@ def prodockit_paths(pytestconfig: pytest.Config) -> ProdockitPaths:
         pdf = root / str(pdf_settings.value("pdf_output"))
     else:
         pdf = docs_dir / "site_documentation.pdf"
+
+    if (
+        not configured_pdf
+        and extra.get("pdk_build_mode") == "portable"
+        and (site_dir / ".pdk-build.json").is_file()
+        and pdf.resolve().is_relative_to(docs_dir.resolve())
+    ):
+        pdf = site_dir / pdf.resolve().relative_to(docs_dir.resolve())
 
     return ProdockitPaths(
         root=root, config_file=config_file, docs_dir=docs_dir, site_dir=site_dir, pdf=pdf

@@ -66,6 +66,20 @@ def test_paths_come_from_the_config_not_an_assumed_layout(pytester: pytest.Pytes
     pytester.runpytest().assert_outcomes(passed=1)
 
 
+def test_pdf_fixture_uses_the_published_portable_pdf(pytester: pytest.Pytester) -> None:
+    _make_project(pytester, config=CONFIG + '\n[project.extra]\npdk_build_mode = "portable"\n')
+    _write_pdf(pytester, "public/site_documentation.pdf", text="Published portable PDF")
+    (pytester.path / "public/.pdk-build.json").write_text('{"mode":"portable"}', encoding="utf-8")
+    pytester.makepyfile(
+        """
+        def test_portable_pdf(prodockit_paths, prodockit_pdf_page_texts):
+            assert prodockit_paths.pdf.parent.name == "public"
+            assert "Published portable PDF" in prodockit_pdf_page_texts[0]
+        """
+    )
+    pytester.runpytest().assert_outcomes(passed=1)
+
+
 def test_site_dir_falls_back_to_zensical_default(pytester: pytest.Pytester) -> None:
     _make_project(pytester, config=CONFIG.replace('site_dir = "public"\n', ""))
     pytester.makepyfile(
