@@ -104,7 +104,8 @@ Managed PDF runtime architecture for 0.100.0
 GitHub Releases remains the source for Prodockit's standalone WeasyPrint
 bundles. Cloudflare remains an option for a future mirror. The
 [runtime trust boundary](#pdf-runtime-trust-boundary) describes verification
-before activation.
+before activation. The [ordinary and portable benchmark](#pdf-runtime-performance-portable)
+measures the full site and maths PDF build with these managed runtimes.
 
 ### Fully bundled distribution under consideration
 
