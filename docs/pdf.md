@@ -82,9 +82,15 @@ Markdown, configuration, templates, or assets have changed.
 
 ## Prepare the PDF tools {: #pdf-requirements }
 
-The command uses [Pandoc](https://pandoc.org/) to assemble the document and
-[WeasyPrint](https://weasyprint.org/) to draw the pages. What remains to be
-installed depends on the route used to prepare the project:
+**On supported platforms with Python already installed, the only software
+you need to install is the project's Python packages.** `pdk pdf` downloads,
+verifies and caches the PDF tools it needs, including Pandoc, standalone
+WeasyPrint, and Node.js and MathJax for maths. You can build PDFs from a
+standard user account without administrator access or `sudo`.
+
+[Pandoc](https://pandoc.org/) assembles the document and
+[WeasyPrint](https://weasyprint.org/) draws the pages. For platforms that use
+the system-backed renderer, see [Standalone renderer compatibility](#pdf-prerequisites).
 
 \ref{tab-pdf-prepare-the-pdf-tools} shows which installation route supplies the PDF tools and what, if anything, remains to be installed manually.
 
@@ -92,15 +98,14 @@ installed depends on the route used to prepare the project:
 |---|---|
 | [Bootstrap](devcons/bootstrap.md) | Prepares the Python project environment; `pdk pdf` prepares its project-local runtimes on first use. |
 | [Adoption](adopt.md) | Aligns the active Python environment and records selected components; `pdk pdf` prepares their runtimes. |
-| [Manual installation](installation.md) | Install the PDF dependencies the document uses by following the operating-system instructions below. |
+| [Manual installation](installation.md) | Install the project's Python packages in a virtual environment. If your platform uses the system-backed renderer, follow the operating-system instructions below. |
 /// table-caption | <
     attrs: {id: tab-pdf-prepare-the-pdf-tools}
 
 Prepare the PDF tools
 ///
 
-Activate the project's virtual environment, then use the instructions for its
-operating system when the route above requires them:
+Activate the project's virtual environment before running `pdk pdf`.
 
 Pandoc and the Inter/JetBrains Mono PDF fonts require no host installation.
 The first applicable build downloads verified archives into
@@ -136,7 +141,9 @@ On these systems, the first PDF build prepares the renderer in the project's
 `.prodockit/cache/pdf/` directory. You can prepare and smoke-test it in advance
 with `pdk pdf --prepare weasyprint`.
 
-Use the instructions for your platform if it needs additional PDF libraries.
+The following operating-system instructions apply when the system-backed
+renderer needs native PDF libraries. The managed standalone renderer supplies
+its own libraries.
 
 === ":material-apple: macOS"
 

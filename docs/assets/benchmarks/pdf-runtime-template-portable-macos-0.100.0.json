@@ -1,0 +1,336 @@
+{
+  "date": "2026-12-19",
+  "template_revision": "c86f85fc81daecd5515ce3e2c3af5d790a083a52",
+  "prodockit_revision": "1d33bed61141b367a3a113bb6825f9bc2882bee9",
+  "machine": "Apple M3, 24 GiB",
+  "os": "26.6.2",
+  "python": "3.14.8",
+  "packages": {
+    "prodockit": "0.100.0",
+    "zensical": "0.1.7",
+    "Markdown": "3.11.4",
+    "pymdown-extensions": "14.0"
+  },
+  "csl_sha256": "9cc8926ae7b15b97ef3ac149e5dcd5e0651d3cd201c423e7d171e2e42ae28b20",
+  "trials": [
+    {
+      "mode": "ordinary",
+      "trial": 1,
+      "site": {
+        "wall_seconds": 6.12,
+        "user_seconds": 1.88,
+        "system_seconds": 0.98,
+        "peak_rss_bytes": 125747200
+      },
+      "first_pdf": {
+        "wall_seconds": 31.24,
+        "user_seconds": 9.41,
+        "system_seconds": 2.45,
+        "peak_rss_bytes": 223559680
+      },
+      "first_combined_seconds": 37.36,
+      "runtime_versions": {
+        "fonts": "4.1+2.304",
+        "mathjax": "4.1.3",
+        "mermaid": "0.9.5",
+        "node": "22.23.5",
+        "pandoc": "3.10.1",
+        "weasyprint": "70.0"
+      },
+      "runtime_cache_bytes": 616801201,
+      "runtime_download_bytes": 121614082,
+      "site_bytes": 6511721,
+      "rendered_pdf": {
+        "pages": 30,
+        "bytes": 348897,
+        "text_sha256": "abccb04c2429a13488e51168f380351cc0d8a6a15ff6e5bdd37b3fd08df452c7"
+      },
+      "repeat_pdf": [
+        {
+          "wall_seconds": 7.09,
+          "user_seconds": 4.59,
+          "system_seconds": 0.95,
+          "peak_rss_bytes": 226131968
+        },
+        {
+          "wall_seconds": 6.78,
+          "user_seconds": 4.66,
+          "system_seconds": 1.01,
+          "peak_rss_bytes": 221462528
+        }
+      ]
+    },
+    {
+      "mode": "portable",
+      "trial": 1,
+      "pandoc_prepare": {
+        "wall_seconds": 3.15,
+        "user_seconds": 0.5,
+        "system_seconds": 0.27,
+        "peak_rss_bytes": 120668160
+      },
+      "site": {
+        "wall_seconds": 3.52,
+        "user_seconds": 1.9,
+        "system_seconds": 0.97,
+        "peak_rss_bytes": 259358720
+      },
+      "first_pdf": {
+        "wall_seconds": 27.72,
+        "user_seconds": 10.03,
+        "system_seconds": 2.59,
+        "peak_rss_bytes": 328253440
+      },
+      "first_combined_seconds": 34.39,
+      "runtime_versions": {
+        "fonts": "4.1+2.304",
+        "mathjax": "4.1.3",
+        "mermaid": "0.9.5",
+        "node": "22.23.5",
+        "pandoc": "3.10.1",
+        "weasyprint": "70.0"
+      },
+      "runtime_cache_bytes": 616801201,
+      "runtime_download_bytes": 121614082,
+      "site_bytes": 6163066,
+      "rendered_pdf": {
+        "pages": 30,
+        "bytes": 348897,
+        "text_sha256": "abccb04c2429a13488e51168f380351cc0d8a6a15ff6e5bdd37b3fd08df452c7"
+      },
+      "repeat_pdf": [
+        {
+          "wall_seconds": 8.02,
+          "user_seconds": 5.24,
+          "system_seconds": 1.2,
+          "peak_rss_bytes": 263979008
+        },
+        {
+          "wall_seconds": 7.81,
+          "user_seconds": 5.48,
+          "system_seconds": 1.19,
+          "peak_rss_bytes": 264192000
+        }
+      ]
+    },
+    {
+      "mode": "portable",
+      "trial": 2,
+      "pandoc_prepare": {
+        "wall_seconds": 3.76,
+        "user_seconds": 0.52,
+        "system_seconds": 0.28,
+        "peak_rss_bytes": 120668160
+      },
+      "site": {
+        "wall_seconds": 3.96,
+        "user_seconds": 2.01,
+        "system_seconds": 1.03,
+        "peak_rss_bytes": 259473408
+      },
+      "first_pdf": {
+        "wall_seconds": 34.1,
+        "user_seconds": 10.29,
+        "system_seconds": 2.93,
+        "peak_rss_bytes": 337215488
+      },
+      "first_combined_seconds": 41.82,
+      "runtime_versions": {
+        "fonts": "4.1+2.304",
+        "mathjax": "4.1.3",
+        "mermaid": "0.9.5",
+        "node": "22.23.5",
+        "pandoc": "3.10.1",
+        "weasyprint": "70.0"
+      },
+      "runtime_cache_bytes": 616801201,
+      "runtime_download_bytes": 121614082,
+      "site_bytes": 6163066,
+      "rendered_pdf": {
+        "pages": 30,
+        "bytes": 348897,
+        "text_sha256": "abccb04c2429a13488e51168f380351cc0d8a6a15ff6e5bdd37b3fd08df452c7"
+      },
+      "repeat_pdf": [
+        {
+          "wall_seconds": 8.62,
+          "user_seconds": 5.37,
+          "system_seconds": 1.37,
+          "peak_rss_bytes": 263340032
+        },
+        {
+          "wall_seconds": 8.1,
+          "user_seconds": 5.34,
+          "system_seconds": 1.23,
+          "peak_rss_bytes": 263897088
+        }
+      ]
+    },
+    {
+      "mode": "ordinary",
+      "trial": 2,
+      "site": {
+        "wall_seconds": 6.55,
+        "user_seconds": 1.96,
+        "system_seconds": 1.12,
+        "peak_rss_bytes": 125796352
+      },
+      "first_pdf": {
+        "wall_seconds": 31.16,
+        "user_seconds": 10.14,
+        "system_seconds": 2.84,
+        "peak_rss_bytes": 237191168
+      },
+      "first_combined_seconds": 37.71,
+      "runtime_versions": {
+        "fonts": "4.1+2.304",
+        "mathjax": "4.1.3",
+        "mermaid": "0.9.5",
+        "node": "22.23.5",
+        "pandoc": "3.10.1",
+        "weasyprint": "70.0"
+      },
+      "runtime_cache_bytes": 616801201,
+      "runtime_download_bytes": 121614082,
+      "site_bytes": 6511721,
+      "rendered_pdf": {
+        "pages": 30,
+        "bytes": 348897,
+        "text_sha256": "abccb04c2429a13488e51168f380351cc0d8a6a15ff6e5bdd37b3fd08df452c7"
+      },
+      "repeat_pdf": [
+        {
+          "wall_seconds": 9.3,
+          "user_seconds": 5.4,
+          "system_seconds": 1.3,
+          "peak_rss_bytes": 214827008
+        },
+        {
+          "wall_seconds": 8.06,
+          "user_seconds": 5.3,
+          "system_seconds": 1.23,
+          "peak_rss_bytes": 224690176
+        }
+      ]
+    },
+    {
+      "mode": "ordinary",
+      "trial": 3,
+      "site": {
+        "wall_seconds": 6.59,
+        "user_seconds": 2.03,
+        "system_seconds": 1.13,
+        "peak_rss_bytes": 125747200
+      },
+      "first_pdf": {
+        "wall_seconds": 31.2,
+        "user_seconds": 10.11,
+        "system_seconds": 2.91,
+        "peak_rss_bytes": 222380032
+      },
+      "first_combined_seconds": 37.79,
+      "runtime_versions": {
+        "fonts": "4.1+2.304",
+        "mathjax": "4.1.3",
+        "mermaid": "0.9.5",
+        "node": "22.23.5",
+        "pandoc": "3.10.1",
+        "weasyprint": "70.0"
+      },
+      "runtime_cache_bytes": 616801201,
+      "runtime_download_bytes": 121614082,
+      "site_bytes": 6511721,
+      "rendered_pdf": {
+        "pages": 30,
+        "bytes": 348897,
+        "text_sha256": "abccb04c2429a13488e51168f380351cc0d8a6a15ff6e5bdd37b3fd08df452c7"
+      },
+      "repeat_pdf": [
+        {
+          "wall_seconds": 7.65,
+          "user_seconds": 4.92,
+          "system_seconds": 1.08,
+          "peak_rss_bytes": 247627776
+        },
+        {
+          "wall_seconds": 9.16,
+          "user_seconds": 5.05,
+          "system_seconds": 1.24,
+          "peak_rss_bytes": 223281152
+        }
+      ]
+    },
+    {
+      "mode": "portable",
+      "trial": 3,
+      "pandoc_prepare": {
+        "wall_seconds": 3.63,
+        "user_seconds": 0.53,
+        "system_seconds": 0.3,
+        "peak_rss_bytes": 120635392
+      },
+      "site": {
+        "wall_seconds": 4.14,
+        "user_seconds": 2.07,
+        "system_seconds": 1.13,
+        "peak_rss_bytes": 259440640
+      },
+      "first_pdf": {
+        "wall_seconds": 30.17,
+        "user_seconds": 10.39,
+        "system_seconds": 2.88,
+        "peak_rss_bytes": 329564160
+      },
+      "first_combined_seconds": 37.94,
+      "runtime_versions": {
+        "fonts": "4.1+2.304",
+        "mathjax": "4.1.3",
+        "mermaid": "0.9.5",
+        "node": "22.23.5",
+        "pandoc": "3.10.1",
+        "weasyprint": "70.0"
+      },
+      "runtime_cache_bytes": 616801201,
+      "runtime_download_bytes": 121614082,
+      "site_bytes": 6163066,
+      "rendered_pdf": {
+        "pages": 30,
+        "bytes": 348897,
+        "text_sha256": "abccb04c2429a13488e51168f380351cc0d8a6a15ff6e5bdd37b3fd08df452c7"
+      },
+      "repeat_pdf": [
+        {
+          "wall_seconds": 8.08,
+          "user_seconds": 5.22,
+          "system_seconds": 1.18,
+          "peak_rss_bytes": 268337152
+        },
+        {
+          "wall_seconds": 7.2,
+          "user_seconds": 5.19,
+          "system_seconds": 1.1,
+          "peak_rss_bytes": 263602176
+        }
+      ]
+    }
+  ],
+  "wheel_sha256": "778ac462eb76578e6b8eaec5428b9059f1828f43ce2055bac2f014097f850314",
+  "pdf_sha256": "44097a70559a879987da1777f2cebd1423ad77ea193e8da4a78c3cf42411dbbe",
+  "method": {
+    "workload": "Complete maths PDF from the canonical migrated Prodockit Template on macOS ARM64",
+    "order": "Six sequential projects, with first mode alternating between pairs; two warm PDF repeats each",
+    "cold": "Empty project runtime cache at the start of each trial; Python environment reused",
+    "portable": [
+      "pdk pdf --prepare pandoc",
+      "pdk -p build --clean --strict --pandoc PATH",
+      "pdk -p pdf --manifest PATH"
+    ],
+    "ordinary": [
+      "pdk build --clean --strict",
+      "pdk pdf"
+    ],
+    "combined": "Sum of cold stage wall times, including explicit Pandoc preparation when used",
+    "memory": "macOS /usr/bin/time -l maximum resident set size per command",
+    "download_bytes": "Logical bytes of retained runtime download archives"
+  }
+}

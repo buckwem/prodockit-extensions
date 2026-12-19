@@ -58,7 +58,7 @@ release maintenance.
 | Architecture | Runtime setup | Offline maths PDFs | Release maintenance |
 |---|---|---|---|
 | Released in 0.82.0 | System Node.js for PDF maths. The system-backed Unix renderer needs native PDF libraries. Installing these system prerequisites typically requires administrator access or sudo. | Install the host prerequisites and prepare the project cache while online. | Host updates supply Node.js and the native libraries. |
-| Managed in 0.100.0 | Prodockit downloads, verifies and caches the versions it supports. On compatible systems the standalone WeasyPrint bundle and managed Node.js run as the ordinary user. | Prepare the required components while online, then reuse the project cache. | Prodockit maintains the runtime manifests, compatibility checks, licence inventories and SBOMs. |
+| Managed in 0.100.0 | With Python available on a compatible system, users install only the project's Python packages. Prodockit downloads, verifies and caches the PDF runtimes using a standard user account, without administrator access or `sudo`. | Prepare the required components while online, then reuse the project cache. | Prodockit maintains the runtime manifests, compatibility checks, licence inventories and SBOMs. |
 | Fully bundled, being considered | A platform-specific distribution would include Python, Zensical, Prodockit and the PDF runtimes. | A first maths PDF could run offline once the distribution and project inputs were available locally. | Larger platform-specific distributions would need their own packaging, security updates and qualification. |
 /// table-caption | <
     attrs: {id: tab-pdf-runtime-architectures}
@@ -84,10 +84,15 @@ Released PDF runtime architecture in 0.82.0
 ### Managed runtimes for 0.100.0
 
 \ref{fig-pdf-runtime-managed} shows first-use downloads into
-`.prodockit/cache/pdf/`. For maths, Prodockit uses its project-local
-Node.js and MathJax. On compatible systems it also uses standalone WeasyPrint.
+`.prodockit/cache/pdf/`. On compatible systems with Python already available,
+users install only the project's Python packages. Prodockit handles Pandoc,
+fonts and standalone WeasyPrint, plus Node.js and MathJax when the document
+uses TeX maths. Downloading and running these tools requires only a standard
+user account, without administrator access or `sudo`.
+
 Hosts using the system-backed fallback still need the corresponding native
-PDF libraries.
+PDF libraries. See [Standalone renderer compatibility](../pdf.md#pdf-prerequisites)
+for the supported platforms.
 
 ![The 0.100.0 website and PDF workflow, with verified first-use downloads supplying a project-local PDF runtime cache.](../assets/architecture/pdf-runtimes/managed-0.100.0.png){ .documentation-diagram }
 /// figure-caption
@@ -175,6 +180,47 @@ installed. Memory is the maximum resident set size reported by
 `/usr/bin/time -l`. Disk figures count logical bytes in the virtual
 environment and project PDF cache. Host installations and pip’s download
 cache sit outside those totals. [Raw macOS measurements and revisions](../assets/benchmarks/pdf-runtime-macos-arm64-0.100.0.json)
+
+#### Portable rendering with managed PDF runtimes {: #pdf-runtime-performance-portable }
+
+Both modes used the same managed runtimes and produced byte-identical
+30-page maths PDFs from the migrated template. The median time for the first
+site build and PDF was **37.7 s with ordinary rendering** and
+**37.9 s with portable rendering**.
+\ref{tab-pdf-runtime-performance-portable} includes the separate build stages,
+repeat timings and resource use.
+
+| Measurement | Ordinary + managed | Portable + managed |
+|---|---:|---:|
+| Prepare Pandoc for bibliography | Included in site build | 3.6 s (3.1–3.8) |
+| Strict site build | 6.5 s (6.1–6.6) | 4.0 s (3.5–4.1) |
+| First full PDF after the site build | 31.2 s (31.2–31.2) | 30.2 s (27.7–34.1) |
+| First site and PDF combined, including Pandoc preparation | 37.7 s (37.4–37.8) | 37.9 s (34.4–41.8) |
+| Repeat full PDF from the same site and cache | 7.9 s (6.8–9.3) | 8.1 s (7.2–8.6) |
+| First PDF peak resident memory | 213 MiB | 314 MiB |
+| Runtime download payload across site and first PDF | 116 MiB | 116 MiB |
+| Project PDF cache after the first PDF | 588 MiB | 588 MiB |
+/// table-caption | <
+    attrs: {id: tab-pdf-runtime-performance-portable}
+
+Ordinary and portable builds with managed runtimes on macOS ARM64
+///
+
+The same Apple M3 Mac ran three fresh projects per mode, alternating the
+order, and two repeat PDFs per project. Every fresh project started with an
+empty runtime cache and used the same pre-installed Python packages.
+Portable runs prepared Pandoc with `pdk pdf --prepare pandoc` before
+`pdk -p build --clean --strict --pandoc PATH`, then rendered with
+`pdk -p pdf --manifest PATH`. The combined time sums these stages. Ordinary
+runs used `pdk build --clean --strict` and `pdk pdf`. The ordinary site build
+prepared Pandoc as part of bibliography rendering. Times exclude Python
+installation. The build PATH contained no Node.js or Pandoc, and all runs
+used the managed standalone WeasyPrint renderer. The site and PDF builds
+ran without administrator elevation.
+
+This run used template revision `c86f85f` and Prodockit revision
+`1d33bed`. Use the two columns above to compare modes on these
+revisions. [Raw measurements and runtime versions](../assets/benchmarks/pdf-runtime-template-portable-macos-0.100.0.json)
 
 ### Ubuntu 24.04 x64 {: #pdf-runtime-performance-ubuntu }
 
