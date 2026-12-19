@@ -59,6 +59,22 @@ For a project that uses the Pandoc bibliography extension, pass `--pandoc /path/
 
 Run `pdk -p serve` for preview. The supervisor watches the original files and prepares a new generation when inputs change. Switch back by running the ordinary commands without the flag. You can switch with the same source files because portable preparation writes its own copies.
 
+### Includes, macros and page selection
+
+\ref{tab-portable-config-support} shows which source and configuration features can be used with portable mode. Use ordinary mode for projects that rely on the other forms.
+
+| Feature | Supported in portable mode | Limits |
+| --- | --- | --- |
+| PyMdown Snippets | A quoted, project-relative whole-file include such as `--8<-- "legal/LICENCE.txt"` inside a top-level code fence. The file must be a regular local UTF-8 file inside the project. Preparation captures it and PyMdown expands it as literal code. | Prose includes, line or section selections, remote or external files, symlinks, and includes containing another include or fence are outside the supported form. The snippet base path stays at the project root, with path restrictions enabled. Other render-time Markdown inclusion mechanisms are outside the qualified scope. |
+| Prodockit macros | A local macro module that re-exports the standard Prodockit `define_env` hook. Supported forms include standalone heading-counter and presentation calls, the qualified release and cover substitutions, and raw blocks that protect literal examples. | Custom Python macro initialisation and arbitrary template output are unsupported. Template loops and Jinja includes can change the source before numbering and are rejected. |
+| Macro conditionals | `if`, `elif` and `else` branches selected from captured project extras, page front matter, declarative branding values or supported release and cover values, including `git.short_tag`. | Conditions that require renderer-only variables, function calls or filters are unsupported. Conditions using `include_yaml` or running with `render_macros = false` are rejected. |
+| Drafts and exclusions | Source pages under `docs_dir` may be omitted from explicit `nav`. They still build and can be reached by links and search. Their numbering starts per document, even when listed chapters use continuous numbering. | Portable preparation rejects non-empty `draft_docs`, `exclude_docs` and `not_in_nav` settings. Omitting a page from `nav` only removes its navigation entry. |
+/// table-caption | <
+    attrs: {id: tab-portable-config-support}
+
+Portable support for includes, macros and page selection
+///
+
 ## Portable rendering in detail {: #how-the-prodockit-markdown-preprocessor-works }
 
 \ref{fig-portable-rendering-architecture} expands the same three stages. The numbers and labels below match the boxes in the diagram.
