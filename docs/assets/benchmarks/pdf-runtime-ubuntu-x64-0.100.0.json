@@ -1,0 +1,641 @@
+{
+  "benchmark": "Complete maths PDF on a GitHub-hosted x64 runner",
+  "host": {
+    "platform": "Linux-7.0.0-1020-azure-x86_64-with-glibc2.39",
+    "architecture": "x86_64",
+    "runner_image": "ubuntu24",
+    "runner_image_version": "20261129.29.1",
+    "logical_cpus": 4,
+    "memory_bytes": 16759283712
+  },
+  "inputs": {
+    "python": "3.14.8",
+    "zensical": "0.1.7",
+    "markdown": "3.11.4",
+    "pymdown_extensions": "14.0",
+    "weasyprint": "70.0",
+    "node": "22.23.5",
+    "template_commit": "2fcb3bec5a16184fc793189cfbd36bc06817c423",
+    "managed_commit": "f7760c002dc5b776cb52f85b3202180dd67e297d",
+    "legacy_host_pango": "1.52.1+ds-1ubuntu0.24.04.1"
+  },
+  "sample_interval_seconds": 0.05,
+  "trials": {
+    "0.82.0": [
+      {
+        "version": "0.82.0",
+        "trial": 1,
+        "wheel_bytes": 3075112,
+        "wheel_sha256": "7b14dddcd7fcc5891bc13ced2371e108c3adec3e3253f2fac7801271ae851039",
+        "site_install": {
+          "wall_seconds": 6.752,
+          "sampled_peak_rss_bytes": 91627520
+        },
+        "venv_site_bytes": 114406674,
+        "site": {
+          "wall_seconds": 4.167,
+          "sampled_peak_rss_bytes": 150581248
+        },
+        "website_bytes": 6162824,
+        "site_prepared_runtimes": [
+          "pandoc"
+        ],
+        "site_runtime_cache_bytes": 198307648,
+        "cold_pdf": {
+          "wall_seconds": 17.579,
+          "sampled_peak_rss_bytes": 252170240
+        },
+        "venv_pdf_bytes": 168686191,
+        "managed_pdf_cache_bytes": 263217757,
+        "retained_archives_bytes": 59887905,
+        "unpacked_runtime_bytes": 203319941,
+        "all_project_cache_bytes": 263217757,
+        "runtimes": {
+          "fonts": {
+            "version": "4.1+2.304",
+            "archive_sha256": "103fb116f21c8ada4893eb08a9ceedc6872507f48e59142d6adc7cb65b11953f",
+            "download_url": "https://github.com/rsms/inter/releases/download/v4.1/Inter-4.1.zip + https://github.com/JetBrains/JetBrainsMono/releases/download/v2.304/JetBrainsMono-2.304.zip",
+            "retained_archive_bytes": 2793245,
+            "installed_bytes": 2793027
+          },
+          "mathjax": {
+            "version": "4.1.3",
+            "archive_sha256": "3ea993475f19e8a37d93422745bbf424fae3fa9fcec4e9bb4fdede9a7e173759",
+            "download_url": "https://codeload.github.com/mathjax/MathJax/zip/0bfa580685ca72e4a3a37657ccd754a65c1a42c6",
+            "retained_archive_bytes": 5314798,
+            "installed_bytes": 19975718
+          },
+          "mermaid": {
+            "version": "0.9.5",
+            "archive_sha256": "d88898ea1c904519f6556119e8e7a7df732c5a469fb1c70ecf65323f64f367a6",
+            "download_url": "https://files.pythonhosted.org/packages/7a/62/39480a6aa506aa756021802eedde019f70aa3a15525f377708f705aa5fc8/mermaidx-0.9.5-py3-none-any.whl",
+            "retained_archive_bytes": 16906011,
+            "installed_bytes": 17119302
+          },
+          "pandoc": {
+            "version": "3.10.1",
+            "archive_sha256": "72948bf5784f560d5ad1876709daca27e0667f262da727bb33f77b58e52df2f5",
+            "download_url": "https://github.com/jgm/pandoc/releases/download/3.10.1/pandoc-3.10.1-linux-amd64.tar.gz",
+            "retained_archive_bytes": 34873851,
+            "installed_bytes": 163431894
+          }
+        },
+        "warm_pdf": [
+          {
+            "wall_seconds": 8.079,
+            "sampled_peak_rss_bytes": 256356352
+          },
+          {
+            "wall_seconds": 8.006,
+            "sampled_peak_rss_bytes": 252166144
+          }
+        ],
+        "output_0": {
+          "pages": 30,
+          "maths_page": 24,
+          "bytes": 354584
+        },
+        "output_1": {
+          "pages": 30,
+          "maths_page": 24,
+          "bytes": 354584
+        },
+        "output_2": {
+          "pages": 30,
+          "maths_page": 24,
+          "bytes": 354584
+        },
+        "warm_cache_unchanged": true,
+        "runtime_download_payload_bytes": 96425311,
+        "pdf_wheel_payload_bytes": 11691795,
+        "pdf_wheel_payloads": {
+          "pycparser-3.12": 62600,
+          "weasyprint-70.0": 328889,
+          "webencodings-0.6.1": 8745,
+          "brotli-1.2.1": 1420557,
+          "tinyhtml5-2.1.0": 39686,
+          "pydyf-0.13.0": 8140,
+          "fonttools-4.69.1": 6634523,
+          "pyphen-0.19.0": 2093883,
+          "cssselect2-0.10.1": 15489,
+          "tinycss2-1.5.1": 28404,
+          "cffi-2.1.1": 221525,
+          "zopfli-0.4.3": 829354
+        }
+      },
+      {
+        "version": "0.82.0",
+        "trial": 2,
+        "wheel_bytes": 3075112,
+        "wheel_sha256": "7b14dddcd7fcc5891bc13ced2371e108c3adec3e3253f2fac7801271ae851039",
+        "site_install": {
+          "wall_seconds": 5.514,
+          "sampled_peak_rss_bytes": 104251392
+        },
+        "venv_site_bytes": 114406674,
+        "site": {
+          "wall_seconds": 3.954,
+          "sampled_peak_rss_bytes": 150908928
+        },
+        "website_bytes": 6162824,
+        "site_prepared_runtimes": [
+          "pandoc"
+        ],
+        "site_runtime_cache_bytes": 198307648,
+        "cold_pdf": {
+          "wall_seconds": 16.109,
+          "sampled_peak_rss_bytes": 253214720
+        },
+        "venv_pdf_bytes": 168686191,
+        "managed_pdf_cache_bytes": 263217757,
+        "retained_archives_bytes": 59887905,
+        "unpacked_runtime_bytes": 203319941,
+        "all_project_cache_bytes": 263217757,
+        "runtimes": {
+          "fonts": {
+            "version": "4.1+2.304",
+            "archive_sha256": "103fb116f21c8ada4893eb08a9ceedc6872507f48e59142d6adc7cb65b11953f",
+            "download_url": "https://github.com/rsms/inter/releases/download/v4.1/Inter-4.1.zip + https://github.com/JetBrains/JetBrainsMono/releases/download/v2.304/JetBrainsMono-2.304.zip",
+            "retained_archive_bytes": 2793245,
+            "installed_bytes": 2793027
+          },
+          "mathjax": {
+            "version": "4.1.3",
+            "archive_sha256": "3ea993475f19e8a37d93422745bbf424fae3fa9fcec4e9bb4fdede9a7e173759",
+            "download_url": "https://codeload.github.com/mathjax/MathJax/zip/0bfa580685ca72e4a3a37657ccd754a65c1a42c6",
+            "retained_archive_bytes": 5314798,
+            "installed_bytes": 19975718
+          },
+          "mermaid": {
+            "version": "0.9.5",
+            "archive_sha256": "d88898ea1c904519f6556119e8e7a7df732c5a469fb1c70ecf65323f64f367a6",
+            "download_url": "https://files.pythonhosted.org/packages/7a/62/39480a6aa506aa756021802eedde019f70aa3a15525f377708f705aa5fc8/mermaidx-0.9.5-py3-none-any.whl",
+            "retained_archive_bytes": 16906011,
+            "installed_bytes": 17119302
+          },
+          "pandoc": {
+            "version": "3.10.1",
+            "archive_sha256": "72948bf5784f560d5ad1876709daca27e0667f262da727bb33f77b58e52df2f5",
+            "download_url": "https://github.com/jgm/pandoc/releases/download/3.10.1/pandoc-3.10.1-linux-amd64.tar.gz",
+            "retained_archive_bytes": 34873851,
+            "installed_bytes": 163431894
+          }
+        },
+        "warm_pdf": [
+          {
+            "wall_seconds": 8.062,
+            "sampled_peak_rss_bytes": 253214720
+          },
+          {
+            "wall_seconds": 8.136,
+            "sampled_peak_rss_bytes": 252166144
+          }
+        ],
+        "output_0": {
+          "pages": 30,
+          "maths_page": 24,
+          "bytes": 354584
+        },
+        "output_1": {
+          "pages": 30,
+          "maths_page": 24,
+          "bytes": 354584
+        },
+        "output_2": {
+          "pages": 30,
+          "maths_page": 24,
+          "bytes": 354584
+        },
+        "warm_cache_unchanged": true,
+        "runtime_download_payload_bytes": 96425311,
+        "pdf_wheel_payload_bytes": 11691795,
+        "pdf_wheel_payloads": {
+          "pycparser-3.12": 62600,
+          "weasyprint-70.0": 328889,
+          "webencodings-0.6.1": 8745,
+          "brotli-1.2.1": 1420557,
+          "tinyhtml5-2.1.0": 39686,
+          "pydyf-0.13.0": 8140,
+          "fonttools-4.69.1": 6634523,
+          "pyphen-0.19.0": 2093883,
+          "cssselect2-0.10.1": 15489,
+          "tinycss2-1.5.1": 28404,
+          "cffi-2.1.1": 221525,
+          "zopfli-0.4.3": 829354
+        }
+      },
+      {
+        "version": "0.82.0",
+        "trial": 3,
+        "wheel_bytes": 3075112,
+        "wheel_sha256": "7b14dddcd7fcc5891bc13ced2371e108c3adec3e3253f2fac7801271ae851039",
+        "site_install": {
+          "wall_seconds": 5.55,
+          "sampled_peak_rss_bytes": 99422208
+        },
+        "venv_site_bytes": 114406674,
+        "site": {
+          "wall_seconds": 4.044,
+          "sampled_peak_rss_bytes": 152743936
+        },
+        "website_bytes": 6162824,
+        "site_prepared_runtimes": [
+          "pandoc"
+        ],
+        "site_runtime_cache_bytes": 198307648,
+        "cold_pdf": {
+          "wall_seconds": 15.989,
+          "sampled_peak_rss_bytes": 256360448
+        },
+        "venv_pdf_bytes": 168686191,
+        "managed_pdf_cache_bytes": 263217757,
+        "retained_archives_bytes": 59887905,
+        "unpacked_runtime_bytes": 203319941,
+        "all_project_cache_bytes": 263217757,
+        "runtimes": {
+          "fonts": {
+            "version": "4.1+2.304",
+            "archive_sha256": "103fb116f21c8ada4893eb08a9ceedc6872507f48e59142d6adc7cb65b11953f",
+            "download_url": "https://github.com/rsms/inter/releases/download/v4.1/Inter-4.1.zip + https://github.com/JetBrains/JetBrainsMono/releases/download/v2.304/JetBrainsMono-2.304.zip",
+            "retained_archive_bytes": 2793245,
+            "installed_bytes": 2793027
+          },
+          "mathjax": {
+            "version": "4.1.3",
+            "archive_sha256": "3ea993475f19e8a37d93422745bbf424fae3fa9fcec4e9bb4fdede9a7e173759",
+            "download_url": "https://codeload.github.com/mathjax/MathJax/zip/0bfa580685ca72e4a3a37657ccd754a65c1a42c6",
+            "retained_archive_bytes": 5314798,
+            "installed_bytes": 19975718
+          },
+          "mermaid": {
+            "version": "0.9.5",
+            "archive_sha256": "d88898ea1c904519f6556119e8e7a7df732c5a469fb1c70ecf65323f64f367a6",
+            "download_url": "https://files.pythonhosted.org/packages/7a/62/39480a6aa506aa756021802eedde019f70aa3a15525f377708f705aa5fc8/mermaidx-0.9.5-py3-none-any.whl",
+            "retained_archive_bytes": 16906011,
+            "installed_bytes": 17119302
+          },
+          "pandoc": {
+            "version": "3.10.1",
+            "archive_sha256": "72948bf5784f560d5ad1876709daca27e0667f262da727bb33f77b58e52df2f5",
+            "download_url": "https://github.com/jgm/pandoc/releases/download/3.10.1/pandoc-3.10.1-linux-amd64.tar.gz",
+            "retained_archive_bytes": 34873851,
+            "installed_bytes": 163431894
+          }
+        },
+        "warm_pdf": [
+          {
+            "wall_seconds": 8.103,
+            "sampled_peak_rss_bytes": 252166144
+          },
+          {
+            "wall_seconds": 8.115,
+            "sampled_peak_rss_bytes": 252170240
+          }
+        ],
+        "output_0": {
+          "pages": 30,
+          "maths_page": 24,
+          "bytes": 354584
+        },
+        "output_1": {
+          "pages": 30,
+          "maths_page": 24,
+          "bytes": 354584
+        },
+        "output_2": {
+          "pages": 30,
+          "maths_page": 24,
+          "bytes": 354584
+        },
+        "warm_cache_unchanged": true,
+        "runtime_download_payload_bytes": 96425311,
+        "pdf_wheel_payload_bytes": 11691795,
+        "pdf_wheel_payloads": {
+          "pycparser-3.12": 62600,
+          "weasyprint-70.0": 328889,
+          "webencodings-0.6.1": 8745,
+          "brotli-1.2.1": 1420557,
+          "tinyhtml5-2.1.0": 39686,
+          "pydyf-0.13.0": 8140,
+          "fonttools-4.69.1": 6634523,
+          "pyphen-0.19.0": 2093883,
+          "cssselect2-0.10.1": 15489,
+          "tinycss2-1.5.1": 28404,
+          "cffi-2.1.1": 221525,
+          "zopfli-0.4.3": 829354
+        }
+      }
+    ],
+    "0.100.0": [
+      {
+        "version": "0.100.0",
+        "trial": 1,
+        "wheel_bytes": 3083801,
+        "wheel_sha256": "f5eee8e4910547c469b6347b7c4a42cd8c8bff474d9cdfeef3f6a5a2739957c7",
+        "site_install": {
+          "wall_seconds": 5.492,
+          "sampled_peak_rss_bytes": 98340864
+        },
+        "venv_site_bytes": 114483148,
+        "site": {
+          "wall_seconds": 4.009,
+          "sampled_peak_rss_bytes": 152801280
+        },
+        "website_bytes": 6162824,
+        "site_prepared_runtimes": [
+          "pandoc"
+        ],
+        "site_runtime_cache_bytes": 198307648,
+        "cold_pdf": {
+          "wall_seconds": 20.995,
+          "sampled_peak_rss_bytes": 256278528
+        },
+        "venv_pdf_bytes": 114483148,
+        "managed_pdf_cache_bytes": 622753271,
+        "retained_archives_bytes": 127991476,
+        "unpacked_runtime_bytes": 494748446,
+        "all_project_cache_bytes": 622753271,
+        "runtimes": {
+          "fonts": {
+            "version": "4.1+2.304",
+            "archive_sha256": "103fb116f21c8ada4893eb08a9ceedc6872507f48e59142d6adc7cb65b11953f",
+            "download_url": "https://github.com/rsms/inter/releases/download/v4.1/Inter-4.1.zip + https://github.com/JetBrains/JetBrainsMono/releases/download/v2.304/JetBrainsMono-2.304.zip",
+            "retained_archive_bytes": 2793245,
+            "installed_bytes": 2793027
+          },
+          "mathjax": {
+            "version": "4.1.3",
+            "archive_sha256": "3ea993475f19e8a37d93422745bbf424fae3fa9fcec4e9bb4fdede9a7e173759",
+            "download_url": "https://codeload.github.com/mathjax/MathJax/zip/0bfa580685ca72e4a3a37657ccd754a65c1a42c6",
+            "retained_archive_bytes": 5314798,
+            "installed_bytes": 19975718
+          },
+          "mermaid": {
+            "version": "0.9.5",
+            "archive_sha256": "d88898ea1c904519f6556119e8e7a7df732c5a469fb1c70ecf65323f64f367a6",
+            "download_url": "https://files.pythonhosted.org/packages/7a/62/39480a6aa506aa756021802eedde019f70aa3a15525f377708f705aa5fc8/mermaidx-0.9.5-py3-none-any.whl",
+            "retained_archive_bytes": 16906011,
+            "installed_bytes": 17119327
+          },
+          "node": {
+            "version": "22.23.5",
+            "archive_sha256": "cdeb8670a0c81f51b4dc4ac61919f9b1ad917b304bf8221eb939570663d240f8",
+            "download_url": "https://nodejs.org/dist/v22.23.5/node-v22.23.5-linux-x64.tar.xz",
+            "retained_archive_bytes": 31062912,
+            "installed_bytes": 196466709
+          },
+          "pandoc": {
+            "version": "3.10.1",
+            "archive_sha256": "72948bf5784f560d5ad1876709daca27e0667f262da727bb33f77b58e52df2f5",
+            "download_url": "https://github.com/jgm/pandoc/releases/download/3.10.1/pandoc-3.10.1-linux-amd64.tar.gz",
+            "retained_archive_bytes": 34873851,
+            "installed_bytes": 163431894
+          },
+          "weasyprint": {
+            "version": "70.0",
+            "archive_sha256": "c442596952aaeb7168a0d8ae1f6cf93950f6323678cc8e80b34f2e84b0811c4c",
+            "download_url": "https://github.com/buckwem/prodockit-extensions/releases/download/prodockit-v0.82.0/weasyprint-70.0-linux-x86_64-glibc-2.39.tar.gz",
+            "retained_archive_bytes": 37040659,
+            "installed_bytes": 94961771
+          }
+        },
+        "warm_pdf": [
+          {
+            "wall_seconds": 9.453,
+            "sampled_peak_rss_bytes": 256356352
+          },
+          {
+            "wall_seconds": 9.436,
+            "sampled_peak_rss_bytes": 256364544
+          }
+        ],
+        "output_0": {
+          "pages": 30,
+          "maths_page": 24,
+          "bytes": 351050
+        },
+        "output_1": {
+          "pages": 30,
+          "maths_page": 24,
+          "bytes": 351050
+        },
+        "output_2": {
+          "pages": 30,
+          "maths_page": 24,
+          "bytes": 351050
+        },
+        "warm_cache_unchanged": true,
+        "runtime_download_payload_bytes": 164528882,
+        "pdf_wheel_payload_bytes": 0,
+        "pdf_wheel_payloads": {}
+      },
+      {
+        "version": "0.100.0",
+        "trial": 2,
+        "wheel_bytes": 3083801,
+        "wheel_sha256": "f5eee8e4910547c469b6347b7c4a42cd8c8bff474d9cdfeef3f6a5a2739957c7",
+        "site_install": {
+          "wall_seconds": 5.516,
+          "sampled_peak_rss_bytes": 90984448
+        },
+        "venv_site_bytes": 114483148,
+        "site": {
+          "wall_seconds": 3.844,
+          "sampled_peak_rss_bytes": 152739840
+        },
+        "website_bytes": 6162824,
+        "site_prepared_runtimes": [
+          "pandoc"
+        ],
+        "site_runtime_cache_bytes": 198307648,
+        "cold_pdf": {
+          "wall_seconds": 20.773,
+          "sampled_peak_rss_bytes": 256360448
+        },
+        "venv_pdf_bytes": 114483148,
+        "managed_pdf_cache_bytes": 622753271,
+        "retained_archives_bytes": 127991476,
+        "unpacked_runtime_bytes": 494748446,
+        "all_project_cache_bytes": 622753271,
+        "runtimes": {
+          "fonts": {
+            "version": "4.1+2.304",
+            "archive_sha256": "103fb116f21c8ada4893eb08a9ceedc6872507f48e59142d6adc7cb65b11953f",
+            "download_url": "https://github.com/rsms/inter/releases/download/v4.1/Inter-4.1.zip + https://github.com/JetBrains/JetBrainsMono/releases/download/v2.304/JetBrainsMono-2.304.zip",
+            "retained_archive_bytes": 2793245,
+            "installed_bytes": 2793027
+          },
+          "mathjax": {
+            "version": "4.1.3",
+            "archive_sha256": "3ea993475f19e8a37d93422745bbf424fae3fa9fcec4e9bb4fdede9a7e173759",
+            "download_url": "https://codeload.github.com/mathjax/MathJax/zip/0bfa580685ca72e4a3a37657ccd754a65c1a42c6",
+            "retained_archive_bytes": 5314798,
+            "installed_bytes": 19975718
+          },
+          "mermaid": {
+            "version": "0.9.5",
+            "archive_sha256": "d88898ea1c904519f6556119e8e7a7df732c5a469fb1c70ecf65323f64f367a6",
+            "download_url": "https://files.pythonhosted.org/packages/7a/62/39480a6aa506aa756021802eedde019f70aa3a15525f377708f705aa5fc8/mermaidx-0.9.5-py3-none-any.whl",
+            "retained_archive_bytes": 16906011,
+            "installed_bytes": 17119327
+          },
+          "node": {
+            "version": "22.23.5",
+            "archive_sha256": "cdeb8670a0c81f51b4dc4ac61919f9b1ad917b304bf8221eb939570663d240f8",
+            "download_url": "https://nodejs.org/dist/v22.23.5/node-v22.23.5-linux-x64.tar.xz",
+            "retained_archive_bytes": 31062912,
+            "installed_bytes": 196466709
+          },
+          "pandoc": {
+            "version": "3.10.1",
+            "archive_sha256": "72948bf5784f560d5ad1876709daca27e0667f262da727bb33f77b58e52df2f5",
+            "download_url": "https://github.com/jgm/pandoc/releases/download/3.10.1/pandoc-3.10.1-linux-amd64.tar.gz",
+            "retained_archive_bytes": 34873851,
+            "installed_bytes": 163431894
+          },
+          "weasyprint": {
+            "version": "70.0",
+            "archive_sha256": "c442596952aaeb7168a0d8ae1f6cf93950f6323678cc8e80b34f2e84b0811c4c",
+            "download_url": "https://github.com/buckwem/prodockit-extensions/releases/download/prodockit-v0.82.0/weasyprint-70.0-linux-x86_64-glibc-2.39.tar.gz",
+            "retained_archive_bytes": 37040659,
+            "installed_bytes": 94961771
+          }
+        },
+        "warm_pdf": [
+          {
+            "wall_seconds": 9.597,
+            "sampled_peak_rss_bytes": 252170240
+          },
+          {
+            "wall_seconds": 9.507,
+            "sampled_peak_rss_bytes": 256360448
+          }
+        ],
+        "output_0": {
+          "pages": 30,
+          "maths_page": 24,
+          "bytes": 351050
+        },
+        "output_1": {
+          "pages": 30,
+          "maths_page": 24,
+          "bytes": 351050
+        },
+        "output_2": {
+          "pages": 30,
+          "maths_page": 24,
+          "bytes": 351050
+        },
+        "warm_cache_unchanged": true,
+        "runtime_download_payload_bytes": 164528882,
+        "pdf_wheel_payload_bytes": 0,
+        "pdf_wheel_payloads": {}
+      },
+      {
+        "version": "0.100.0",
+        "trial": 3,
+        "wheel_bytes": 3083801,
+        "wheel_sha256": "f5eee8e4910547c469b6347b7c4a42cd8c8bff474d9cdfeef3f6a5a2739957c7",
+        "site_install": {
+          "wall_seconds": 5.607,
+          "sampled_peak_rss_bytes": 96161792
+        },
+        "venv_site_bytes": 114483148,
+        "site": {
+          "wall_seconds": 4.023,
+          "sampled_peak_rss_bytes": 152436736
+        },
+        "website_bytes": 6162824,
+        "site_prepared_runtimes": [
+          "pandoc"
+        ],
+        "site_runtime_cache_bytes": 198307648,
+        "cold_pdf": {
+          "wall_seconds": 20.988,
+          "sampled_peak_rss_bytes": 256356352
+        },
+        "venv_pdf_bytes": 114483148,
+        "managed_pdf_cache_bytes": 622753271,
+        "retained_archives_bytes": 127991476,
+        "unpacked_runtime_bytes": 494748446,
+        "all_project_cache_bytes": 622753271,
+        "runtimes": {
+          "fonts": {
+            "version": "4.1+2.304",
+            "archive_sha256": "103fb116f21c8ada4893eb08a9ceedc6872507f48e59142d6adc7cb65b11953f",
+            "download_url": "https://github.com/rsms/inter/releases/download/v4.1/Inter-4.1.zip + https://github.com/JetBrains/JetBrainsMono/releases/download/v2.304/JetBrainsMono-2.304.zip",
+            "retained_archive_bytes": 2793245,
+            "installed_bytes": 2793027
+          },
+          "mathjax": {
+            "version": "4.1.3",
+            "archive_sha256": "3ea993475f19e8a37d93422745bbf424fae3fa9fcec4e9bb4fdede9a7e173759",
+            "download_url": "https://codeload.github.com/mathjax/MathJax/zip/0bfa580685ca72e4a3a37657ccd754a65c1a42c6",
+            "retained_archive_bytes": 5314798,
+            "installed_bytes": 19975718
+          },
+          "mermaid": {
+            "version": "0.9.5",
+            "archive_sha256": "d88898ea1c904519f6556119e8e7a7df732c5a469fb1c70ecf65323f64f367a6",
+            "download_url": "https://files.pythonhosted.org/packages/7a/62/39480a6aa506aa756021802eedde019f70aa3a15525f377708f705aa5fc8/mermaidx-0.9.5-py3-none-any.whl",
+            "retained_archive_bytes": 16906011,
+            "installed_bytes": 17119327
+          },
+          "node": {
+            "version": "22.23.5",
+            "archive_sha256": "cdeb8670a0c81f51b4dc4ac61919f9b1ad917b304bf8221eb939570663d240f8",
+            "download_url": "https://nodejs.org/dist/v22.23.5/node-v22.23.5-linux-x64.tar.xz",
+            "retained_archive_bytes": 31062912,
+            "installed_bytes": 196466709
+          },
+          "pandoc": {
+            "version": "3.10.1",
+            "archive_sha256": "72948bf5784f560d5ad1876709daca27e0667f262da727bb33f77b58e52df2f5",
+            "download_url": "https://github.com/jgm/pandoc/releases/download/3.10.1/pandoc-3.10.1-linux-amd64.tar.gz",
+            "retained_archive_bytes": 34873851,
+            "installed_bytes": 163431894
+          },
+          "weasyprint": {
+            "version": "70.0",
+            "archive_sha256": "c442596952aaeb7168a0d8ae1f6cf93950f6323678cc8e80b34f2e84b0811c4c",
+            "download_url": "https://github.com/buckwem/prodockit-extensions/releases/download/prodockit-v0.82.0/weasyprint-70.0-linux-x86_64-glibc-2.39.tar.gz",
+            "retained_archive_bytes": 37040659,
+            "installed_bytes": 94961771
+          }
+        },
+        "warm_pdf": [
+          {
+            "wall_seconds": 9.671,
+            "sampled_peak_rss_bytes": 252170240
+          },
+          {
+            "wall_seconds": 9.515,
+            "sampled_peak_rss_bytes": 256360448
+          }
+        ],
+        "output_0": {
+          "pages": 30,
+          "maths_page": 24,
+          "bytes": 351050
+        },
+        "output_1": {
+          "pages": 30,
+          "maths_page": 24,
+          "bytes": 351050
+        },
+        "output_2": {
+          "pages": 30,
+          "maths_page": 24,
+          "bytes": 351050
+        },
+        "warm_cache_unchanged": true,
+        "runtime_download_payload_bytes": 164528882,
+        "pdf_wheel_payload_bytes": 0,
+        "pdf_wheel_payloads": {}
+      }
+    ]
+  },
+  "hosted_run": "https://github.com/buckwem/prodockit-extensions/actions/runs/50357433718",
+  "benchmark_workflow_commit": "5abc99dcb6ad6650ab268ab06953577347cee8e2",
+  "hosted_job": "https://github.com/buckwem/prodockit-extensions/actions/runs/50357433718/job/155350366230"
+}

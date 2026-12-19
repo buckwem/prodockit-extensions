@@ -4,6 +4,8 @@
 from __future__ import annotations
 
 import hashlib
+import platform
+import sysconfig
 import zipfile
 from pathlib import Path
 
@@ -13,10 +15,24 @@ from prodockit.pdf.runtime_config import ComponentPolicy
 from prodockit.pdf.runtime_prepare import (
     RuntimeEnvironment,
     RuntimeProviderUnavailableError,
+    current_runtime_environment,
     normalise_requested_components,
     prepare_runtime_components,
 )
 from prodockit.pdf.runtime_store import ArtifactDescriptor
+
+
+@pytest.mark.parametrize(("python_platform", "architecture"), [
+    ("win-amd64", "amd64"),
+    ("win-arm64", "arm64"),
+])
+def test_runtime_windows_architecture_matches_emulated_python(
+    monkeypatch, python_platform: str, architecture: str
+) -> None:
+    monkeypatch.setattr(platform, "system", lambda: "Windows")
+    monkeypatch.setattr(platform, "machine", lambda: "ARM64")
+    monkeypatch.setattr(sysconfig, "get_platform", lambda: python_platform)
+    assert current_runtime_environment().architecture == architecture
 
 
 class FixtureProvider:

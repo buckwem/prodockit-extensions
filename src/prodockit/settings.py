@@ -73,6 +73,8 @@ class ExtraSetting:
             expected = "a string"
         if not valid:
             raise SettingError(f"project.extra.{self.key} must be {expected}")
+        if self.key == "pdk_build_mode" and value not in {"ordinary", "portable"}:
+            raise SettingError('project.extra.pdk_build_mode must be "ordinary" or "portable"')
         if (
             self.key in {"pdf_output", "pdf_source_bundle_output"}
             and value
@@ -88,6 +90,7 @@ EXTRA_SETTINGS = (
     ExtraSetting("reference_indent_global", "1.27cm", "Shared rendering"),
     ExtraSetting("reference_spacing_global", "2em", "Shared rendering"),
     ExtraSetting("website_heading_numbering", True, "Website"),
+    ExtraSetting("pdk_build_mode", "ordinary", "Website"),
     ExtraSetting("pdf_output", None, "PDF"),
     ExtraSetting("pdf_copyright", None, "PDF"),
     ExtraSetting("pdf_page_size", "A4", "PDF"),

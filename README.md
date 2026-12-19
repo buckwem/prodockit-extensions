@@ -164,7 +164,7 @@ The command-line reference documents
 When publishing both outputs locally, build in this order:
 
 ```bash
-zensical build --clean --strict
+pdk build --clean --strict
 prodockit pdf
 prodockit update-dates
 ```

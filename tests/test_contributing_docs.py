@@ -49,7 +49,7 @@ def test_contributing_lists_the_complete_source_gates() -> None:
 
 def test_contributing_lists_the_pdf_and_built_output_gates_in_order() -> None:
     section = GUIDE.index("## Verify documentation and PDF changes")
-    site = GUIDE.index("zensical build --clean --strict", section)
+    site = GUIDE.index("pdk build --clean --strict", section)
     pdf = GUIDE.index("prodockit pdf", site)
     built = GUIDE.index("python -m pytest tests/test_built_docs.py -m built -v", pdf)
 

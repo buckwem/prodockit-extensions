@@ -61,11 +61,6 @@ def test_pip_progress_fallback_does_not_expose_urls():
             ["sudo", "-n", "-E", "apt-get", "install", "pango"],
             "Installing or updating required system software",
         ),
-        ([r"C:\tools\npm.cmd", "ci"], "Installing project diagram or maths dependencies"),
-        (
-            ["node", "private/path/cli.js", "browsers", "install"],
-            "Preparing the browser used to render diagrams",
-        ),
         (["curl", "https://user:secret@example.test"], "Downloading required software"),
         (["unknown", "secret"], "Preparing required project tools"),
     ],

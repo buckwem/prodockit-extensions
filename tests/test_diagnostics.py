@@ -92,33 +92,6 @@ def test_command_does_not_retry_an_ordinary_failure(
     assert info.error == "broken"
 
 
-def test_persistent_command_timeout_reports_the_present_executable(
-    tmp_path: Path, monkeypatch: pytest.MonkeyPatch
-) -> None:
-    node = tmp_path / "node.exe"
-    node.touch()
-
-    def timeout(command, **kwargs):
-        raise subprocess.TimeoutExpired(command, kwargs["timeout"])
-
-    monkeypatch.setattr(diagnostics.shutil, "which", lambda _name: str(node))
-    monkeypatch.setattr(diagnostics, "_run", timeout)
-
-    result = diagnostics._tool_result(
-        "renderer.node",
-        "Node",
-        "node",
-        root=tmp_path,
-        required=False,
-        timeout_retries=1,
-    )
-
-    assert result.status == "warn"
-    assert result.summary == "Node version check timed out (optional)"
-    assert result.details == ("version probe timed out after 2 attempts of 10 seconds",)
-    assert result.data["path"] == "node.exe"
-
-
 def test_repository_check_distinguishes_complete_and_shallow_history(tmp_path: Path) -> None:
     git = diagnostics.shutil.which("git")
     if git is None:
@@ -388,6 +361,11 @@ def test_mixed_environment_repair_archives_rebuilds_and_verifies(
     assert any(
         any(argument.endswith("requirements.txt") for argument in command) for command in commands
     )
+    assert commands[-1] == [
+        str(environment / "bin" / "python"),
+        "-c",
+        "import prodockit, zensical; print(prodockit.__version__)",
+    ]
 
 
 def test_environment_rejects_the_setup_venv_inside_a_bootstrapped_project(
@@ -1259,6 +1237,7 @@ def test_pdf_configuration_check_warns_for_matching_shadowed_value(tmp_path: Pat
 def test_missing_downloadable_renderers_are_deferred_until_first_use(
     tmp_path: Path, monkeypatch: pytest.MonkeyPatch
 ) -> None:
+    monkeypatch.setattr(diagnostics, "standalone_weasyprint_available", lambda _env: False)
     monkeypatch.setattr(
         diagnostics,
         "_command",
@@ -1300,14 +1279,6 @@ def test_missing_downloadable_renderers_are_deferred_until_first_use(
             pango_command in detail
             for detail in required_by_id["renderer.weasyprint"].details
         )
-    node_command = (
-        "brew install node"
-        if sys.platform == "darwin"
-        else "winget install OpenJS.NodeJS.LTS"
-        if sys.platform == "win32"
-        else "sudo apt update && sudo apt install -y nodejs"
-    )
-    assert any(node_command in detail for detail in required_by_id["renderer.node"].details)
     for check_id in (
         "renderer.pandoc",
         "renderer.fonts",
@@ -1322,6 +1293,7 @@ def test_missing_downloadable_renderers_are_deferred_until_first_use(
 def test_invalid_pdf_requirements_fail_diagnostics_for_a_pdf_project(
     tmp_path: Path, monkeypatch: pytest.MonkeyPatch
 ) -> None:
+    monkeypatch.setattr(diagnostics, "standalone_weasyprint_available", lambda _env: False)
     (tmp_path / "pdf-requirements.txt").write_text("requests>=2\n", encoding="utf-8")
     monkeypatch.setattr(
         diagnostics,
@@ -1341,6 +1313,7 @@ def test_invalid_pdf_requirements_fail_diagnostics_for_a_pdf_project(
 def test_established_pdf_requirements_turn_a_broken_import_into_a_failure(
     tmp_path: Path, monkeypatch: pytest.MonkeyPatch
 ) -> None:
+    monkeypatch.setattr(diagnostics, "standalone_weasyprint_available", lambda _env: False)
     monkeypatch.setattr(
         diagnostics, "pdf_python_requirements_prepared", lambda _path, **_kwargs: True
     )
@@ -1364,6 +1337,7 @@ def test_established_pdf_requirements_turn_a_broken_import_into_a_failure(
 def test_established_pdf_requirements_with_a_removed_package_fail_diagnostics(
     tmp_path: Path, monkeypatch: pytest.MonkeyPatch
 ) -> None:
+    monkeypatch.setattr(diagnostics, "standalone_weasyprint_available", lambda _env: False)
     monkeypatch.setattr(
         diagnostics, "pdf_python_requirements_prepared", lambda _path, **_kwargs: False
     )
@@ -1423,7 +1397,7 @@ def test_explicit_mathjax_diagnostic_checks_selected_script_not_jit_cache(
     script.parent.mkdir(parents=True)
     script.write_text("// missing npm dependencies\n", encoding="utf-8")
     monkeypatch.chdir(tmp_path)
-    monkeypatch.setattr(diagnostics.shutil, "which", lambda name: "node" if name == "node" else None)
+    monkeypatch.setattr(diagnostics, "cached_node", lambda *_args: tmp_path / "managed/node")
     monkeypatch.setattr(
         diagnostics,
         "probe_mathjax",
@@ -1459,12 +1433,6 @@ def test_explicit_mathjax_diagnostic_checks_selected_script_not_jit_cache(
         ),
     )
     monkeypatch.setattr(
-        diagnostics, "_tool_result",
-        lambda *_args, **_kwargs: DiagnosticResult(
-            "renderer.node", "Rendering toolchain", "pass", "healthy"
-        ),
-    )
-    monkeypatch.setattr(
         diagnostics, "pdf_python_requirements_prepared", lambda *_args, **_kwargs: True
     )
     monkeypatch.setattr(
@@ -1488,16 +1456,42 @@ def test_explicit_mathjax_diagnostic_reports_a_working_override(
     script.parent.mkdir()
     script.write_text("// custom renderer\n", encoding="utf-8")
     monkeypatch.chdir(tmp_path)
-    monkeypatch.setattr(diagnostics.shutil, "which", lambda name: "node" if name == "node" else None)
-    monkeypatch.setattr(
-        diagnostics, "probe_mathjax", lambda _node, _script: SimpleNamespace(error=None)
-    )
+    monkeypatch.setattr(diagnostics, "cached_node", lambda *_args: tmp_path / "managed/node")
+    def probe(node, selected_script):
+        assert node == str(tmp_path / "managed/node")
+        assert Path(selected_script) == script
+        return SimpleNamespace(error=None)
+
+    monkeypatch.setattr(diagnostics, "probe_mathjax", probe)
 
     check = diagnostics._explicit_mathjax_check(config, tmp_path)
 
     assert check.status == "pass"
     assert check.data["backend"] == "explicit-script"
     assert check.details == ("selected script: custom/mathjax.js",)
+
+
+def test_explicit_mathjax_diagnostic_defers_cold_managed_node(
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    config = _project(tmp_path, required=True)
+    script = tmp_path / "tex2svg.cjs"
+    script.touch()
+    config.project["extra"]["pdf_tex2svg_script"] = str(script)
+    monkeypatch.setattr(diagnostics, "cached_node", lambda *_args: None)
+    monkeypatch.setattr(
+        diagnostics, "probe_mathjax", lambda *_args: pytest.fail("Node is not prepared")
+    )
+
+    checks = {check.id: check for check in diagnostics._renderer_checks(config, tmp_path)}
+
+    pdf_config = diagnostics._pdf_configuration_check(config)
+    assert pdf_config.status == "warn"
+    assert pdf_config.data["legacy_settings"] == ["pdf_output"]
+    for check_id in ("renderer.mathjax", "renderer.node"):
+        assert checks[check_id].status == "warn"
+        assert checks[check_id].data["deferred"] is True
+    assert not (tmp_path / ".prodockit").exists()
 
 
 def test_mermaid_diagnostic_reports_missing_project_cache(
@@ -1820,10 +1814,12 @@ def test_mathjax_diagnostic_rejects_a_cached_runtime_that_cannot_render(
             assert component == "mathjax"
             return prepared
 
-    def failed_probe(_path: Path) -> str:
+    def failed_probe(_path: Path, *, node: str) -> str:
+        assert node == str(tmp_path / "node")
         raise RuntimeStoreError("Cannot render expression")
 
     monkeypatch.setattr(diagnostics, "RuntimeStore", Store)
+    monkeypatch.setattr(diagnostics, "cached_node", lambda *_args: tmp_path / "node")
     monkeypatch.setattr(diagnostics, "probe_mathjax_runtime", failed_probe)
 
     check = diagnostics._project_cached_runtime_check(
@@ -2898,41 +2894,30 @@ def test_one_unreadable_area_does_not_prevent_the_remaining_diagnostics(
     assert failure.details == ("cannot read pins",)
 
 
-def test_pins_warn_when_declarations_are_outside_installed_supported_combination(
-    tmp_path: Path,
-) -> None:
+def test_project_requirements_accept_a_compatible_custom_constraint(tmp_path, monkeypatch):
     (tmp_path / "requirements.txt").write_text("zensical==0.0.58\n", encoding="utf-8")
+    monkeypatch.setattr("prodockit.toolchain.installed_distribution_version", lambda _: "0.0.58")
+    monkeypatch.setattr("prodockit.toolchain.dependency_repairs", lambda *_a, **_kw: ())
 
     check = diagnostics._pin_checks(tmp_path, online=False)[0]
 
     assert check.id == "dependencies.pins"
-    assert check.status == "warn"
-    assert "outside the supported combination" in check.summary
-    assert "supported with installed prodockit" in check.details[0]
-    assert "run `pdk pins` and accept the tested default" in check.details[0]
-    assert check.data["supported_mismatches"] == ["zensical"]
+    assert check.status == "pass"
 
 
-def test_supported_combination_warning_is_manual_not_a_diag_fix(tmp_path: Path) -> None:
-    (tmp_path / "requirements.txt").write_text("weasyprint==68.0\n", encoding="utf-8")
+def test_requirement_mismatch_points_to_project_install(tmp_path, monkeypatch):
+    (tmp_path / "requirements.txt").write_text("zensical==0.0.58\n", encoding="utf-8")
+    monkeypatch.setattr("prodockit.toolchain.installed_distribution_version", lambda _: "0.0.59")
     check = diagnostics._pin_checks(tmp_path, online=False)[0]
-
+    assert check.status == "fail"
     dry_run = diagnostics.build_repair_dry_run(
         DiagnosticReport("zensical.toml", str(tmp_path), False, (check,))
     )
+    candidate = dry_run.candidates[0]
 
-    candidate = next(
-        item
-        for item in dry_run.candidates
-        if item.id == "dependencies.pins.restore-supported-combination"
-    )
     assert candidate.status == "manual"
     assert candidate.choices == ()
-    assert "Run `pdk pins`" in candidate.remediation
-
-
-
-
+    assert "pip install -r requirements.txt" in candidate.remediation
 
 
 def test_author_guide_documents_every_stable_check_id() -> None:

@@ -158,3 +158,11 @@ def test_project_without_a_runtime_floor_keeps_existing_pdf_behaviour(tmp_path: 
     config = _project(tmp_path, "beautifulsoup4\n")
 
     check_pdf_environment(config)
+
+
+def test_pdf_checks_exact_constraint_in_local_include(tmp_path, monkeypatch):
+    config = _project(tmp_path, "-r documentation.txt\n")
+    (tmp_path / "documentation.txt").write_text("zensical==0.1.5\n", encoding="utf-8")
+    monkeypatch.setattr(environment, "_installed_zensical_version", lambda: "0.1.6")
+    with pytest.raises(BuildEnvironmentError, match=r"documentation\.txt requires zensical==0\.1\.5"):
+        check_pdf_environment(config)

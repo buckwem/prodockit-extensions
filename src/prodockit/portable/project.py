@@ -8,6 +8,7 @@ from __future__ import annotations
 import copy
 import json
 import os
+import re
 import shutil
 import socket
 import subprocess
@@ -265,6 +266,7 @@ def capture_inputs(config_file: Path) -> InputSnapshot:
     extensions = source_extensions(config)
     caption_options = config.markdown_extensions.get(CAPTION_EXTENSION)
     snippet_paths: set[Path] = set()
+    uses_bibliography = False
     git_short_tag = macros.capture_git_tag(config.root, sources) if macro_module else None
     cover = macros.capture_cover(config, sources, repo_url) if macro_module else None
     macro_context = macros.ConditionalContext.from_config(
@@ -284,6 +286,7 @@ def capture_inputs(config_file: Path) -> InputSnapshot:
             )
         for edit in page.edits:
             if edit.kind == "cite" or edit.kind in BIBLIOGRAPHY_MARKERS:
+                uses_bibliography = True
                 dependencies.add(
                     (config.root / str(bib_options.get("bib_file", "references.bib"))).resolve()
                 )
@@ -297,7 +300,7 @@ def capture_inputs(config_file: Path) -> InputSnapshot:
     return InputSnapshot(
         config, MappingProxyType(files), theme, frozenset(snippet_paths),
         macro_module=macro_module, git_short_tag=git_short_tag, branding=branding,
-        icon_dirs=icon_dirs, cover=cover,
+        icon_dirs=icon_dirs, cover=cover, uses_bibliography=uses_bibliography,
     )
 
 
@@ -636,22 +639,49 @@ def _build(prepared: Prepared, *, clean: bool = False, strict: bool = True) -> N
     )
 
 
+def _published_manifest(config: ProjectConfig) -> Path:
+    receipt = config.site_dir / _BUILD_RECEIPT
+    try:
+        data = receipt.read_bytes()
+        generation = json.loads(data)["generation"]
+        if not isinstance(generation, str) or not re.fullmatch(
+            r"generation-[a-z0-9_]+", generation
+        ):
+            raise ValueError("invalid generation name")
+        path = _workspace(config) / "generations" / generation
+        if (path / "site" / _BUILD_RECEIPT).read_bytes() != data:
+            raise ValueError("site receipt has changed")
+        return path / "manifest.json"
+    except (OSError, KeyError, TypeError, ValueError) as error:
+        raise PortableError(
+            "no completed portable site for this configuration; run pdk build"
+        ) from error
+
+
 @contextmanager
 def portable_pdf_generation(
-    manifest_file: Path, config_file: str | None, markdown_file: str | None
+    manifest_file: Path | None, config_file: str | None, markdown_file: str | None
 ) -> Iterator[tuple[Path, Prepared]]:
-    """Select an explicit, current generation and hold its project lock."""
-    manifest_file = manifest_file.resolve()
-    manifest = read_manifest(manifest_file)
-    original = Path(manifest["original_config"]).resolve()
+    """Select a current generation and hold its project lock."""
+    if manifest_file is not None:
+        manifest_file = manifest_file.resolve()
+        original = Path(read_manifest(manifest_file)["original_config"]).resolve()
+    else:
+        original = Path(config_file or "zensical.toml").resolve()
     if config_file is not None and Path(config_file).resolve() != original:
         raise PortableError("portable manifest belongs to a different original configuration")
     config = load_project_config(original)
-    generation = manifest_file.parent
-    if generation.parent != _workspace(config) / "generations":
-        raise PortableError("portable PDF requires a generation in its original project workspace")
-    prepared = Prepared(generation / "zensical.toml", manifest_file, generation / "site")
     with workspace_lock(config):
+        selected = manifest_file or _published_manifest(config)
+        manifest = read_manifest(selected)
+        if Path(manifest["original_config"]).resolve() != original:
+            raise PortableError("portable site belongs to a different configuration; run pdk build")
+        generation = selected.parent
+        if generation.resolve().parent != _workspace(config) / "generations":
+            raise PortableError(
+                "portable PDF requires a generation in its original project workspace"
+            )
+        prepared = Prepared(generation / "zensical.toml", selected, generation / "site")
         validate(prepared, require_receipt=True)
         if markdown_file is not None and markdown_file not in manifest["pages"]:
             raise PortableError(f"page is absent from the portable manifest: {markdown_file}")
@@ -664,9 +694,12 @@ def render_portable_pdf(
     *,
     markdown_file: str | None,
     on_stage: Callable[[int, int, str], None],
+    publish: bool = False,
 ) -> str:
-    """Render into scratch space and publish beside the selected site."""
-    from prodockit.pdf.config import build_pdf_from_built_site
+    """Render into scratch space before publishing the PDF."""
+    from prodockit.pdf.config import build_pdf_from_built_site, pdf_output_path
+    from prodockit.pdf.runtime_config import load_pdf_runtime_config
+    from prodockit.pdf.site import copy_pdf, published_pdf_path
 
     generation = prepared.manifest.parent
     with tempfile.TemporaryDirectory(prefix=".pdf-", dir=generation) as work:
@@ -686,6 +719,17 @@ def render_portable_pdf(
         directory.mkdir(exist_ok=True)
         destination = directory / output.name
         os.replace(output, destination)
+        if publish:
+            config = load_project_config(config_file)
+            policy = load_pdf_runtime_config(config_file).resolve_pdf_settings(config.extra)
+            requested = config.root / pdf_output_path(
+                config.docs_dir, markdown_file, policy.value("pdf_output")
+            )
+            public_pdf = published_pdf_path(config, requested)
+            if public_pdf is not None and not public_pdf.is_relative_to(config.site_dir):
+                raise PortableError("published PDF path escapes the site directory")
+            destination = public_pdf or requested
+            copy_pdf(directory / output.name, destination)
         return str(destination)
 
 
@@ -703,14 +747,71 @@ def _built_candidate(
         raise
 
 
+def _managed_pandoc(snapshot: InputSnapshot, pandoc: Path | None) -> Path | None:
+    if pandoc is not None or not snapshot.uses_bibliography:
+        return pandoc
+    from prodockit.pdf.pandoc_runtime import executable_in_runtime
+    from prodockit.pdf.runtime_prepare import current_runtime_environment, prepare_pandoc_runtime
+
+    environment = current_runtime_environment()
+    result = prepare_pandoc_runtime(snapshot.config.path, environment=environment)
+    return executable_in_runtime(result.path, environment)
+
+
+def _publish_site(snapshot: InputSnapshot, prepared: Prepared) -> None:
+    config = snapshot.config
+    target = config.site_dir
+    declared = config.root / (config.project.get("site_dir") or "site")
+    if (
+        target == config.root or not target.is_relative_to(config.root)
+        or config.docs_dir.is_relative_to(target) or target.is_relative_to(config.docs_dir)
+        or target.is_relative_to(config.root / ".git")
+        or target.is_relative_to(config.root / ".pdk")
+        or target.is_relative_to(config.root / ".prodockit")
+        or any(path.is_relative_to(target) for path in snapshot.files)
+        or any(path.is_symlink() for path in (declared, *declared.parents)
+               if path.is_relative_to(config.root))
+    ):
+        raise PortableError(
+            "portable site_dir must be a dedicated output directory inside the project"
+        )
+    target.parent.mkdir(parents=True, exist_ok=True)
+    if target.exists() and not target.is_dir():
+        raise PortableError(f"portable site_dir is not a directory: {target}")
+    staging = Path(tempfile.mkdtemp(prefix=".pdk-site-", dir=target.parent))
+    candidate = staging / "site"
+    previous = staging / "previous"
+    published = False
+    try:
+        shutil.copytree(prepared.site, candidate)
+        if target.exists():
+            target.rename(previous)
+        try:
+            candidate.rename(target)
+        except OSError:
+            if previous.exists():
+                previous.rename(target)
+            raise
+        published = True
+    finally:
+        # If restoring the old site also failed, retain it in staging.
+        if published or not previous.exists():
+            shutil.rmtree(staging)
+
+
 def build(
-    config_file: str, *, pandoc: Path | None = None, clean: bool = False, strict: bool = True
+    config_file: str, *, pandoc: Path | None = None, clean: bool = False,
+    strict: bool = True, publish: bool = False,
 ) -> Prepared:
     config = load_project_config(config_file)
-    with workspace_lock(config), _built_candidate(
-        capture_inputs(config.path), pandoc=pandoc, clean=clean, strict=strict
-    ) as prepared:
-        return prepared
+    with workspace_lock(config):
+        snapshot = capture_inputs(config.path)
+        if publish:
+            pandoc = _managed_pandoc(snapshot, pandoc)
+        with _built_candidate(snapshot, pandoc=pandoc, clean=clean, strict=strict) as prepared:
+            if publish:
+                _publish_site(snapshot, prepared)
+            return prepared
 
 
 def _stop(process: subprocess.Popen[Any]) -> None:
@@ -764,6 +865,7 @@ def serve(
     pandoc: Path | None = None,
     address: str = "127.0.0.1:8000",
     report: Callable[[str], None] = print,
+    managed_pandoc: bool = False,
 ) -> None:
     config = load_project_config(config_file)
     if not (config.docs_dir / "index.md").is_file():
@@ -771,7 +873,8 @@ def serve(
     with workspace_lock(config):
         snapshot = capture_inputs(config.path)
         active = snapshot.identity
-        with _built_candidate(snapshot, pandoc=pandoc) as prepared:
+        selected_pandoc = _managed_pandoc(snapshot, pandoc) if managed_pandoc else pandoc
+        with _built_candidate(snapshot, pandoc=selected_pandoc) as prepared:
             process = _start(prepared, address)
         try:
             report(f"Portable preview: http://{address}/ (watching original sources)")
@@ -794,7 +897,10 @@ def serve(
                         continue
                     if observed == rejected and time.monotonic() < retry_at:
                         continue
-                    with _built_candidate(snapshot, pandoc=pandoc) as candidate:
+                    selected_pandoc = (
+                        _managed_pandoc(snapshot, pandoc) if managed_pandoc else pandoc
+                    )
+                    with _built_candidate(snapshot, pandoc=selected_pandoc) as candidate:
                         _stop(process)
                         try:
                             process = _start(candidate, address)

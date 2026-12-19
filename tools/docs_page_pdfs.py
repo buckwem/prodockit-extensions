@@ -65,14 +65,15 @@ def check_partial(root: Path) -> None:
         raise ValueError("PDF action partial is stale; run python tools/docs_page_pdfs.py generate")
 
 
-def publish(source: str, root: Path = ROOT) -> None:
+def publish(source: str, root: Path = ROOT, *, built: Path | None = None) -> None:
     target = targets(root)[source]
-    built = root / "docs" / f"{PurePosixPath(source).stem}.pdf"
+    directories = ("site",) if built is not None else ("docs", "site")
+    built = built or root / "docs" / f"{PurePosixPath(source).stem}.pdf"
     if not built.read_bytes().startswith(b"%PDF-"):
         raise ValueError(f"Not a PDF: {built}")
     # docs survives the later clean canonical-site rebuild; site supports the
     # earlier build checks. Copy immediately after this source's successful build.
-    for directory in ("docs", "site"):
+    for directory in directories:
         destination = root / directory / target
         destination.parent.mkdir(parents=True, exist_ok=True)
         shutil.copyfile(built, destination)

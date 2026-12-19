@@ -38,10 +38,7 @@ import tempfile
 from collections.abc import Callable, Sequence
 from pathlib import Path
 
-from packaging.requirements import InvalidRequirement, Requirement
-from packaging.version import InvalidVersion, Version
-
-from prodockit import __version__, shared_files, tools
+from prodockit import shared_files, tools
 from prodockit.adopt import MANIFEST as ADOPT_MANIFEST
 from prodockit.adopt import AdoptOptions, manifest_source
 from prodockit.bootstrap.model import (
@@ -57,8 +54,7 @@ from prodockit.bootstrap.model import (
     Status,
     windows_system_ssh,
 )
-from prodockit.template_prerequisites import template_prodockit_version
-from prodockit.template_sync import TemplateSyncError
+from prodockit.project_requirements import declarations, requirements_path
 
 #: The VS Code extensions the User Guide installs. Kept here rather than
 #: in the template so bootstrap can check them without a project.
@@ -299,8 +295,6 @@ def _winget_repair(package_id: str) -> list[str]:
         "--accept-package-agreements",
         "--disable-interactivity",
     ]
-
-
 
 
 def _ok(detail: str = "") -> CheckResult:
@@ -2612,78 +2606,6 @@ _PRODOCKIT_VERSION_PROBE = (
 _PYTHON_VERSION_PROBE = "import platform; print(platform.python_version())"
 
 
-def _existing_project_environment(context: Context) -> bool:
-    """Whether this is an existing project rather than a new template clone.
-
-    The clone-source stage records an existing repository in this run's
-    configuration, including a template clone repointed on an earlier run.
-    Do not infer this from a venv: a fresh clone gains one during Activity 15,
-    before its post-install check repeats.
-    """
-    return bool(context.config.source_url.strip())
-
-
-def _project_prodockit_requirements(project: Path) -> tuple[Requirement, ...]:
-    """Read direct Prodockit requirements before planning a pip transaction."""
-    path = project / "requirements.txt"
-    if not path.is_file():
-        return ()
-    requirements: list[Requirement] = []
-    for raw in path.read_text(encoding="utf-8").splitlines():
-        line = raw.split("#", 1)[0].strip()
-        if not re.match(r"(?i)^prodockit(?:\[|\s|[<>=!~;@]|$)", line):
-            continue
-        try:
-            requirement = Requirement(line)
-        except InvalidRequirement:
-            continue  # pip will report a malformed requirement itself.
-        if requirement.name.lower() == "prodockit" and (
-            requirement.marker is None or requirement.marker.evaluate()
-        ):
-            requirements.append(requirement)
-    return tuple(requirements)
-
-
-def _prodockit_constraint_problem(project: Path, target: str) -> str | None:
-    """Explain an explicit requirement that cannot accept the planned release."""
-    for requirement in _project_prodockit_requirements(project):
-        if requirement.url or not requirement.specifier.contains(target, prereleases=True):
-            return (
-                f"requirements.txt declares {requirement}, which excludes Prodockit {target}; "
-                "leave the project environment unchanged and use a compatible "
-                "Bootstrap release or review the project's version declarations "
-                "with `pdk pins` before retrying"
-            )
-    return None
-
-
-def _at_least_prodockit(installed: str, target: str) -> bool:
-    """Accept newer existing environments without mistaking a floor for a pin."""
-    try:
-        return Version(installed) >= Version(target)
-    except InvalidVersion:
-        return installed == target
-
-
-def _paired_prodockit_requirement(context: Context) -> tuple[str, str] | None:
-    """Choose the runtime for a fresh template or an existing project.
-
-    Older or non-Prodockit projects may not declare the package at all.  They
-    retain Bootstrap's existing requirements-only behaviour; supported
-    templates provide a declaration which can be made exact for installation.
-    An existing project's declaration is only a historical floor, so use the
-    release running Bootstrap instead of downgrading to that floor.
-    """
-    project = context.config.resolved_project_dir(context.home)
-    try:
-        version, extras = template_prodockit_version(project)
-    except (FileNotFoundError, TemplateSyncError):
-        return None
-    if _existing_project_environment(context):
-        version = __version__
-    return version, f"prodockit{extras}=={version}"
-
-
 def _project_prodockit_version(context: Context) -> str | None:
     result = context.runner.run([str(_venv_python(context)), "-c", _PRODOCKIT_VERSION_PROBE])
     return result.stdout.strip() if result.ok and result.stdout.strip() else None
@@ -2723,7 +2645,7 @@ def _check_project_env(context: Context) -> CheckResult:
         return project_absent("no project directory yet")
     if not _venv_python(context).exists():
         return _missing(f"no virtual environment at {_project_venv(context)}")
-    if not (project / "requirements.txt").exists():
+    if not requirements_path(project).is_file():
         return _wrong("the project has no requirements.txt to install")
     if context.guided and not _project_venv_is_structurally_complete(context):
         return _wrong(
@@ -2732,35 +2654,26 @@ def _check_project_env(context: Context) -> CheckResult:
         )
     if not _imports_from_project_venv(context, "zensical").ok:
         return _missing("the project's dependencies are not installed")
-    paired_prodockit = _paired_prodockit_requirement(context)
-    if paired_prodockit is not None:
-        target, _specifier = paired_prodockit
+    requirements = requirements_path(project)
+    prodockit_requirements = [
+        item
+        for item in declarations(requirements)
+        if item.requirement.name.lower() == "prodockit"
+        and (item.requirement.marker is None or item.requirement.marker.evaluate())
+    ]
+    if any(not item.constraint for item in prodockit_requirements):
         installed = _project_prodockit_version(context)
-        existing = _existing_project_environment(context)
-        preserve_newer = existing and installed is not None and _at_least_prodockit(
-            installed, target
-        )
-        if problem := _prodockit_constraint_problem(
-            project, installed if preserve_newer and installed is not None else target
-        ):
-            return _wrong(problem)
-        ready = (
-            _at_least_prodockit(installed, target)
-            if existing and installed is not None
-            else installed == target
-        )
-        if not ready:
-            actual = installed or "not installed"
-            if existing:
+        if installed is None:
+            return _missing(f"Prodockit declared by {requirements.name} is not installed")
+        for item in prodockit_requirements:
+            requirement = item.requirement
+            if requirement.specifier and not requirement.specifier.contains(
+                installed, prereleases=True
+            ):
                 return _wrong(
-                    f"the project environment has Prodockit {actual}, but this Bootstrap "
-                    f"release needs Prodockit {target} or later; the project's older "
-                    "version floor is not an exact pairing"
+                    f"the project environment has Prodockit {installed}, but "
+                    f"{item.path.name} requires {requirement}"
                 )
-            return _wrong(
-                f"the project environment has Prodockit {actual}, but the template "
-                f"is paired with Prodockit {target}"
-            )
     pdf_note = (
         "; PDF prerequisites are deferred - run `pdk pdf` when PDF output is required"
     )
@@ -2958,22 +2871,7 @@ def _plan_project_env(context: Context) -> Plan:
         commands.append(_move_path_command(context, venv, backup))
     if not python.exists() or rebuild:
         commands.append([sys.executable, "-m", "venv", str(venv)])
-    install = [str(python), "-m", "pip", "install", "-r", str(project / "requirements.txt")]
-    paired_prodockit = _paired_prodockit_requirement(context)
-    if paired_prodockit is not None:
-        target, specifier = paired_prodockit
-        existing = _existing_project_environment(context)
-        installed = _project_prodockit_version(context) if existing else None
-        preserve_newer = installed is not None and _at_least_prodockit(installed, target)
-        if problem := _prodockit_constraint_problem(
-            project, installed if preserve_newer and installed is not None else target
-        ):
-            return Plan(cwd=str(project), instructions=[problem], commands=[])
-        if not preserve_newer:
-            # Fresh templates require their exact paired release (#867).
-            # Existing projects receive at least this Bootstrap release, but
-            # never downgrade an already newer compatible environment.
-            install.append(specifier)
+    install = [str(python), "-m", "pip", "install", "-r", str(requirements_path(project))]
     commands.append(install)
     if (
         context.guided

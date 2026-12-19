@@ -264,7 +264,7 @@ reports work to do.
 //// step | Build the website strictly
 
 ```bash
-zensical build --clean --strict
+pdk build --clean --strict
 ```
 
 `--strict` turns validation warnings such as

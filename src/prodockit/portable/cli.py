@@ -1,12 +1,13 @@
 # Copyright (c) 2026 Mark Buckwell and contributors
 # SPDX-License-Identifier: MIT
 
-"""Lazy CLI dispatch: the default path remains the ordinary Zensical CLI."""
+"""Dispatch site commands according to the project and CLI options."""
 
 from __future__ import annotations
 
 import subprocess
 from collections.abc import Callable
+from contextlib import nullcontext
 from pathlib import Path
 from typing import Any, TypeVar
 
@@ -15,8 +16,18 @@ import click
 from prodockit.branding import SETTINGS, apply_branding_assets, resolve_branding
 from prodockit.portable import PortableError
 from prodockit.project_config import ProjectConfig, load_project_config
+from prodockit.settings import EXTRA_SETTING_BY_KEY
 
 F = TypeVar("F", bound=Callable[..., Any])
+
+
+def configured_portable(ctx: click.Context, config_file: str) -> bool:
+    flags = ctx.find_root().obj
+    if flags.get("ordinary") or flags.get("portable") or not Path(config_file).is_file():
+        return False
+    mode = load_project_config(config_file).extra.get("pdk_build_mode", "ordinary")
+    EXTRA_SETTING_BY_KEY["pdk_build_mode"].validate(mode)
+    return isinstance(mode, str) and mode == "portable"
 
 
 def _prepare_ordinary_branding(config: ProjectConfig) -> None:
@@ -80,12 +91,17 @@ def register_commands(group: click.Group) -> None:
         ctx: click.Context, config_file: str, pandoc: Path | None, clean: bool, strict: bool
     ) -> None:
         """Build normally, or prepare and validate with --portable/-p."""
-        from prodockit.portable.project import _environment, command
+        from prodockit.portable.project import _BUILD_RECEIPT, _environment, command, workspace_lock
         from prodockit.portable.project import build as build_project
 
         try:
-            if portable(ctx):
-                result = build_project(config_file, pandoc=pandoc, clean=clean)
+            default_portable = configured_portable(ctx, config_file)
+            if portable(ctx) or default_portable:
+                result = build_project(
+                    config_file, pandoc=pandoc, clean=clean, publish=default_portable,
+                )
+                if default_portable:
+                    click.echo(f"Published site: {load_project_config(config_file).site_dir}")
                 click.echo(f"Portable site: {result.site}")
                 click.echo(f"Manifest: {result.manifest}")
             else:
@@ -94,12 +110,18 @@ def register_commands(group: click.Group) -> None:
                 config = load_project_config(config_file)
                 _prepare_ordinary_branding(config)
                 options = (["--clean"] if clean else []) + (["--strict"] if strict else [])
-                ctx.exit(
-                    subprocess.run(
+                lock = (
+                    workspace_lock(config)
+                    if config.extra.get("pdk_build_mode") == "portable"
+                    else nullcontext()
+                )
+                with lock:
+                    (config.site_dir / _BUILD_RECEIPT).unlink(missing_ok=True)
+                    ordinary_build = subprocess.run(
                         command(config.path, "build", *options), cwd=config.root,
                         env=_environment(config.path), check=False,
-                    ).returncode
-                )
+                    )
+                ctx.exit(ordinary_build.returncode)
         except click.exceptions.Exit:
             raise
         except (ValueError, OSError, RuntimeError) as error:
@@ -116,8 +138,12 @@ def register_commands(group: click.Group) -> None:
         from prodockit.portable.project import serve as serve_project
 
         try:
-            if portable(ctx):
-                serve_project(config_file, pandoc=pandoc, address=dev_addr, report=click.echo)
+            default_portable = configured_portable(ctx, config_file)
+            if portable(ctx) or default_portable:
+                serve_project(
+                    config_file, pandoc=pandoc, address=dev_addr, report=click.echo,
+                    managed_pandoc=default_portable,
+                )
             else:
                 if pandoc is not None:
                     raise PortableError("--pandoc applies only to --portable preparation")

@@ -81,6 +81,45 @@ pytest
 zensical build --clean --strict
 ```
 
+## Run the rendering catalogue tests {: #rendering-catalogue-tests }
+
+The rendering catalogue is a separate Zensical project under
+`tests/rendering_catalogue/`. Its specimens exercise Markdown,
+PyMdown, Zensical authoring features and Prodockit extensions in both the
+website and PDF. Use it when changing an extension, shared styles, the PDF
+pipeline or a rendering dependency. The template and User Guide have their
+own tests for generated projects and real documents.
+
+From the repository root, in the development environment above, check the
+capability inventory, source and configuration contract, and drift-report
+logic:
+
+```bash
+python -m pytest tests/test_rendering_catalogue.py tests/test_rendering_catalogue_drift.py -q
+```
+
+Build and verify the review bundle, then run the website and PDF assertions
+against those outputs:
+
+```bash
+python tools/rendering_catalogue.py build
+python tools/rendering_catalogue.py verify
+python -m pytest tests/test_rendering_catalogue_built.py -m built -q
+```
+
+Open `tests/rendering_catalogue/build/review-bundle/index.html` to
+review the website or find the complete and per-page PDFs. Use
+`contact-sheet.html` to spot layout and pagination changes and
+`coverage-report.html` to trace a capability to its specimen,
+outputs and automated checks. `test-layers.html` records which
+checks cover the inventory, source and configuration, strict build, website
+semantics, PDF semantics and visual review.
+
+Relevant pull requests retain the review bundle as an Actions artefact. The
+main documentation workflow builds and verifies the same bundle for release
+qualification. The scheduled drift workflow compares the reviewed inventory
+with Zensical's capability pages and reports differences for review.
+
 ## Find the code
 
 This \index{source code map} shows where each public feature is implemented.

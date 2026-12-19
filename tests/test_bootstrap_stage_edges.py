@@ -63,6 +63,7 @@ def test_project_environment_does_not_install_pandoc(
     (project / stages.ADOPT_MANIFEST).write_text("schema = 1\n")
     monkeypatch.setattr(stages, "_project_venv_is_structurally_complete", lambda c: True)
     monkeypatch.setattr(stages, "_imports_from_project_venv", lambda c, m: CommandResult(0))
+    monkeypatch.setattr(stages, "_project_prodockit_version", lambda c: "0.100.0")
     result = stages._check_project_env(context)
     assert result.status is Status.OK
     plan = stages._plan_project_env(context)

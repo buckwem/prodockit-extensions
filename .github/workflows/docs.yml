@@ -256,13 +256,13 @@ jobs:
       # arithmatex's `<div|span class="arithmatex">` - so the renderer is an
       # input to the PDF's own correctness, not just to the website's
       # appearance.
-      - run: pip install -e ".[testing]" "zensical==0.1.3" "weasyprint==70.0" "Markdown==3.10.3" "pymdown-extensions==12.0.1"
+      - run: pip install -e ".[testing,portable]" "zensical==0.1.3" "weasyprint==70.0" "Markdown==3.10.3" "pymdown-extensions==12.0.1"
       - run: pytest tests/test_pdf_web_render.py -k real_browser -q
       # The PDF renderer consumes this completed site; it never invokes
       # Zensical itself or cleans the generated output.
       - run: python tools/docs_page_pdfs.py check
         if: github.event_name != 'pull_request'
-      - run: zensical build --clean --strict
+      - run: pdk build --clean --strict
         if: github.event_name != 'pull_request'
       # The complete PDF builds its back-of-book index in a second pass.
       # Single-page downloads omit that index, even for index-terms.md.
@@ -272,8 +272,10 @@ jobs:
         if: github.event_name != 'pull_request'
         run: |
           python - <<'PY'
+          import shutil
           import subprocess
           import tomllib
+          from pathlib import Path
 
           from tools.docs_page_pdfs import publish
 
@@ -283,8 +285,10 @@ jobs:
               for path in paths:
                   print(f"::group::{group}: {path}", flush=True)
                   subprocess.run(["prodockit", "pdf", "-m", path], check=True)
-                  publish(path)
+                  publish(path, built=Path("site") / f"{Path(path).stem}.pdf")
                   print("::endgroup::", flush=True)
+          shutil.copytree("site/page-pdfs", "docs/page-pdfs", dirs_exist_ok=True)
+          shutil.copyfile("site/site_documentation.pdf", "docs/site_documentation.pdf")
           PY
       - run: prodockit update-dates
         if: github.event_name != 'pull_request'
@@ -313,7 +317,7 @@ jobs:
       - name: Build the canonical prodockit.org website
         if: github.event_name != 'pull_request' && github.repository == 'buckwem/prodockit-extensions'
         run: |
-          zensical build --config-file .zensical-canonical.toml --clean --strict
+          pdk build --config-file .zensical-canonical.toml --clean --strict
           prodockit update-dates --config-file .zensical-canonical.toml
       - name: Check the canonical website has consent-gated analytics
         if: github.event_name != 'pull_request' && github.repository == 'buckwem/prodockit-extensions'

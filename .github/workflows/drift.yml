@@ -160,9 +160,10 @@ jobs:
       # exists to catch would be the one it could not see.
       - name: Build with the pinned versions
         run: |
-          pip install -e ".[testing]" "zensical==0.1.3" "weasyprint==70.0" "Markdown==3.10.3" "pymdown-extensions==12.0.1"
-          zensical build --clean --strict
-          prodockit pdf
+          pip install -e ".[testing,portable]" "zensical==0.1.3" "weasyprint==70.0" "Markdown==3.10.3" "pymdown-extensions==12.0.1"
+          pdk build --clean --strict
+          pdk pdf
+          cp site/site_documentation.pdf docs/site_documentation.pdf
           prodockit update-dates
           mkdir -p /tmp/pinned
           cp -R site /tmp/pinned/site
@@ -177,8 +178,9 @@ jobs:
       - name: Build with the newest versions
         run: |
           pip install -qU zensical weasyprint Markdown pymdown-extensions
-          zensical build --clean --strict
-          prodockit pdf
+          pdk build --clean --strict
+          pdk pdf
+          cp site/site_documentation.pdf docs/site_documentation.pdf
           prodockit update-dates
           mkdir -p /tmp/latest
           cp -R site /tmp/latest/site

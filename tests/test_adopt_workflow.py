@@ -107,7 +107,7 @@ def test_toolchain_does_not_rewrite_ci_pins(tmp_path, filename):
     path.write_text(original)
     toolchain.write_declarations(tmp_path)
     assert path.read_text() == original
-    assert filename not in toolchain._declarations(tmp_path)[0]
+    assert filename not in {path.name for path in toolchain._declarations(tmp_path)[2]}
     assert toolchain.write_declarations(tmp_path) == []
 
 

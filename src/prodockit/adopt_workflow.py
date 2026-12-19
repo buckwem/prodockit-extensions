@@ -6,6 +6,7 @@
 from hashlib import sha256
 from pathlib import Path
 
+from prodockit.project_requirements import requirements_path
 from prodockit.template_sync import read_template_stamp
 
 # Verified against zensical/zensical at be163399a59743ec76bc29d4b0c2d70fcd8d41d5:
@@ -51,10 +52,7 @@ PROPOSALS = ("pdk.yml", ".gitlab-pdk.yml")
 
 
 def _requirements(root: Path) -> str:
-    for name in ("requirements.txt", "requirements/docs.txt", "docs/requirements.txt"):
-        if (root / name).is_file():
-            return name
-    return "requirements.txt"
+    return requirements_path(root).relative_to(root).as_posix()
 
 
 def github_content(root: Path) -> str:

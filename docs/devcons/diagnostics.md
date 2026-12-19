@@ -63,8 +63,9 @@ rejects a new diagnostic without a disposition. Stage 2 added the shared
 transaction and rollback layer; Stage 3 adapted distribution metadata,
 declared shared files, and bounded inconsistent pins. Later stages added
 narrowly lossless TOML repairs and read-only project-cache reporting. Runtime
-acquisition belongs to `pdk pdf`, while Diagnostics uses the existing `pins`
-and `shared-files` services for the mutations it still supports.
+acquisition belongs to `pdk pdf`. Diagnostics checks the project requirements
+against the active Python environment. Use `pdk pins` for an explicit review of
+version declarations, and `pdk shared-files` to check managed assets.
 Template metadata and updates remain manual: no diagnostic fix depends on
 `prodockit-template`.
 
@@ -116,21 +117,18 @@ before the decision and confirmation because it changes existing bytes. The
 adapter passes only the selected state to the existing typed shared-file
 service; it cannot touch an undeclared file.
 
-For `dependencies.pins`, diagnostics only offers versions already detected in
-the project's declarations. If one `==` build pin uniquely establishes the
-reviewed version, that is the sole alignment option. If exact pins conflict,
-every detected version remains a numbered option and **Leave unchanged** is the
-default. Selection is not confirmation. The adapter rediscovers the package,
-checks the inspected file fingerprint, backs up every file it will change, and
-delegates one package and version to the existing typed pin service. It never
-selects an online latest release.
+For `dependencies.pins`, diagnostics checks that the active environment
+satisfies the project's requirements. If a dependency is missing or outside its
+declared constraints, the report gives the installation command. Use
+`pdk pins --check --offline` when reviewing existing version declarations.
 
 For `renderer.mermaid` and `renderer.mathjax`, diagnostics inspects the selected
 project-local cache and runs a real fresh-process render probe without
 downloading or changing it. A clean missing cache is explicitly deferred to
 the first PDF build; an incompatible or corrupt cache points to
 `pdk pdf --prepare mermaid` or `pdk pdf --prepare mathjax`. Mermaid requires
-only its reviewed Python wheels; MathJax additionally requires Node.js on `PATH`.
+only its reviewed Python wheels. For the standard MathJax adapter,
+`renderer.node` reports the managed Node.js executable and version.
 Neither production path uses npm, Puppeteer or a browser.
 If `project.extra.pdf_tex2svg_script` explicitly selects a legacy MathJax
 script, `renderer.mathjax` probes that script instead and reports its selected
@@ -217,7 +215,7 @@ author action.
 | A setting has the wrong type or an invalid value | Change it to the boolean, string, list, or non-empty value described by `pdk config --check`. |
 | A stylesheet, JavaScript file, navigation page, Markdown image, or configured CSL file is missing | Restore the referenced file or correct its path relative to `zensical.toml`. Follow Zensical's MathJax instructions for website assets; PDF renderer caches are managed separately by `pdk pdf`. |
 | A local `.css` or `.js` asset exists but is not configured | `pdk diag --apply` can add only a recognized existing Prodockit stylesheet or MathJax asset. For every other file, choose whether to configure or remove it. |
-| A configured Mermaid, MathJax, Pandoc or other PDF renderer is unavailable | Run `pdk pdf --prepare COMPONENT` or let the next PDF build prepare its project-local cache. Install a reported manual prerequisite such as Node or system Pango with the operating-system package manager. |
+| A configured Mermaid, MathJax, Pandoc or other PDF renderer is unavailable | Run `pdk pdf --prepare COMPONENT` or let the next PDF build prepare its project-local cache. Follow the platform guidance if diagnostics reports that the system-backed renderer needs Pango. |
 | An established back-of-book index preparation can no longer import PyMuPDF | Rerun `pdk pdf` in the active project environment. A clean project defers PyMuPDF until its first indexed PDF build. |
 | Prodockit syntax is present while its extension is disabled | `pdk diag --apply` can enable the uniquely identified extension in TOML. Otherwise enable it manually or remove syntax the project no longer uses. |
 /// table-caption | <
@@ -243,7 +241,7 @@ rather than packages currently imported by Python.
 
 | Check ID | Failure or warning means | Author remediation |
 |---|---|---|
-| `dependencies.pins` | A failure means two or more discovered declarations name different versions. A warning means the declarations do not match the complete software combination supported by the installed Prodockit release. With `--online`, it can also mean a newer release exists or the package index could not be queried. | For a supported-combination warning, run `pdk pins`, review the inventory, and accept each tested default. This is deliberately not a `pdk diag --apply`: choosing and applying versions remains visible in the dedicated pins workflow. For disagreement, run `pdk pins --check --offline`, review every declaration, then use `pdk pins --set PACKAGE=VERSION` to move them together. For an available update, rebuild and review output before adopting it. For a lookup warning, retry later or use the deterministic offline form. |
+| `dependencies.pins` | A declared package is missing, outside a project constraint or has broken dependencies. | Activate the project environment and run the reported `python -m pip install -r` command. Use `pdk pins --check --offline` for a separate review of any existing version declarations. |
 | `dependencies.shared-files` | A file declared in `.prodockit-shared-files.toml` is missing or differs from the installed Prodockit release, or the shared-file manifest is invalid. | Run `pdk shared-files --check --verbose`. Review local changes first; use `pdk shared-files --apply` only when the installed release is the intended source. Move project-specific CSS into the documented project-owned stylesheet before replacing a managed file. |
 | `dependencies.inspection` | Files containing version pins or shared-file metadata could not be read. | Correct the path, encoding, manifest syntax, or file permissions named in the detail, then run the narrower `pdk pins --check --offline` and `pdk shared-files --check` commands. |
 /// table-caption | <
@@ -255,20 +253,19 @@ Dependency and managed-file diagnostics
 ## Rendering toolchain
 
 A clean missing project cache is a warning because the first applicable PDF
-build prepares it transparently. Its Node and macOS/Linux WeasyPrint
-prerequisites are deferred at the same boundary. An incompatible or unhealthy
-established cache remains a failure when the current configuration requires it,
-so first-use convenience does not hide a broken working toolchain.
+build prepares it, including managed Node.js for maths and standalone
+WeasyPrint on compatible hosts. An incompatible or unhealthy established cache
+is a failure when the current configuration requires it.
 \ref{tab-diagnostics-rendering-toolchain} gives the repair for each component.
 
 | Check ID | Failure or warning means | Author remediation |
 |---|---|---|
 | `renderer.pandoc` | A warning says first-use preparation is pending. A failure says an existing cache is incompatible, corrupt, or failed its absolute-path version/citeproc probe. | Let the next applicable build prepare it, or run `pdk pdf --prepare pandoc`; diagnostics itself never downloads or changes the cache. |
 | `renderer.fonts` | A warning says first-use preparation is pending. A failure says an existing Inter/JetBrains Mono bundle is incompatible, corrupt, or incomplete. | Let the next PDF build prepare it, or run `pdk pdf --prepare fonts`; diagnostics itself never downloads or changes the cache. |
-| `renderer.weasyprint` | On Windows x64, a warning says first-use preparation is pending; a failure means an existing runtime is incompatible, corrupt, or fails its absolute-path CLI probe. Elsewhere, a clean project defers installation of `pdf-requirements.txt`; an established preparation that no longer imports is a failure. | Let the first `pdk pdf` install and check the complete toolchain, or run `pdk pdf --prepare weasyprint`. On macOS/Linux, install any reported native Pango libraries from the installation guide. |
-| `renderer.node` | A missing or unusable Node command is deferred while a clean MathJax cache awaits first use, then becomes a failure after MathJax preparation has begun. | Let the first maths PDF build check it, or install the supported Node version and confirm with `node --version`. |
+| `renderer.weasyprint` | With a compatible standalone bundle, a warning says first-use preparation is pending. A failure means the cache is incompatible or fails its CLI probe. On the system-backed path, a failure can mean that an established Python WeasyPrint installation no longer imports. | Let the first `pdk pdf` prepare the toolchain, or run `pdk pdf --prepare weasyprint`. Follow the reported platform guidance for Pango on the system-backed path. |
+| `renderer.node` | Reports the pinned Node.js executable from the project cache. A fresh project can defer preparation until the first maths PDF. | Run `pdk pdf --prepare mathjax` or let the next maths PDF build prepare the runtime. |
 | `renderer.mermaid` | A warning says first-use preparation is pending. A failure means an existing cache is incompatible, corrupt, or fails its fresh-process SVG probe. | Let the next PDF build prepare it, or run `pdk pdf --prepare mermaid`; diagnostics itself never downloads or changes the cache. |
-| `renderer.mathjax` | A warning says first-use preparation is pending. A failure means the selected MathJax 4 cache is incompatible or unhealthy, or an explicitly configured legacy script fails its own SVG probe. Node has its own prerequisite check. | Install Node.js if required, then let the next PDF build prepare MathJax or run `pdk pdf --prepare mathjax`. For a failed legacy override, correct or remove `pdf_tex2svg_script`; a leftover `tools/mathjax` tree is ignored unless selected explicitly. |
+| `renderer.mathjax` | Reports whether the project-local renderer is ready, deferred until first use or failing its SVG probe. Custom adapters are probed with the managed Node.js executable. | Let the next PDF build prepare MathJax or run `pdk pdf --prepare mathjax`. If a custom adapter fails, correct `pdf_tex2svg_script` or remove it to use the standard adapter. |
 | `renderer.inspection` | An operating-system error prevented the rendering tools from being inspected. | Correct the path or permissions named in the detail. Run each shown executable with `--version`, then rerun `pdk diag --verbose`. |
 /// table-caption | <
     attrs: {id: tab-diagnostics-rendering-toolchain}

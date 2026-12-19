@@ -39,11 +39,11 @@ def test_template_release_relationship_supplies_exact_version_and_extras(tmp_pat
     ("installed", "target", "action"),
     [
         ("0.57.0", "0.58.0", "upgrade"),
-        ("0.59.0", "0.58.0", "downgrade"),
+        ("0.59.0", "0.58.0", "check"),
         ("0.58.0", "0.58.0", "check"),
     ],
 )
-def test_plan_names_install_upgrade_downgrade_and_match(
+def test_plan_accepts_compatible_newer_release(
     tmp_path, installed: str, target: str, action: str
 ) -> None:
     template = _template(tmp_path / "template", f"prodockit[index]>={target}")
@@ -52,7 +52,7 @@ def test_plan_names_install_upgrade_downgrade_and_match(
 
     assert planned.action == action
     assert planned.specifier == f"prodockit[index]=={target}"
-    assert planned.needs_work is (installed != target)
+    assert planned.needs_work is (action != "check")
 
 
 def test_offline_plan_uses_active_interpreter_and_wheelhouse_policy(tmp_path, monkeypatch) -> None:
@@ -81,3 +81,17 @@ def test_install_reuses_shared_resilient_runner(tmp_path, monkeypatch) -> None:
     install_prodockit(planned, root=tmp_path)
 
     assert calls == [(command, tmp_path, False)]
+
+
+def test_template_sync_uses_the_requirements_floor_before_a_ci_pin(tmp_path) -> None:
+    template = _template(
+        tmp_path / "template",
+        "prodockit[index]>=0.57.0",
+        "run: pip install prodockit==0.58.0\n",
+    )
+
+    planned = plan_prodockit(template, installed="0.57.1")
+
+    assert planned.minimum
+    assert planned.target == "0.57.0"
+    assert not planned.needs_work

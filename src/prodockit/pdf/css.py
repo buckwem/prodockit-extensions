@@ -1062,7 +1062,8 @@ img.twemoji, i.fa-solid, i.fa-regular, i.fa-brands, i.material-icons, i[class*="
     margin: 0 2px !important;
     background: transparent !important;
 }
-.cover-page img {
+/* Keep inline formulae in the surrounding cover text. */
+.cover-page img:where(:not(.pdf-math-inline)) {
     display: block !important;
     margin: 0.5cm auto 0.2cm auto !important;
     max-width: 65% !important;

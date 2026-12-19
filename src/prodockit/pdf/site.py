@@ -85,8 +85,13 @@ def publish_pdf_to_built_site(config: ProjectConfig, pdf_path: str | Path) -> Pa
     source = Path(pdf_path)
     source = source.resolve() if source.is_absolute() else (config.root / source).resolve()
     destination = published_pdf_path(config, source)
-    if destination is None or destination == source:
-        return destination
+    if destination is not None and destination != source:
+        copy_pdf(source, destination)
+    return destination
+
+
+def copy_pdf(source: Path, destination: Path) -> None:
+    """Publish a completed PDF without exposing a partially written file."""
     if not source.is_file():
         raise BuiltSiteError(f"PDF renderer did not create the expected output: {source}")
 
@@ -101,7 +106,6 @@ def publish_pdf_to_built_site(config: ProjectConfig, pdf_path: str | Path) -> Pa
         os.replace(temporary, destination)
     finally:
         temporary.unlink(missing_ok=True)
-    return destination
 
 
 def output_path(source_path: str, site_dir: Path, *, directory_urls: bool = True) -> Path:

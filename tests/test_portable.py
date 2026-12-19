@@ -1550,6 +1550,48 @@ def test_cli_aliases_and_opt_in(portable_project: Path, prefix: list[str]) -> No
     assert CliRunner().invoke(main, [*prefix, "pdf"]).exit_code == 2
 
 
+def test_project_default_publishes_site_and_pdf(
+    portable_project: Path, monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    project = portable_project.parent
+    monkeypatch.chdir(project)
+    with portable_project.open("a", encoding="utf-8") as config:
+        config.write('\n[project.extra]\npdk_build_mode = "portable"\n')
+    monkeypatch.setattr("prodockit.cli.check_pdf_environment", lambda _: None)
+
+    def render(_config, *, output_directory, **_):
+        output = output_directory / "site_documentation.pdf"
+        output.write_bytes(b"%PDF-1.7")
+        return str(output)
+
+    monkeypatch.setattr("prodockit.pdf.config.build_pdf_from_built_site", render)
+    runner = CliRunner()
+    site = project / "site"
+    receipt = site / ".pdk-build.json"
+    missing = runner.invoke(main, ["pdf"])
+    assert "run pdk build" in missing.output
+    result = runner.invoke(main, ["build", "--clean", "--strict"])
+    assert result.exit_code == 0, result.output
+    assert receipt.is_file()
+    first_receipt = receipt.read_bytes()
+    explicit = runner.invoke(main, ["-p", "build"])
+    assert explicit.exit_code == 0, explicit.output
+    assert receipt.read_bytes() == first_receipt
+    for _ in range(2):
+        result = runner.invoke(main, ["pdf"])
+        assert result.exit_code == 0, result.output
+        assert (site / "site_documentation.pdf").read_bytes() == b"%PDF-1.7"
+        assert not (project / "docs/site_documentation.pdf").exists()
+    with (project / "docs/index.md").open("a", encoding="utf-8") as source:
+        source.write("\nNew prose.\n")
+    stale = runner.invoke(main, ["pdf"])
+    assert stale.exit_code != 0
+    assert "stale" in stale.output
+    ordinary = runner.invoke(main, ["--ordinary", "build", "--clean", "--strict"])
+    assert ordinary.exit_code == 0, ordinary.output
+    assert not receipt.exists()
+
+
 @pytest.mark.parametrize(
     "text",
     [

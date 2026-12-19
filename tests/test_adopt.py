@@ -13,7 +13,6 @@ from pathlib import Path
 import pytest
 from click.testing import CliRunner
 
-from prodockit import __version__
 from prodockit.adopt import (
     CORE_EXTENSIONS,
     MANIFEST,
@@ -59,12 +58,16 @@ def _supported_toolchain(monkeypatch: pytest.MonkeyPatch) -> None:
     )
     monkeypatch.setattr(
         "prodockit.toolchain.installed_distribution_version",
-        lambda package: TESTED_VERSIONS[package],
+        lambda package: {"mkdocs-material": "9.7.7"}.get(package, TESTED_VERSIONS.get(package)),
     )
     monkeypatch.setattr(
         "prodockit.toolchain._fresh_distribution_versions",
-        lambda packages: {package: TESTED_VERSIONS[package] for package in packages},
+        lambda packages: {
+            package: {"mkdocs-material": "9.7.7"}.get(package, TESTED_VERSIONS.get(package))
+            for package in packages
+        },
     )
+    monkeypatch.setattr("prodockit.toolchain.dependency_repairs", lambda *_a, **_k: ())
     # Individual adoption tests use temporary project roots while pytest runs
     # from this repository's own virtual environment. Environment-boundary
     # behaviour has dedicated tests below and in test_environment.py.
@@ -180,7 +183,7 @@ def test_report_uses_prominent_phases_and_stages(tmp_path: Path, monkeypatch) ->
     assert result.exit_code == 0, result.output
     assert "Phase 1/5 — Assess" in result.output
     assert "Phase 5/5 — Site and repository details" in result.output
-    assert "Activity [3/9] Supported toolchain" in result.output
+    assert "Activity [3/9] Project requirements" in result.output
     assert "Component choices" in result.output
     assert "\x1b[94m" in result.output
     assert "\x1b[34m" in result.output
@@ -344,7 +347,7 @@ def test_configure_records_mermaid_and_maths_as_independent_choices(
     assert "mathematical notation" in result.output
 
 
-def test_core_adoption_preserves_existing_config_and_adds_a_floor(tmp_path: Path) -> None:
+def test_core_adoption_preserves_existing_config_and_adds_a_bare_requirement(tmp_path: Path) -> None:
     project = _project(
         tmp_path,
         """\
@@ -362,7 +365,7 @@ language = "en-GB"
 
     requirements = (project / "requirements.txt").read_text(encoding="utf-8")
     config = (project / "zensical.toml").read_text(encoding="utf-8")
-    assert f"prodockit>={__version__}" in requirements
+    assert "prodockit" in requirements
     assert "prodockit==" not in requirements
     assert 'site_name = "Mine"' in config
     assert 'language = "en-GB"' in config
@@ -839,7 +842,7 @@ def test_yaml_without_extensions_preserves_zensical_markdown_defaults(
     assert "    - name: mermaid" in config
 
 
-def test_requirement_replaces_an_exact_pin_with_a_floor(tmp_path: Path) -> None:
+def test_requirement_preserves_an_exact_pin(tmp_path: Path) -> None:
     project = _project(tmp_path)
     (project / "requirements.txt").write_text(
         "zensical>=0.0.55\nprodockit==0.40.0  # old\n", encoding="utf-8"
@@ -848,21 +851,20 @@ def test_requirement_replaces_an_exact_pin_with_a_floor(tmp_path: Path) -> None:
     ensure_requirement(project)
 
     text = (project / "requirements.txt").read_text(encoding="utf-8")
-    assert f"prodockit>={__version__}  # old" in text
-    assert "prodockit==" not in text
+    assert text == "zensical>=0.0.55\nprodockit==0.40.0  # old\n"
 
 
-def test_assessment_upgrades_an_older_prodockit_floor(tmp_path: Path) -> None:
+def test_assessment_preserves_an_older_compatible_prodockit_floor(tmp_path: Path) -> None:
     project = _project(tmp_path)
     (project / "requirements.txt").write_text("zensical\nprodockit>=0.47.0\n", encoding="utf-8")
 
     dependency = next(step for step in assess(project, AdoptOptions()) if step.id == "dependency")
 
     assert dependency.status == "missing"
-    assert "align version declarations" in dependency.detail
+    assert "add missing project declarations" in dependency.detail
 
     ensure_requirement(project)
-    assert f"prodockit>={__version__}" in (project / "requirements.txt").read_text(encoding="utf-8")
+    assert "prodockit" in (project / "requirements.txt").read_text(encoding="utf-8")
 
 
 def test_assessment_rejects_a_newer_prodockit_floor(tmp_path: Path) -> None:
@@ -873,7 +875,7 @@ def test_assessment_rejects_a_newer_prodockit_floor(tmp_path: Path) -> None:
     assert len(steps) == 1
     assert steps[0].status == "wrong"
     assert "999.0.0" in steps[0].detail
-    assert "No project files or software have been changed" in steps[0].detail
+    assert (project / "requirements.txt").read_text() == "prodockit>=999.0.0\n"
 
 
 def test_crlf_stylesheet_does_not_need_adopt_refresh(tmp_path: Path) -> None:
@@ -965,7 +967,7 @@ def test_existing_documentation_requirements_file_is_used(tmp_path: Path) -> Non
     path = ensure_requirement(project)
 
     assert path == requirements
-    assert f"prodockit>={__version__}" in requirements.read_text(encoding="utf-8")
+    assert "prodockit" in requirements.read_text(encoding="utf-8")
     assert not (project / "requirements.txt").exists()
 
 
@@ -1633,7 +1635,7 @@ markdown_extensions:
     config = (project / "mkdocs.yml").read_text(encoding="utf-8")
     assert "  pymdownx.superfences:\n    custom_fences:" in config
     assert "      - name: mermaid" in config
-    assert f"prodockit=={__version__}" in (project / "requirements.txt").read_text(encoding="utf-8")
+    assert "prodockit\n" in (project / "requirements.txt").read_text(encoding="utf-8")
 
 
 def test_apply_uses_current_readiness_when_initial_probe_recovers(tmp_path: Path, monkeypatch):

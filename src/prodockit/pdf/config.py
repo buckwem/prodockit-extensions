@@ -13,6 +13,7 @@ from __future__ import annotations
 import base64
 import os
 import re
+import sys
 from collections.abc import Callable
 from dataclasses import replace
 from pathlib import Path
@@ -27,6 +28,7 @@ from prodockit.pdf.icons import (
 from prodockit.pdf.mathjax_runtime import adapter_path as mathjax_adapter_path
 from prodockit.pdf.mathjax_runtime import component_root as mathjax_component_root
 from prodockit.pdf.mermaid import MermaidRenderer, create_mermaid_renderer
+from prodockit.pdf.node_runtime import cached_node, prepare_node
 from prodockit.pdf.pandoc_runtime import executable_in_runtime as pandoc_executable_in_runtime
 from prodockit.pdf.python_requirements import (
     prepare_pdf_python_requirements,
@@ -38,7 +40,9 @@ from prodockit.pdf.runtime_prepare import (
     current_runtime_environment,
     prepare_runtime_components,
     prepare_windows_weasyprint_runtime,
+    standalone_weasyprint_available,
 )
+from prodockit.pdf.runtime_store import RuntimeStore
 from prodockit.pdf.site import (
     page_html,
     page_metadata,
@@ -85,8 +89,14 @@ def _prepare_pdf_build_runtime(
     """Return the prepared Pandoc CLI and explicit project-font CSS."""
 
     # Check the project interpreter before any native runtime download starts.
-    prepare_pdf_python_requirements(config_path, include_index=include_index)
     environment = current_runtime_environment()
+    if environment.system != "windows" and standalone_weasyprint_available(environment):
+        if include_index:
+            prepare_pdf_python_requirements(
+                config_path, include_index=True, standalone_renderer=True
+            )
+    else:
+        prepare_pdf_python_requirements(config_path, include_index=include_index)
     prepared = {
         result.component: result
         for result in prepare_runtime_components(
@@ -210,6 +220,16 @@ def _warn_if_release_sources_disagree(api_release_tag: str) -> str | None:
     return message
 
 
+def pdf_output_path(
+    docs_dir: str | Path, markdown_file: str | None, configured_output: object,
+) -> Path:
+    if configured_output:
+        return Path(str(configured_output))
+    if markdown_file:
+        return Path(docs_dir) / f"{Path(markdown_file).stem}.pdf"
+    return Path(docs_dir) / "site_documentation.pdf"
+
+
 def build_pdf_from_built_site(
     config_path: str = "zensical.toml",
     *,
@@ -260,11 +280,9 @@ def build_pdf_from_built_site(
       `heading_numbering` (default `true`), `reference_style` (`"european"`
       - the default - or `"global"`), `reference_spacing_european`,
       `reference_indent_global`, `reference_spacing_global`,
-      `pdf_tex2svg_script` (an explicit legacy override only - see
-      `_find_tex2svg_script`). Mermaid uses the audited Python runtime;
-      maths remains browser-checked when it appears),
-      `pdf_math_dir`. Remaining PDF-only settings are read from
-      `pdk-pdf.toml`, including `[table_of_contents].include`
+      `pdf_tex2svg_script` (an optional custom adapter run with managed Node.js),
+      `pdf_math_dir`. Mermaid uses the audited Python runtime. Remaining PDF-only settings
+      are read from `pdk-pdf.toml`, including `[table_of_contents].include`
       (default `true`), `[table_of_contents].title`, and
       `[document].extra_css` (a
       list of `docs_dir`-relative stylesheet paths, same
@@ -469,12 +487,23 @@ def build_pdf_from_built_site(
 
     tex2svg_script = legacy_tex2svg
     mathjax_runtime = ""
+    node_executable = ""
     math_dir = None
     if renderer_requirements.maths:
+        store = RuntimeStore(runtime_policy.project_root)
+        environment = current_runtime_environment()
         if tex2svg_script is None:
             assert prepared_mathjax is not None
             tex2svg_script = str(mathjax_adapter_path())
             mathjax_runtime = str(mathjax_component_root(prepared_mathjax.path))
+        node: Path | None
+        if prepared_mathjax is None:
+            node = prepare_node(store, environment)
+        else:
+            node = cached_node(store, environment)
+            if node is None:
+                raise ValueError("Managed Node.js is missing. Run `pdk pdf --prepare mathjax`.")
+        node_executable = str(node)
         math_dir = extra.get("pdf_math_dir")
         if math_dir:
             if output_directory is not None:
@@ -530,16 +559,10 @@ def build_pdf_from_built_site(
             cover_html = cover_html.replace("{{ site_name }}", site_name)
         cover.html = cover_html
 
-    configured_output = pdf_settings.value("pdf_output")
-    if configured_output:
-        output_path = str(configured_output)
-    elif markdown_file:
-        stem = os.path.splitext(os.path.basename(markdown_file))[0]
-        output_path = os.path.join(docs_dir, f"{stem}.pdf")
-    else:
-        output_path = os.path.join(docs_dir, "site_documentation.pdf")
+    destination = pdf_output_path(docs_dir, markdown_file, pdf_settings.value("pdf_output"))
     if output_directory is not None:
-        output_path = str(output_directory / Path(output_path).name)
+        destination = output_directory / destination.name
+    output_path = str(destination)
     (
         reference_style,
         reference_spacing_european,
@@ -614,6 +637,7 @@ def build_pdf_from_built_site(
             math_dir=math_dir,
             tex2svg_script=tex2svg_script or "",
             mathjax_runtime=mathjax_runtime,
+            node_executable=node_executable,
             include_table_of_contents=bool(
                 pdf_settings.value("pdf_include_table_of_contents")
             ),
@@ -680,7 +704,8 @@ def build_source_bundle_from_zensical_config(config_path: str = "zensical.toml")
     pdf_settings = runtime_policy.resolve_pdf_settings(extra)
     docs_dir = str(config.get("docs_dir") or "docs")
     root = str(project_config.root)
-    prepare_pdf_python_requirements(config_path)
+    if not standalone_weasyprint_available() or sys.platform == "win32":
+        prepare_pdf_python_requirements(config_path)
     prepared_weasyprint = prepare_windows_weasyprint_runtime(config_path)
     prepared_weasyprint_executable = (
         str(executable_in_runtime(prepared_weasyprint.path))

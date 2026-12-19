@@ -27,7 +27,6 @@ REPAIRABLE_CHECKS = frozenset(
     {
         "installation.metadata",
         "project.configuration",
-        "dependencies.pins",
         "dependencies.shared-files",
     }
 )
@@ -35,7 +34,6 @@ EXPECTED_ACTIONS = Counter(
     {
         "installation.metadata": 1,
         "project.configuration": 1,
-        "dependencies.pins": 1,
         "dependencies.shared-files": 2,
     }
 )
@@ -58,7 +56,7 @@ def _site_packages() -> Path:
 
 
 def write_fixture(project: Path) -> Path:
-    """Create all four independently repairable diagnostic failures."""
+    """Create three repairable diagnostics and a valid project requirement."""
     project.mkdir(parents=True)
     config = project / "zensical.toml"
     _write(
@@ -168,20 +166,6 @@ def _checks(payload: dict[str, Any]) -> dict[str, dict[str, Any]]:
     return {check["id"]: check for check in payload["checks"]}
 
 
-def _repair_cleared(check_id: str, check: dict[str, Any]) -> bool:
-    """Accept a repaired pin check that only reports a newer PyPI release."""
-
-    if check["status"] == "pass":
-        return True
-    return (
-        check_id == "dependencies.pins"
-        and check["status"] == "warn"
-        and not check["data"]["inconsistent"]
-        and not check["data"]["supported_mismatches"]
-        and bool(check["data"]["updates"])
-    )
-
-
 def _reported_path(value: str, project: Path) -> Path:
     """Resolve an absolute, project-relative, or home-relative report path."""
     path = Path(value).expanduser()
@@ -212,8 +196,10 @@ def exercise(project: Path) -> dict[str, Any]:
         raise AcceptanceError(
             "fixture did not create every repairable diagnostic failure: " + ", ".join(missing)
         )
+    if before["dependencies.pins"].status != "pass":
+        raise AcceptanceError("an installed Zensical satisfying the requirements must pass")
 
-    # This fixture deliberately creates these four project/environment failures.
+    # Limit the repair plan to the project and environment failures.
     # Limit the repair plan to them so an unrelated host-level finding (for
     # example Windows Pango discovery) is reported after the repair but is not
     # silently selected for a system mutation by this project-local harness.
@@ -279,7 +265,7 @@ def exercise(project: Path) -> dict[str, Any]:
     failed = sorted(
         check_id
         for check_id in REPAIRABLE_CHECKS
-        if not _repair_cleared(check_id, after[check_id])
+        if after[check_id]["status"] != "pass"
     )
     if failed:
         raise AcceptanceError(
@@ -291,6 +277,12 @@ def exercise(project: Path) -> dict[str, Any]:
         )
     if stale_metadata.exists():
         raise AcceptanceError("the stale distribution metadata was not quarantined")
+    if after["dependencies.pins"]["status"] != "pass":
+        raise AcceptanceError("repairs changed the requirements diagnostic")
+    project_after = snapshot(project)
+    for name in ("requirements.txt", ".github/workflows/docs.yml"):
+        if project_after[name] != project_before[name]:
+            raise AcceptanceError(f"diagnostic repairs rewrote {name}")
     for action in actions:
         manifest = action.get("manifest")
         if not manifest or not _reported_path(manifest, project).resolve().is_file():

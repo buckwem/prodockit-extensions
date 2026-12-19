@@ -3375,9 +3375,8 @@ def test_requirements_are_installed_by_the_projects_own_interpreter(tmp_path: Pa
     assert install[-1] == str(project / "requirements.txt")
 
 
-def test_bootstrap_installs_the_template_paired_prodockit_release(tmp_path: Path) -> None:
-    """#867: a compatibility floor must not float past the exact release
-    which Template Sync will require immediately after Bootstrap."""
+def test_bootstrap_installs_only_the_template_requirements(tmp_path: Path) -> None:
+    """The template declares the minimum installed Prodockit."""
     project = tmp_path / "GitLab" / "report-al01234"
     (project / ".git").mkdir(parents=True)
     (project / "requirements.txt").write_text(
@@ -3390,10 +3389,10 @@ def test_bootstrap_installs_the_template_paired_prodockit_release(tmp_path: Path
     plan = next(s for s in STAGES if s.id == "project-env").plan(_context(tmp_path))
     install = next(c for c in plan.commands if "install" in c)
 
-    assert install[-1] == "prodockit[index]==0.65.3"
+    assert install[-2:] == ["-r", str(project / "requirements.txt")]
 
 
-def test_existing_project_installs_bootstrap_release_not_its_old_floor(tmp_path: Path) -> None:
+def test_existing_project_installs_from_its_entry_file(tmp_path: Path) -> None:
     project = tmp_path / "GitLab" / "report-al01234"
     (project / ".git").mkdir(parents=True)
     (project / "requirements.txt").write_text(
@@ -3408,12 +3407,12 @@ def test_existing_project_installs_bootstrap_release_not_its_old_floor(tmp_path:
     )
     install = next(command for command in plan.commands if "install" in command)
 
-    assert install[-1] == f"prodockit[index]=={__version__}"
+    assert install[-2:] == ["-r", str(project / "requirements.txt")]
     assert "prodockit[index]==0.63.0" not in install
     assert not plan.follow_up
 
 
-def test_existing_project_older_environment_needs_bootstrap_release(
+def test_existing_project_older_environment_can_meet_its_requirements(
     tmp_path: Path,
 ) -> None:
     project = tmp_path / "GitLab" / "report-al01234"
@@ -3445,10 +3444,7 @@ def test_existing_project_older_environment_needs_bootstrap_release(
         )
     )
 
-    assert result.status is Status.WRONG
-    assert "has Prodockit 0.65.1" in result.detail
-    assert f"needs Prodockit {__version__} or later" in result.detail
-    assert "older version floor is not an exact pairing" in result.detail
+    assert result.status is Status.OK
 
 
 @pytest.mark.parametrize(
@@ -3490,7 +3486,7 @@ def test_existing_project_accepts_compatible_newer_environment(
     )
 
 
-def test_existing_project_rejects_incompatible_exact_requirement_before_pip(
+def test_existing_project_delegates_its_exact_requirement_to_pip(
     tmp_path: Path,
 ) -> None:
     project = tmp_path / "GitLab" / "report-al01234"
@@ -3506,10 +3502,9 @@ def test_existing_project_rejects_incompatible_exact_requirement_before_pip(
         _context(tmp_path, source_url="group/report-al01234")
     )
 
-    assert plan.commands == []
-    assert "prodockit==0.63.0" in plan.instructions[0]
-    assert "pdk pins" in plan.instructions[0]
-    assert "leave the project environment unchanged" in plan.instructions[0]
+    install = next(command for command in plan.commands if "install" in command)
+    assert install[-2:] == ["-r", str(project / "requirements.txt")]
+    assert (project / "requirements.txt").read_text().endswith("prodockit==0.63.0\n")
 
 
 def test_existing_project_does_not_lower_a_newer_explicit_floor(tmp_path: Path) -> None:
@@ -3526,9 +3521,9 @@ def test_existing_project_does_not_lower_a_newer_explicit_floor(tmp_path: Path) 
         _context(tmp_path, source_url="group/report-al01234")
     )
 
-    assert plan.commands == []
-    assert "prodockit>=9.0.0" in plan.instructions[0]
-    assert "compatible Bootstrap release" in plan.instructions[0]
+    install = next(command for command in plan.commands if "install" in command)
+    assert install[-2:] == ["-r", str(project / "requirements.txt")]
+    assert (project / "requirements.txt").read_text().endswith("prodockit>=9.0.0\n")
 
 
 def test_fresh_template_remains_paired_after_creating_its_venv(tmp_path: Path) -> None:
@@ -7054,7 +7049,7 @@ def test_rechecking_a_repointed_template_treats_it_as_an_existing_project(
     assert context.config.source_url == own
     plan = next(s for s in STAGES if s.id == "project-env").plan(context)
     install = next(command for command in plan.commands if "install" in command)
-    assert install[-1] == f"prodockit=={__version__}"
+    assert install[-2:] == ["-r", str(project / "requirements.txt")]
 
 
 def test_the_choice_is_written_down(tmp_path: Path) -> None:

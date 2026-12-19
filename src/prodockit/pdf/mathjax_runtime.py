@@ -5,9 +5,7 @@
 
 from __future__ import annotations
 
-import shutil
 import subprocess
-import sys
 from pathlib import Path
 from typing import Any
 
@@ -34,61 +32,6 @@ MATHJAX_COMPONENT = MATHJAX_DIRECTORY / "tex-svg.js"
 MATHJAX_LICENCE = MATHJAX_DIRECTORY / "LICENSE"
 MATHJAX_ADAPTER = Path(__file__).with_name("tex2svg.cjs")
 _PROBE_TIMEOUT = 60.0
-
-
-def node_install_guidance(*, selected_platform: str | None = None) -> str:
-    """Return the exact supported host command for the MathJax adapter."""
-
-    selected = sys.platform if selected_platform is None else selected_platform
-    if selected == "darwin":
-        return "Install Node.js with `brew install node`."
-    if selected == "win32":
-        return (
-            "Install Node.js with `winget install OpenJS.NodeJS.LTS`, then close and "
-            "reopen the shell."
-        )
-    if selected.startswith("linux"):
-        return "Install Node.js with `sudo apt update && sudo apt install -y nodejs`."
-    return "Install Node.js with the operating-system package manager."
-
-
-def node_install_command(*, selected_platform: str | None = None) -> str:
-    """Return the supported Node.js installation command without prose."""
-
-    selected = sys.platform if selected_platform is None else selected_platform
-    if selected == "darwin":
-        return "brew install node"
-    if selected == "win32":
-        return "winget install OpenJS.NodeJS.LTS"
-    if selected.startswith("linux"):
-        return "sudo apt update && sudo apt install -y nodejs"
-    return "Install Node.js with the operating-system package manager."
-
-
-def node_prerequisite_error(*, selected_platform: str | None = None) -> str:
-    """Return readable recovery steps for a missing MathJax host runtime."""
-
-    selected = sys.platform if selected_platform is None else selected_platform
-    restart = (
-        "\n\nAfter installation:\n  Close and reopen the shell."
-        if selected == "win32"
-        else ""
-    )
-    return (
-        "MathJax PDF rendering requires Node.js on PATH to run its transitional "
-        "SVG adapter.\n\n"
-        "Install Node.js:\n"
-        f"  {node_install_command(selected_platform=selected)}"
-        f"{restart}\n\n"
-        "Verify:\n"
-        "  node --version\n\n"
-        "Then retry:\n"
-        "  pdk pdf\n\n"
-        "Optional ahead-of-time preparation:\n"
-        "  pdk pdf --prepare mathjax\n\n"
-        "pdk boot and pdk adopt do not install this optional host prerequisite. "
-        "No npm packages, node_modules, browser, or MSYS2 are required."
-    )
 
 
 def component_root(runtime: Path) -> Path:
@@ -125,9 +68,8 @@ def probe_runtime(
 ) -> str:
     """Exercise inline and display TeX through the cached component."""
 
-    executable = node or shutil.which("node")
-    if not executable:
-        raise RuntimeStoreError(node_prerequisite_error())
+    if not node:
+        raise RuntimeStoreError("Run `pdk pdf --prepare mathjax` to prepare managed Node.js.")
     root = component_root(runtime)
     adapter = adapter_path()
     for mode, source in (
@@ -136,7 +78,7 @@ def probe_runtime(
     ):
         try:
             result = runner(
-                [executable, str(adapter), str(root), mode],
+                [node, str(adapter), str(root), mode],
                 input=source,
                 capture_output=True,
                 text=True,
@@ -158,6 +100,9 @@ def probe_runtime(
 
 class MathJaxProvider:
     """Resolve and verify the official prebuilt MathJax 4 distribution."""
+
+    def __init__(self, *, node: str | None = None) -> None:
+        self.node = node
 
     def resolve(
         self, policy: ComponentPolicy, environment: RuntimeEnvironment
@@ -205,7 +150,7 @@ class MathJaxProvider:
     def probe(self, descriptor: ArtifactDescriptor, runtime: Path) -> None:
         if descriptor.version != MATHJAX_VERSION:
             raise RuntimeStoreError("refusing to probe an unsupported MathJax runtime")
-        probe_runtime(runtime)
+        probe_runtime(runtime, node=self.node)
 
 
 __all__ = [

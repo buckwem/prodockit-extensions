@@ -66,7 +66,7 @@ jobs:
           } | ConvertTo-Json | Set-Content weasyprint-windows-g3-timings.json
       - name: Exercise the Pandoc handoff and direct source-bundle path
         run: |
-          pdk pdf --markdown-file gettingstarted.md
+          pdk --ordinary pdf --markdown-file gettingstarted.md
           pdk source-bundle
       - name: Verify both production PDFs
         shell: pwsh

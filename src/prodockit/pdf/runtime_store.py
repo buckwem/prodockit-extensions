@@ -30,6 +30,8 @@ from typing import Any
 
 from prodockit.pdf.runtime_config import COMPONENTS
 
+_STORED_COMPONENTS = (*COMPONENTS, "node")
+
 STORE_SCHEMA_VERSION = 1
 MARKER_NAME = ".prodockit-runtime.json"
 MAX_ARCHIVE_MEMBERS = 20_000
@@ -100,7 +102,7 @@ class ArtifactDescriptor:
     ignored_link_paths: tuple[str, ...] = ()
 
     def validate(self) -> None:
-        if self.component not in COMPONENTS:
+        if self.component not in _STORED_COMPONENTS:
             raise RuntimeStoreError(f"unknown PDF runtime component {self.component!r}")
         for name, value in (
             ("version", self.version),
@@ -483,7 +485,7 @@ class RuntimeStore:
 
     @contextmanager
     def component_lock(self, component: str) -> Iterator[None]:
-        if component not in COMPONENTS:
+        if component not in _STORED_COMPONENTS:
             raise RuntimeStoreError(f"unknown PDF runtime component {component!r}")
         _safe_mkdir(self.project_root, self.root / ".locks")
         # References and the manifest are shared by every component. A single
@@ -579,7 +581,7 @@ class RuntimeStore:
     def active(self, component: str) -> PreparationResult | None:
         """Return a healthy active component without modifying the store."""
 
-        if component not in COMPONENTS:
+        if component not in _STORED_COMPONENTS:
             raise RuntimeStoreError(f"unknown PDF runtime component {component!r}")
         if not _safe_existing_directory(self.project_root, self.root):
             return None

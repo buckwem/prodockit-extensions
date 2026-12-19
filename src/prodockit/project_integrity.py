@@ -6,7 +6,6 @@
 from __future__ import annotations
 
 import re
-import shutil
 from dataclasses import dataclass
 from html.parser import HTMLParser
 from pathlib import Path
@@ -16,7 +15,13 @@ from markdown import markdown as render_markdown
 
 from prodockit.csl import CslError
 from prodockit.csl import validate as validate_csl
+from prodockit.pdf.node_runtime import cached_node
 from prodockit.pdf.runtime_config import load_pdf_runtime_config
+from prodockit.pdf.runtime_prepare import (
+    RuntimeProviderUnavailableError,
+    current_runtime_environment,
+)
+from prodockit.pdf.runtime_store import RuntimeStore, RuntimeStoreError
 from prodockit.project_config import ProjectConfig, load_project_config
 from prodockit.renderer_health import probe_mathjax
 from prodockit.text_encoding import inspect_project_text_encoding
@@ -487,9 +492,8 @@ def inspect_project(
     _, maths_required = _renderer_requirements_from_sources(config, markdown_sources)
     configured = config.extra.get("pdf_tex2svg_script")
     if maths_required and configured:
-        # The standard renderer is prepared lazily in the project cache by
-        # Diagnostics or pdk pdf. Integrity stays static and validates only an
-        # author-supplied override, which cannot be repaired automatically.
+        # The PDF build prepares the runtime lazily. Check the selected script
+        # with the managed executable when it is already cached.
         script = _tool_path(config.root, configured, ())
         if script is None:
             problems.append(
@@ -498,16 +502,13 @@ def inspect_project(
                     "maths is used but its MathJax tex2svg renderer is not installed",
                 )
             )
-        elif (node := shutil.which("node")) is None:
-            problems.append(
-                ProjectProblem(
-                    "project.extra.pdf_tex2svg_script",
-                    "maths is used but node is unavailable for the MathJax renderer",
-                )
-            )
         else:
-            probe = probe_mathjax(node, script)
-            if not probe.ok:
+            try:
+                node = cached_node(RuntimeStore(config.root), current_runtime_environment())
+            except (RuntimeProviderUnavailableError, RuntimeStoreError):
+                # Diagnostics reports runtime availability and cache problems.
+                node = None
+            if node is not None and not (probe := probe_mathjax(str(node), script)).ok:
                 problems.append(
                     ProjectProblem(
                         "project.extra.pdf_tex2svg_script",
