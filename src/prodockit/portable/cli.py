@@ -26,7 +26,7 @@ def configured_portable(ctx: click.Context, config_file: str) -> bool:
         return False
     mode = load_project_config(config_file).extra.get("pdk_build_mode", "ordinary")
     EXTRA_SETTING_BY_KEY["pdk_build_mode"].validate(mode)
-    return mode == "portable"
+    return isinstance(mode, str) and mode == "portable"
 
 
 def _prepare_ordinary_branding(config: ProjectConfig) -> None:

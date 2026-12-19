@@ -281,9 +281,9 @@ jobs:
         include:
           - project: prodockit-extensions
           - project: prodockit-userguide
-            revision: b4e8bf6854d428d53184d0621d3126f36a6b701e
+            revision: 5a05192779c2744d8ac24c978a63c42cbc23eb81
           - project: prodockit-template
-            revision: e5f09f83500d8421e9353715525cfe3ccf1951a2
+            revision: 1bbb1842745d9ec3b3609217afcd887c8735b2e3
     steps:
       - uses: actions/checkout@v5
         with:
@@ -335,6 +335,30 @@ jobs:
             checkout=companion
           fi
           python tools/portable_pages_ci.py "$PROJECT" "$checkout"
+      - name: Verify a full PDF from the default portable site
+        env:
+          COMPANION_REVISION: ${{ matrix.revision }}
+        run: |
+          if [[ -n "$COMPANION_REVISION" ]]; then
+            cd companion
+            site=public
+          else
+            site=site
+          fi
+          test -s "$site/.pdk-build.json"
+          pdk pdf --config-file .zensical-pages-parity.toml
+          test "$(head -c 5 "$site/site_documentation.pdf")" = '%PDF-'
+          pdk --license > licences.tsv
+          pdk --sbom > inventory.cdx.json
+          python - <<'PY'
+          import json
+          from pathlib import Path
+
+          sbom = json.loads(Path("inventory.cdx.json").read_text())
+          assert sbom["bomFormat"] == "CycloneDX" and sbom["specVersion"] == "1.6"
+          names = {component["name"].lower() for component in sbom["components"]}
+          assert {"node", "mathjax", "weasyprint"} <= names
+          PY
 
   windows-preview:
     name: Portable live preview (Windows)

@@ -25,7 +25,7 @@ def test_every_extra_setting_rejects_incompatible_types(setting) -> None:
         if isinstance(setting.default, bool)
         else []
         if isinstance(setting.default, tuple)
-        else ""
+        else setting.default or ""
     )
     validate_extra_settings({setting.key: valid, "custom_author_setting": {"anything": 42}})
 

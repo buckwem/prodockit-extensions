@@ -91,7 +91,9 @@ def main() -> int:
     warm = _run(prepare, cwd=project)
 
     _run(["zensical", "build", "--clean", "--strict"], cwd=project)
-    build = _run(["pdk", "pdf", "--markdown-file", "gettingstarted.md"], cwd=project)
+    build = _run(
+        ["pdk", "--ordinary", "pdf", "--markdown-file", "gettingstarted.md"], cwd=project
+    )
     pdf = project / "docs/gettingstarted.pdf"
     if not pdf.read_bytes().startswith(b"%PDF"):
         raise AssertionError(f"not a PDF: {pdf}")
