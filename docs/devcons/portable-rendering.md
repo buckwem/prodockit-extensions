@@ -76,6 +76,10 @@ The portable workflow with the same stage positions and arrows as the overview
 
 **1b Compile source.** `portable.compiler` and `prodockit.semantics` collect page identities and targets, calculate heading and caption numbering, and resolve cross-references. The compiler applies the transformations needed by the features that used the private page context.
 
+The preprocessor has to recognise raw HTML boundaries to decide where those transformations apply. For example, it preserves literal examples inside balanced `<pre>` or `<code>` elements in a raw HTML block, then resumes scanning the Markdown after the block. HTML that enables Markdown with a `markdown` attribute can have different rules. Where affected syntax occurs and the preprocessor cannot establish the boundary safely, it reports the source location.
+
+The same applies to PyMdown's slash-delimited blocks. In a supported block such as `/// steps` with a nested `//// step`, the preprocessor must match each opener and closer at the right nesting level and account for indentation. A numbered item can contain a tab or admonition, with an active reference beside a fenced example that must stay literal. Caption blocks also need to remain attached to the right table or image. Zensical still renders these constructs in stage 2a.
+
 **1c Write a generation.** Prodockit saves the prepared Markdown and configuration, source maps, captured inputs and manifest. Source maps connect transformed spans to the original files. The manifest records fingerprints used to detect changes. The dashed arrow to stage 3 shows the direct hand-off of the manifest and captured configuration, page metadata and assets.
 
 ### 2 Zensical
@@ -105,6 +109,27 @@ With `pdk -p serve`, the preview supervisor watches the authored project and tri
 A cross-page reference in authored Markdown and the prepared generation
 ///
 
+### Prodockit extensions that use preparation
+
+\ref{tab-portable-affected-extensions} lists the seven Prodockit extensions or formatters whose page-context-dependent work runs in the preprocessor when enabled.
+
+| Extension or formatter | Work handled during preparation |
+| --- | --- |
+| `prodockit.headings` | Collects heading IDs and calculates chapter, appendix, heading and caption numbers from source paths and navigation. |
+| `prodockit.refs` | Resolves `\ref` and `\autoref` to the correct page, anchor and label. |
+| `prodockit.bibliography` | Runs Pandoc citeproc against captured bibliography and CSL files and resolves global and page-local citation links and backlinks. |
+| `prodockit.glossary` | Collects glossary definitions and resolves `\gls` links. |
+| `prodockit.citations` | Collects manual citation definitions and resolves `\citeref` links. |
+| `prodockit.tables` | Checks table attributes against the authored file and line. Table formatting and parsed-table checks run during rendering. |
+| `prodockit.image_hotspots` | Resolves the source-relative image, reads its dimensions and generates hotspot HTML. The prepared fence formatter inserts that HTML during rendering. |
+/// table-caption | <
+    attrs: {id: tab-portable-affected-extensions}
+
+Prodockit extensions and formatters that use portable preparation
+///
+
+`prodockit.steps` and `prodockit.tree` keep their regular renderers. Preparation recognises their block boundaries and processes supported Prodockit syntax inside them. It also supplies numbering for supported figure and table captions rendered by PyMdown, and resolves supported Prodockit macro values that affect preparation, such as the heading-counter reset.
+
 ## Website build parity and resource use
 
 Standard CI builds the Extensions, User Guide and Template sites with the candidate wheel in both modes. It uses the canonical GitHub Pages configurations with a test analytics ID and checks the canonical homepage URL and consent controls. It compares every generated file by path and bytes, including the HTML, navigation, search index and assets. The portable build receipt is the sole exception. The comparison ends at website rendering, before deployment-only steps. The installed-wheel PDF workflow checks PDF parity separately. Both modes use the same declarative branding settings while the pinned User Guide and Template revisions still carry their original Python branding helper.
@@ -130,7 +155,7 @@ Ordinary and portable website build resource use
 
 The arrows read ordinary → portable. macOS `/usr/bin/time -l` reported elapsed time, user and system CPU time, and maximum resident set size. Disk figures sum logical file sizes. Ordinarily that is the website and its renderer cache. For portable mode it is one complete generation, including the website, prepared Markdown, captured inputs, renderer cache and manifest. Both figures exclude shared runtime caches. Retaining multiple portable generations increases disk use.
 
-Portable builds took about 1.7 to 2.0 times as long in these measurements. The preprocessor captures inputs, resolves the source and validates the completed website, adding work and retained files while the website payload stays identical. These measurements cover clean website builds on one machine. Preview refresh and PDF times require separate measurements.
+Portable builds took about 1.7 to 2.0 times as long in these measurements. The preprocessor first parses the source to locate and resolve the constructs it handles. Zensical then parses the prepared Markdown again to render the website. That extra parsing pass adds work alongside input capture, generation writes and site validation. The measurements time the whole build, so they cannot show how much of the increase came from parsing alone. Preview refresh and PDF times require separate measurements.
 
 ## Additional risks and controls
 
@@ -140,7 +165,7 @@ Portable builds took about 1.7 to 2.0 times as long in these measurements. The p
 | --- | --- | --- |
 | Stability | The preprocessor and Zensical can interpret the same Markdown differently, particularly inside nested blocks, macros and plugin-generated content. Changes can affect link labels, numbering, search text and PDF pagination. | Prodockit refuses unsupported constructs and validates anchors and resolved links in the built site. Compare HTML, search and PDF output on the extensions, User Guide and Template projects. Coverage remains bounded by the specimens and real projects tested. |
 | Resilience | An interrupted build can leave a workspace lock or old generations. A rapid edit or a change to a dependency can invalidate a prepared site or PDF request. | Candidate directories and fingerprints keep incomplete or stale output from becoming current. Preview can retain or restart the last working server. A failed restart can still interrupt preview, and abandoned generations use disk space. |
-| Maintainability | Contributors now support two build paths, source maps, generation metadata and a list of qualified Markdown features. A dependency update can require changes in either adapter. | Both paths share numbering, link and PDF logic. Keep transformations confined to the page-context features that need them. Use the standard regression suite, rendering catalogue, installed-wheel checks and cross-project comparisons before broadening support or changing runtime pins. |
+| Maintainability | Contributors maintain two build paths and must keep the preprocessor's interpretation of HTML boundaries, slash delimiters and indentation aligned with the renderer wherever a transformation depends on them. A Markdown, PyMdown or Zensical update can change those rules and require a preprocessor change. | Both paths share numbering, link and PDF logic. Keep transformations confined to the page-context features that need them and use the regression checks below when changing syntax support or runtime pins. |
 | Publication | CI can publish from the wrong directory or pair a PDF with a different build if it reuses a path from an earlier run. | Use the site path and manifest printed by the same build, retain generation provenance in CI and verify the published artefact. The build receipt checks consistency within the selected generation. |
 /// table-caption | <
     attrs: {id: tab-portable-rendering-risks}
@@ -149,3 +174,26 @@ Portable rendering risks and controls
 ///
 
 See [Zensical coupling](zensical-coupling.md#coupling-portable-semantics) for the supported preparation boundaries and [PDF pipeline and API](pdf-internals.md) for the shared PDF implementation.
+
+### Regression test requirements
+
+When changing a parsing rule, add a regression case that exercises the boundary in the authored source. Use the ordinary build as the comparison for supported syntax.
+
+- Check supported raw HTML with literal examples inside the block and active references after it. Include an inline HTML heading. Verify that ambiguous or unsupported HTML with affected syntax reports the original path and line.
+- Check nested `///` and `////` blocks with numbered lists, tabs, admonitions, captions and fenced examples. Verify the rendered block structure, caption association and numbering, link targets and labels, and the preservation of literal text. Cover malformed fences and unsupported nesting or indentation with source-located diagnostics.
+- Run both build modes for supported cases and compare their output. For changes to parsing rules or renderer versions, use the rendering catalogue and the standard Pages comparisons for Extensions, User Guide and Template. Run installed-wheel PDF parity checks when a change can affect the HTML consumed by the PDF pipeline.
+
+The dedicated suite added for portable rendering collected **193 test cases from 80 test functions** through [PR #1134](https://github.com/buckwem/prodockit-extensions/pull/1134). The count includes parametrised cases. It excludes separate architecture checks, rendering catalogue tests and cross-project CI jobs. \ref{tab-portable-boundary-cases} lists 40 cases from that suite focused on the boundaries above.
+
+| Focused coverage | Collected cases |
+| --- | ---: |
+| Raw HTML, including literal blocks, inline heading markup and affected-syntax diagnostics | 9 |
+| Nested block rendering parity, including tabs, admonitions, lists, steps and captions | 7 |
+| Diagnostics for unsupported container syntax, fencing, numbering or indentation | 24 |
+/// table-caption | <
+    attrs: {id: tab-portable-boundary-cases}
+
+Focused tests for portable parsing boundaries
+///
+
+Collect the dedicated suite from a development checkout with `python -m pytest --collect-only -q tests/test_portable.py`.
