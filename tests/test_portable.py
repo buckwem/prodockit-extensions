@@ -1466,6 +1466,81 @@ Self: \\ref{loose}.
     assert all(path.read_bytes() == contents for path, contents in originals.items())
 
 
+@pytest.mark.parametrize("directory_urls", [True, False], ids=["directory-urls", "flat-urls"])
+def test_unlisted_page_is_published_and_searchable_in_both_modes(
+    portable_project: Path, directory_urls: bool,
+) -> None:
+    root = portable_project.parent
+    config = portable_project.read_text(encoding="utf-8").replace(
+        "[project]", f"[project]\nuse_directory_urls = {str(directory_urls).lower()}", 1
+    )
+    portable_project.write_text(config, encoding="utf-8")
+    home = root / "docs/index.md"
+    home.write_text(
+        home.read_text(encoding="utf-8").replace("#home .unnumbered", "#home")
+        + "\n[Read background](notes/background.md#background-check)\n",
+        encoding="utf-8",
+    )
+    unlisted = root / "docs/notes/background.md"
+    unlisted.parent.mkdir()
+    unlisted.write_text(
+        r"""---
+is_appendix: true
+---
+# Background note
+
+## Background check
+
+Self: \ref{background-check}. In navigation: \ref{installation}.
+""",
+        encoding="utf-8",
+    )
+
+    ordinary = CliRunner().invoke(
+        main, ["build", "--clean", "--strict", "-f", str(portable_project)]
+    )
+    assert ordinary.exit_code == 0, ordinary.output
+    portable = build(str(portable_project))
+    route = "notes/background/" if directory_urls else "notes/background.html"
+    output = "notes/background/index.html" if directory_urls else route
+    guide = "../../guide/install/" if directory_urls else "../guide/install.html"
+    destination = route + "#background-check"
+    for site in (root / "site", portable.site):
+        homepage = _article(site / "index.html")
+        assert homepage.select_one(f'article a[href="{destination}"]').get_text() == (
+            "Read background"
+        )
+        assert not homepage.select_one(f'nav.md-nav--primary a[href="{route}"]')
+
+        page = _article(site / output)
+        assert page.select_one("article h2#background-check") is not None
+        assert [(link["href"], link.get_text()) for link in page.select("a.prodockit-ref")] == [
+            ("#background-check", "1.1 Background check"),
+            (guide + "#installation", "2.1 Installation"),
+        ]
+        search = json.loads((site / "search.json").read_bytes())
+        assert any(
+            item["location"] == destination and item["title"] == "Background check"
+            for item in search["items"]
+        )
+
+    assert (portable.site / output).read_bytes() == (root / "site" / output).read_bytes()
+    assert read_manifest(portable.manifest)["pages"]["notes/background.md"]["numbering"] == {
+        "start_count": 0, "appendix_letter": None,
+    }
+
+
+@pytest.mark.parametrize("setting", ["draft_docs", "exclude_docs", "not_in_nav"])
+def test_portable_refuses_configured_page_filters(portable_project: Path, setting: str) -> None:
+    config = portable_project.read_text(encoding="utf-8").replace(
+        "[project]", f'[project]\n{setting} = "guide/install.md"', 1
+    )
+    portable_project.write_text(config, encoding="utf-8")
+    result = CliRunner().invoke(main, ["-p", "prepare", "-f", str(portable_project)])
+    assert result.exit_code != 0
+    assert f"{setting} is outside the feasibility prototype; use the existing mode" in result.output
+
+
 @pytest.mark.parametrize("prefix", [["--portable"], ["-p"]])
 def test_cli_aliases_and_opt_in(portable_project: Path, prefix: list[str]) -> None:
     result = CliRunner().invoke(main, [*prefix, "prepare", "-f", str(portable_project)])
