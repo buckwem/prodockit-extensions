@@ -6,7 +6,7 @@ icon: lucide/workflow
 
 # Portable rendering {: #portable-rendering }
 
-Portable rendering is an opt-in way to build and preview a Prodockit project. The **Prodockit Markdown preprocessor** resolves cross-references and establishes heading and caption numbering for both the website and the PDF. Zensical renders the prepared Markdown into website HTML, which the existing PDF renderer then uses. Both workflows start from the same Markdown, configuration and styles.
+Portable rendering removes Prodockit's dependency on an undocumented Zensical API for identifying the page being rendered. It is an opt-in way to build and preview a Prodockit project. The **Prodockit Markdown preprocessor** resolves cross-references and establishes heading and caption numbering for both the website and the PDF. Zensical renders the prepared Markdown into website HTML, which the existing PDF renderer then uses. Both workflows start from the same Markdown, configuration and styles.
 
 ## Why prepare the source first
 
