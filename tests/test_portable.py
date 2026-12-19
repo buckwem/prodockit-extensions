@@ -2567,6 +2567,100 @@ def test_portable_empty_heading_attributes_match_ordinary_build(portable_project
     validate(prepared, require_receipt=True)
 
 
+def test_heading_ids_and_slugged_links_match_in_both_modes(portable_project: Path) -> None:
+    root = portable_project.parent
+    with (root / "docs/index.md").open("a", encoding="utf-8") as home:
+        home.write(
+            "\nCompare \\ref{Author-Slug}, \\ref{cafe-guide}, \\ref{resume} and \\autoref{resume_1}.\n"
+        )
+    with (root / "docs/guide/install.md").open("a", encoding="utf-8") as guide:
+        guide.write(
+            "\n## Café guide {: #Author-Slug }\n\n## Café guide\n\n## Résumé\n\n## Résumé\n"
+        )
+    ordinary = CliRunner().invoke(main, ["build", "--clean", "--strict", "-f", str(portable_project)])
+    assert ordinary.exit_code == 0, ordinary.output
+    portable = build(str(portable_project))
+    route = "guide/install/"
+    ids = ["installation", "Author-Slug", "cafe-guide", "resume", "resume_1"]
+    for site in (root / "site", portable.site):
+        page = _article(site / route / "index.html")
+        headings = page.select("article h2")
+        assert [heading["id"] for heading in headings] == ids
+        assert [heading.select_one("a.headerlink")["href"] for heading in headings] == [
+            f"#{ident}" for ident in ids
+        ]
+        contents = page.select("nav.md-nav--secondary")
+        assert contents
+        for menu in contents:
+            assert [link["href"] for link in menu.select('a[href^="#"]')] == [
+                f"#{ident}" for ident in ids
+            ]
+
+        links = _article(site / "index.html").select("article a.prodockit-ref, a.prodockit-autoref")
+        assert [(link["href"], link.get_text()) for link in links[-4:]] == [
+            (f"{route}#Author-Slug", "1.2 Café guide"),
+            (f"{route}#cafe-guide", "1.3 Café guide"),
+            (f"{route}#resume", "1.4 Résumé"),
+            (f"{route}#resume_1", "1.5 Résumé"),
+        ]
+        search = json.loads((site / "search.json").read_bytes())
+        assert {
+            item["location"] for item in search["items"] if item["location"].startswith(f"{route}#")
+        } == {f"{route}#{ident}" for ident in ids}
+
+    for name in ("index.html", f"{route}index.html", "search.json"):
+        assert (portable.site / name).read_bytes() == (root / "site" / name).read_bytes(), name
+
+
+@pytest.mark.parametrize(
+    ("setting", "ident"),
+    [
+        ('\n[project.markdown_extensions.toc.slugify]\n'
+         'object = "pymdownx.slugs.slugify"\n'
+         '[project.markdown_extensions.toc.slugify.kwds]\ncase = "lower"\n', "café-guide"),
+        ('\nseparator = "_"\n', "cafe_guide"),
+    ],
+    ids=["configured-slug-function", "custom-separator"],
+)
+def test_custom_slugging_stays_available_in_ordinary_mode(
+    portable_project: Path, setting: str, ident: str,
+) -> None:
+    config = portable_project.read_text(encoding="utf-8").replace(
+        "permalink = true\n", "permalink = true\n" + setting
+    )
+    portable_project.write_text(config, encoding="utf-8")
+    root = portable_project.parent
+    with (root / "docs/guide/install.md").open("a", encoding="utf-8") as guide:
+        guide.write("\n## Café guide\n")
+    with (root / "docs/index.md").open("a", encoding="utf-8") as home:
+        home.write(f"\nSee \\ref{{{ident}}}.\n")
+    runner = CliRunner()
+    options = ["-f", str(portable_project)]
+    portable = runner.invoke(main, ["-p", "prepare", *options])
+    assert portable.exit_code != 0
+    assert "custom slugging is outside the feasibility prototype" in portable.output
+    assert not (root / ".pdk/portable/generations").exists()
+
+    ordinary = runner.invoke(main, ["build", "--clean", "--strict", *options])
+    assert ordinary.exit_code == 0, ordinary.output
+    page = _article(root / "site/guide/install/index.html")
+    assert page.select_one("article h2:last-of-type")["id"] == ident
+    reference = _article(root / "site/index.html").select("article a.prodockit-ref")[-1]
+    assert urllib.parse.unquote(reference["href"]) == f"guide/install/#{ident}"
+
+
+def test_portable_rejects_ambiguous_heading_ids_across_pages(portable_project: Path) -> None:
+    root = portable_project.parent
+    with (root / "docs/references.md").open("a", encoding="utf-8") as page:
+        page.write("\n## Installation\n")
+    result = CliRunner().invoke(main, ["-p", "prepare", "-f", str(portable_project)])
+    assert result.exit_code != 0
+    assert (
+        "heading id 'installation' is already registered from 'guide/install.md'; "
+        "cannot also register it from 'references.md'"
+    ) in result.output
+
+
 def test_portable_heading_with_raw_html_matches_ordinary_build(portable_project: Path) -> None:
     root = portable_project.parent
     home = root / "docs/index.md"
