@@ -14,6 +14,7 @@ import subprocess
 import sys
 import time
 import urllib.error
+import urllib.parse
 import urllib.request
 from collections.abc import Callable, Iterator
 from contextlib import contextmanager
@@ -25,6 +26,7 @@ import pytest
 from bs4 import BeautifulSoup
 from click.testing import CliRunner
 from PIL import Image
+from real_sites.harness import serve as serve_static_site
 
 import prodockit
 from prodockit.cli import main
@@ -126,6 +128,101 @@ hotspots:
 
 def _article(path: Path) -> BeautifulSoup:
     return BeautifulSoup(path.read_text(encoding="utf-8"), "html.parser")
+
+
+@pytest.mark.parametrize(
+    ("directory_urls", "offline"),
+    [(True, False), (False, False), (False, True)],
+    ids=["clean-subpath", "flat-subpath", "offline-flat-export"],
+)
+def test_both_build_modes_export_a_relocatable_site(
+    portable_project: Path, directory_urls: bool, offline: bool,
+) -> None:
+    root = portable_project.parent
+    prefix = "products/manual/"
+    canonical = f"https://example.test/{prefix}"
+    config = portable_project.read_text(encoding="utf-8").replace(
+        'site_url = "https://example.test/manual/"',
+        f'site_url = "{canonical}"\nuse_directory_urls = {str(directory_urls).lower()}',
+    )
+    portable_project.write_text(config, encoding="utf-8")
+    runner = CliRunner()
+    build_options = ["build", "--clean", "--strict", "-f", str(portable_project)]
+    ordinary = runner.invoke(main, build_options)
+    assert ordinary.exit_code == 0, ordinary.output
+    portable = runner.invoke(main, ["--portable", *build_options])
+    assert portable.exit_code == 0, portable.output
+    manifests = [
+        Path(line.removeprefix("Manifest: ")) for line in portable.output.splitlines()
+        if line.startswith("Manifest: ")
+    ]
+    assert len(manifests) == 1, portable.output
+    original_png = (root / "docs/assets/map.png").read_bytes()
+
+    def verify_export(base_url: str) -> None:
+        opener = urllib.request.build_opener(urllib.request.ProxyHandler({}))
+        base = urllib.parse.urlsplit(base_url)
+
+        def local_parts(url: str) -> urllib.parse.SplitResult:
+            parts = urllib.parse.urlsplit(url)
+            assert (parts.scheme, parts.netloc) == (base.scheme, base.netloc), url
+            assert parts.path.startswith(base.path), url
+            return parts
+
+        def read(url: str) -> bytes:
+            local_parts(url)
+            with opener.open(urllib.parse.urldefrag(url)[0], timeout=3) as response:
+                local_parts(response.geturl())
+                return response.read()
+
+        home_url = urllib.parse.urljoin(base_url, "index.html" if offline else "")
+        guide_route = "guide/install/" if directory_urls else "guide/install.html"
+        guide_url = urllib.parse.urljoin(base_url, guide_route)
+        home = BeautifulSoup(read(home_url), "html.parser")
+        link = home.select_one("a.prodockit-ref")
+        assert link is not None and link.get_text() == "1.1 Installation"
+        destination = urllib.parse.urljoin(home_url, link["href"])
+        assert destination == guide_url + "#installation"
+        guide = BeautifulSoup(read(destination), "html.parser")
+        assert guide.select_one("#installation") is not None
+        back = guide.select_one('a.prodockit-ref[href$="#home"]')
+        assert back is not None
+        home_back = urllib.parse.urljoin(guide_url, back["href"])
+        assert local_parts(home_back).fragment == "home"
+        assert BeautifulSoup(read(home_back), "html.parser").select_one("#home") is not None
+        assert guide.select_one('link[rel="canonical"]')["href"] == canonical + guide_route
+
+        nav_targets = {
+            urllib.parse.urljoin(home_url, anchor["href"])
+            for anchor in home.select("nav a[href]")
+        }
+        assert guide_url in nav_targets
+        hotspot_image = guide.select_one("figure.pdk-hotspots img")
+        assert hotspot_image is not None
+        assert read(urllib.parse.urljoin(guide_url, hotspot_image["src"])) == original_png
+        styles = guide.select('link[rel="stylesheet"][href]')
+        scripts = guide.select("script[src]")
+        assert styles and scripts
+        asset_urls = [style["href"] for style in styles] + [script["src"] for script in scripts]
+        for asset_url in asset_urls:
+            assert read(urllib.parse.urljoin(guide_url, asset_url))
+        search_index = json.loads(read(urllib.parse.urljoin(base_url, "search.json")))
+        assert any(
+            item["title"] == "Installation"
+            and urllib.parse.urljoin(base_url, item["location"]) == destination
+            for item in search_index["items"]
+        )
+
+    for name, site in (("ordinary", root / "site"), ("portable", manifests[0].parent / "site")):
+        # Copy only the published files so the checks exercise a static export.
+        host_root = root / f"export-{name}"
+        deployed = host_root / ("relocated-folder" if offline else prefix)
+        shutil.copytree(site, deployed)
+        if offline:
+            verify_export(deployed.as_uri() + "/")
+        else:
+            with serve_static_site(host_root) as origin:
+                verify_export(f"{origin}/{prefix}")
 
 
 def test_portable_keeps_unused_mkdocstrings_configuration(portable_project: Path) -> None:

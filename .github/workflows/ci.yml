@@ -377,6 +377,8 @@ jobs:
         run: |
           Get-Command pandoc -ErrorAction Stop
           python -m pytest -q tests/test_portable.py -k test_live_preview
+      - name: Check relocated sites under a subpath and offline
+        run: python -m pytest -q tests/test_portable.py::test_both_build_modes_export_a_relocatable_site
 
   result:
     name: CI result
