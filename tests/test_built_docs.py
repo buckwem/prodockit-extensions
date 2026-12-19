@@ -174,7 +174,7 @@ def test_pdf_figure_captions_use_chapter_and_figure_numbers(prodockit_pdf):
 
 def test_documentation_diagrams_have_rendered_figure_captions(prodockit_paths):
     expected = {
-        f"fig-{image.stem.split('-', 1)[1]}"
+        "fig-" + re.sub(r"^\d+(?:\.\d+)*-", "", image.stem)
         for image in (ROOT / "docs" / "assets" / "diagrams").glob("*.png")
     }
     rendered: dict[str, str] = {}
