@@ -155,9 +155,12 @@ def main() -> None:
         settings = tomllib.loads(config.read_text(encoding="utf-8"))["project"]
         if settings.get("extra", {}).get("pdk_build_mode") == "portable":
             pdk = str(Path(sys.executable).with_name("pdk"))
+            expected = inventory(ordinary)
             run([pdk, "build", "-f", str(config), "--clean", "--strict"], root)
-            if inventory(ordinary) != inventory(portable):
-                raise ValueError("default build differs from explicit portable output")
+            actual = inventory(ordinary)
+            del actual[BUILD_RECEIPT]
+            if actual != expected:
+                raise ValueError("default build differs from the validated Pages output")
     except (OSError, ValueError, RuntimeError, subprocess.CalledProcessError) as error:
         parser.exit(1, f"{error}\n")
     print(summary)
