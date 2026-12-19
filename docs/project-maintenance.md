@@ -82,7 +82,7 @@ Build in the same order as GitHub Actions. The PDF consumes the completed
 Zensical site, so the website comes first:
 
 ```bash
-zensical build --clean --strict
+pdk build --clean --strict
 prodockit pdf
 ```
 

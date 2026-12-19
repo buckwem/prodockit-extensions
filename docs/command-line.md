@@ -122,7 +122,7 @@ After a command changes project files or dependencies, build the website before
 the PDF so both artifacts use the same completed site:
 
 ```bash
-zensical build --clean --strict
+pdk build --clean --strict
 prodockit pdf
 ```
 

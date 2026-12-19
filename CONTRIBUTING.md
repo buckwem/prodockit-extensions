@@ -147,7 +147,7 @@ For a documentation or PDF change, build in publication order. The PDF
 consumes the completed Zensical site:
 
 ```bash
-zensical build --clean --strict
+pdk build --clean --strict
 prodockit pdf
 python -m pytest tests/test_built_docs.py -m built -v
 ```

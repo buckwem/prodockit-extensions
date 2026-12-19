@@ -96,7 +96,7 @@ def test_documented_combined_builds_create_the_site_before_the_pdf() -> None:
 
     for path in guides:
         guide = path.read_text(encoding="utf-8")
-        site = re.search(r"^zensical build --clean --strict$", guide, re.MULTILINE)
+        site = re.search(r"^pdk build --clean --strict$", guide, re.MULTILINE)
         pdf = re.search(r"^prodockit pdf$", guide, re.MULTILINE)
         assert site is not None, f"{path.name} omits the strict site build"
         assert pdf is not None, f"{path.name} omits the PDF build"
@@ -106,13 +106,13 @@ def test_documented_combined_builds_create_the_site_before_the_pdf() -> None:
     commands = [
         match.group(0)
         for match in re.finditer(
-            r"^(?:zensical build --clean --strict|prodockit pdf|prodockit update-dates)$",
+            r"^(?:pdk build --clean --strict|prodockit pdf|prodockit update-dates)$",
             publishing,
             re.MULTILINE,
         )
     ]
     assert commands[:3] == [
-        "zensical build --clean --strict",
+        "pdk build --clean --strict",
         "prodockit pdf",
         "prodockit update-dates",
     ]
@@ -210,15 +210,17 @@ def test_pdf_consumes_the_completed_site_in_build_workflows() -> None:
         commands = []
         for line in workflow.splitlines():
             command = re.sub(r"^\s*(?:-\s+run:\s+)?", "", line)
+            if command == "pdk pdf":
+                command = "prodockit pdf"
             if command in {
-                "zensical build --clean --strict",
+                "pdk build --clean --strict",
                 "prodockit pdf",
                 "prodockit update-dates",
             }:
                 commands.append(command)
 
         expected = [
-            "zensical build --clean --strict",
+            "pdk build --clean --strict",
             "prodockit pdf",
             "prodockit update-dates",
         ]

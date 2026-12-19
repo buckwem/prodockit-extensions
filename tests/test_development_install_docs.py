@@ -50,5 +50,5 @@ def test_requirements_entry_points_delegate_to_project_metadata() -> None:
     runtime = (ROOT / "requirements.txt").read_text(encoding="utf-8").splitlines()
     testing = (ROOT / "requirements-test.txt").read_text(encoding="utf-8").splitlines()
 
-    assert "." in runtime
+    assert ".[portable]" in runtime
     assert "-e .[dev]" in testing
