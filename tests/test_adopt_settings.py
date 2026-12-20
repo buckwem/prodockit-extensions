@@ -323,8 +323,9 @@ def test_invalid_download_is_not_retried(monkeypatch):
         settings._fetch("https://example.test/template")
 
 
+@pytest.mark.parametrize("name", ["prodockit", "prodockit[portable]"])
 @pytest.mark.parametrize("operator", ["==", ">="])
-def test_online_source_uses_same_immutable_revision_and_compatible_pin(monkeypatch, operator):
+def test_online_source_uses_same_immutable_revision_and_compatible_pin(monkeypatch, name, operator):
     from prodockit import __version__
 
     urls = []
@@ -335,7 +336,7 @@ def test_online_source_uses_same_immutable_revision_and_compatible_pin(monkeypat
         if "api.github.com" in url:
             return json.dumps({"sha": sha})
         if url.endswith("requirements.txt"):
-            return f"prodockit{operator}{__version__}\n"
+            return f"{name}{operator}{__version__}\n"
         return TEMPLATE
 
     monkeypatch.setattr(settings, "_fetch", fetch)
@@ -344,7 +345,9 @@ def test_online_source_uses_same_immutable_revision_and_compatible_pin(monkeypat
     monkeypatch.setattr(
         settings,
         "_fetch",
-        lambda url: json.dumps({"sha": sha}) if "api.github.com" in url else "prodockit==999.0.0\n",
+        lambda url: (
+            json.dumps({"sha": sha}) if "api.github.com" in url else f"{name}{operator}999.0.0\n"
+        ),
     )
     with pytest.raises(settings.SettingsError, match="requires newer or unspecified"):
         settings._online_snapshot()
