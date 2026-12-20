@@ -19,6 +19,10 @@ only when it adds or changes behaviour that matters to a user, or requires an
 upgrade action. Defect-by-defect history belongs in GitHub issues and pull
 requests rather than here.
 
+## 0.100.1 (2026-12-20)
+
+- `prodockit adopt` accepts template requirements with extras, including `prodockit[portable]`.
+
 ## 0.100.0 (2026-12-17)
 
 - Boot, Adopt, Diag, PDF and template sync respect the project's Python
