@@ -1,10 +1,11 @@
 # Copyright (c) 2026 Mark Buckwell and contributors
 # SPDX-License-Identifier: MIT
 
-# docs.yml pins the publishing inputs exactly; ordinary ci.yml resolves
-# the library floors as a latest-version canary. This job compares all
-# tracked dependencies together. Use zensical-compatibility.yml to isolate
-# a Zensical change and qualify consumer configurations and full documents.
+# docs.yml pins the publishing inputs exactly. The test matrix and Pages
+# parity jobs in ci.yml use the same Markdown renderer versions. This job
+# compares all tracked dependencies together. Use zensical-compatibility.yml
+# to isolate a Zensical change and qualify consumer configurations and full
+# documents.
 # The publishing pins mean the
 # published site and PDF only change when someone decides they should. The
 # cost of pinning is going quietly stale: nothing says a newer release
