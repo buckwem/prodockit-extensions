@@ -44,42 +44,8 @@ Add `pdk-carousel` to an existing `grid cards` container and give it a meaningfu
 accessible name. Its direct list items become the carousel sequence in source
 order, regardless of how many grid rows they originally occupied.
 
-```html
-<div class="grid cards pdk-carousel pdk-carousel-tiles" markdown data-carousel-label="Featured resources">
-
--   __Explore__
-
-    Find your starting point.
-
-    [Read the overview](../authoring.md)
-
--   __Write__
-
-    Structure your document with clear headings. Give each section a meaningful
-    title so readers can find the information they need.
-
-    [Use headings](headings.md)
-
--   __Connect__
-
-    Link to sections, figures and tables.
-
-    [Add cross-references](refs.md)
-
--   __Reference__
-
-    Cite your sources consistently.
-
-    [Use a bibliography](bibliography.md)
-
--   __Publish__
-
-    Share your work online and in print.
-
-    [Generate a PDF](../pdf.md)
-
-</div>
-```
+Open **Source** for the markup and any example-specific CSS.
+**Implementation** shows the working carousel.
 
 ### Live example: five cards
 
@@ -88,44 +54,81 @@ or focus an arrow button and press the left or right arrow key. The sequence wra
 swipe horizontally over the card body; links and form controls retain their
 normal interaction. Drag farther to move through several cards in one gesture.
 
-!!! tip "View the Markdown"
-    To view the Markdown for this page, click the :material-eye: **eye icon**
-    at the top right of the page.
+=== "Implementation"
 
-<div class="grid cards pdk-carousel pdk-carousel-tiles" markdown data-carousel-label="Featured resources">
+    <div class="grid cards pdk-carousel pdk-carousel-tiles" markdown data-carousel-label="Featured resources">
 
--   __Explore__
+    -   __Explore__
 
-    Find your starting point.
+        Find your starting point.
 
-    [Read the overview](../authoring.md)
+        [Read the overview](../authoring.md)
 
--   __Write__
+    -   __Write__
 
-    Structure your document with clear headings. Give each section a meaningful
-    title so readers can find the information they need.
+        Structure your document with clear headings. Give each section a meaningful
+        title so readers can find the information they need.
 
-    [Use headings](headings.md)
+        [Use headings](headings.md)
 
--   __Connect__
+    -   __Connect__
 
-    Link to sections, figures and tables.
+        Link to sections, figures and tables.
 
-    [Add cross-references](refs.md)
+        [Add cross-references](refs.md)
 
--   __Reference__
+    -   __Reference__
 
-    Cite your sources consistently.
+        Cite your sources consistently.
 
-    [Use a bibliography](bibliography.md)
+        [Use a bibliography](bibliography.md)
 
--   __Publish__
+    -   __Publish__
 
-    Share your work online and in print.
+        Share your work online and in print.
 
-    [Generate a PDF](../pdf.md)
+        [Generate a PDF](../pdf.md)
 
-</div>
+    </div>
+
+=== "Source"
+
+    ```md
+    <div class="grid cards pdk-carousel pdk-carousel-tiles" markdown data-carousel-label="Featured resources">
+
+    -   __Explore__
+
+        Find your starting point.
+
+        [Read the overview](../authoring.md)
+
+    -   __Write__
+
+        Structure your document with clear headings. Give each section a meaningful
+        title so readers can find the information they need.
+
+        [Use headings](headings.md)
+
+    -   __Connect__
+
+        Link to sections, figures and tables.
+
+        [Add cross-references](refs.md)
+
+    -   __Reference__
+
+        Cite your sources consistently.
+
+        [Use a bibliography](bibliography.md)
+
+    -   __Publish__
+
+        Share your work online and in print.
+
+        [Generate a PDF](../pdf.md)
+
+    </div>
+    ```
 
 ### Live example: countries, three cards wide
 
@@ -135,45 +138,91 @@ fewer on narrow screens. The photos are local 640 × 426 pixel JPEGs, cropped to
 a consistent landscape shape, with photographer credits below each tile. The photos fill each card edge to
 edge, with an 8-pixel gap between neighbouring cards.
 
-<div class="grid cards pdk-carousel pdk-carousel-tiles" markdown data-carousel-label="Explore countries" data-carousel-visible="3" data-carousel-min-width="160" data-carousel-gap="8" data-carousel-image-fill="true" data-carousel-position="false">
+=== "Implementation"
 
--   [![The clock face and Gothic tower of Big Ben in London](../assets/carousel/united-kingdom.jpg){ .pdk-carousel-image width="640" height="426" loading="lazy" }](https://en.wikipedia.org/wiki/United_Kingdom)
+    <div class="grid cards pdk-carousel pdk-carousel-tiles" markdown data-carousel-label="Explore countries" data-carousel-visible="3" data-carousel-min-width="160" data-carousel-gap="8" data-carousel-image-fill="true" data-carousel-position="false">
 
-    [__United Kingdom__](https://en.wikipedia.org/wiki/United_Kingdom)
+    -   [![The clock face and Gothic tower of Big Ben in London](../assets/carousel/united-kingdom.jpg){ .pdk-carousel-image width="640" height="426" loading="lazy" }](https://en.wikipedia.org/wiki/United_Kingdom)
 
-    <small>Photo: [enrico bet](https://unsplash.com/photos/big-ben-london-MdJq0zFUwrw) / Unsplash</small>
+        [__United Kingdom__](https://en.wikipedia.org/wiki/United_Kingdom)
 
--   [![The Eiffel Tower above the River Seine in Paris](../assets/carousel/france.jpg){ .pdk-carousel-image width="640" height="426" loading="lazy" }](https://en.wikipedia.org/wiki/France)
+        <small>Photo: [enrico bet](https://unsplash.com/photos/big-ben-london-MdJq0zFUwrw) / Unsplash</small>
 
-    [__France__](https://en.wikipedia.org/wiki/France)
+    -   [![The Eiffel Tower above the River Seine in Paris](../assets/carousel/france.jpg){ .pdk-carousel-image width="640" height="426" loading="lazy" }](https://en.wikipedia.org/wiki/France)
 
-    <small>Photo: [Chris Karidis](https://unsplash.com/photos/eiffel-tower-paris-france-nnzkZNYWHaU) / Unsplash</small>
+        [__France__](https://en.wikipedia.org/wiki/France)
 
--   [![The Colosseum in Rome](../assets/carousel/italy.jpg){ .pdk-carousel-image width="640" height="426" loading="lazy" }](https://en.wikipedia.org/wiki/Italy)
+        <small>Photo: [Chris Karidis](https://unsplash.com/photos/eiffel-tower-paris-france-nnzkZNYWHaU) / Unsplash</small>
 
-    [__Italy__](https://en.wikipedia.org/wiki/Italy)
+    -   [![The Colosseum in Rome](../assets/carousel/italy.jpg){ .pdk-carousel-image width="640" height="426" loading="lazy" }](https://en.wikipedia.org/wiki/Italy)
 
-    <small>Photo: [Sarah Doffman](https://unsplash.com/photos/colosseum-rome-TC73XlNiDeM) / Unsplash</small>
+        [__Italy__](https://en.wikipedia.org/wiki/Italy)
 
--   [![Snow-capped Mount Fuji above a lake and town](../assets/carousel/japan.jpg){ .pdk-carousel-image width="640" height="426" loading="lazy" }](https://en.wikipedia.org/wiki/Japan)
+        <small>Photo: [Sarah Doffman](https://unsplash.com/photos/colosseum-rome-TC73XlNiDeM) / Unsplash</small>
 
-    [__Japan__](https://en.wikipedia.org/wiki/Japan)
+    -   [![Snow-capped Mount Fuji above a lake and town](../assets/carousel/japan.jpg){ .pdk-carousel-image width="640" height="426" loading="lazy" }](https://en.wikipedia.org/wiki/Japan)
 
-    <small>Photo: [Bryan Heng](https://unsplash.com/photos/mount-fuji-above-lake-in-japan-J8HzbBdqdV0) / Unsplash</small>
+        [__Japan__](https://en.wikipedia.org/wiki/Japan)
 
--   [![The Brandenburg Gate in Berlin](../assets/carousel/germany.jpg){ .pdk-carousel-image width="640" height="426" loading="lazy" }](https://en.wikipedia.org/wiki/Germany)
+        <small>Photo: [Bryan Heng](https://unsplash.com/photos/mount-fuji-above-lake-in-japan-J8HzbBdqdV0) / Unsplash</small>
 
-    [__Germany__](https://en.wikipedia.org/wiki/Germany)
+    -   [![The Brandenburg Gate in Berlin](../assets/carousel/germany.jpg){ .pdk-carousel-image width="640" height="426" loading="lazy" }](https://en.wikipedia.org/wiki/Germany)
 
-    <small>Photo: [Claudio Schwarz](https://unsplash.com/photos/brandenburg-gate-berlin-cQ41AMy31Zw) / Unsplash</small>
+        [__Germany__](https://en.wikipedia.org/wiki/Germany)
 
--   [![The sails of the Sydney Opera House at sunset](../assets/carousel/australia.jpg){ .pdk-carousel-image width="640" height="426" loading="lazy" }](https://en.wikipedia.org/wiki/Australia)
+        <small>Photo: [Claudio Schwarz](https://unsplash.com/photos/brandenburg-gate-berlin-cQ41AMy31Zw) / Unsplash</small>
 
-    [__Australia__](https://en.wikipedia.org/wiki/Australia)
+    -   [![The sails of the Sydney Opera House at sunset](../assets/carousel/australia.jpg){ .pdk-carousel-image width="640" height="426" loading="lazy" }](https://en.wikipedia.org/wiki/Australia)
 
-    <small>Photo: [Johnny Bhalla](https://unsplash.com/photos/sydney-opera-house-DLbCETd599Y) / Unsplash</small>
+        [__Australia__](https://en.wikipedia.org/wiki/Australia)
 
-</div>
+        <small>Photo: [Johnny Bhalla](https://unsplash.com/photos/sydney-opera-house-DLbCETd599Y) / Unsplash</small>
+
+    </div>
+
+=== "Source"
+
+    ```md
+    <div class="grid cards pdk-carousel pdk-carousel-tiles" markdown data-carousel-label="Explore countries" data-carousel-visible="3" data-carousel-min-width="160" data-carousel-gap="8" data-carousel-image-fill="true" data-carousel-position="false">
+
+    -   [![The clock face and Gothic tower of Big Ben in London](../assets/carousel/united-kingdom.jpg){ .pdk-carousel-image width="640" height="426" loading="lazy" }](https://en.wikipedia.org/wiki/United_Kingdom)
+
+        [__United Kingdom__](https://en.wikipedia.org/wiki/United_Kingdom)
+
+        <small>Photo: [enrico bet](https://unsplash.com/photos/big-ben-london-MdJq0zFUwrw) / Unsplash</small>
+
+    -   [![The Eiffel Tower above the River Seine in Paris](../assets/carousel/france.jpg){ .pdk-carousel-image width="640" height="426" loading="lazy" }](https://en.wikipedia.org/wiki/France)
+
+        [__France__](https://en.wikipedia.org/wiki/France)
+
+        <small>Photo: [Chris Karidis](https://unsplash.com/photos/eiffel-tower-paris-france-nnzkZNYWHaU) / Unsplash</small>
+
+    -   [![The Colosseum in Rome](../assets/carousel/italy.jpg){ .pdk-carousel-image width="640" height="426" loading="lazy" }](https://en.wikipedia.org/wiki/Italy)
+
+        [__Italy__](https://en.wikipedia.org/wiki/Italy)
+
+        <small>Photo: [Sarah Doffman](https://unsplash.com/photos/colosseum-rome-TC73XlNiDeM) / Unsplash</small>
+
+    -   [![Snow-capped Mount Fuji above a lake and town](../assets/carousel/japan.jpg){ .pdk-carousel-image width="640" height="426" loading="lazy" }](https://en.wikipedia.org/wiki/Japan)
+
+        [__Japan__](https://en.wikipedia.org/wiki/Japan)
+
+        <small>Photo: [Bryan Heng](https://unsplash.com/photos/mount-fuji-above-lake-in-japan-J8HzbBdqdV0) / Unsplash</small>
+
+    -   [![The Brandenburg Gate in Berlin](../assets/carousel/germany.jpg){ .pdk-carousel-image width="640" height="426" loading="lazy" }](https://en.wikipedia.org/wiki/Germany)
+
+        [__Germany__](https://en.wikipedia.org/wiki/Germany)
+
+        <small>Photo: [Claudio Schwarz](https://unsplash.com/photos/brandenburg-gate-berlin-cQ41AMy31Zw) / Unsplash</small>
+
+    -   [![The sails of the Sydney Opera House at sunset](../assets/carousel/australia.jpg){ .pdk-carousel-image width="640" height="426" loading="lazy" }](https://en.wikipedia.org/wiki/Australia)
+
+        [__Australia__](https://en.wikipedia.org/wiki/Australia)
+
+        <small>Photo: [Johnny Bhalla](https://unsplash.com/photos/sydney-opera-house-DLbCETd599Y) / Unsplash</small>
+
+    </div>
+    ```
 
 Use `data-carousel-visible="3" data-carousel-min-width="160"` for this compact
 three-card layout. Add `data-carousel-image-fill="true" data-carousel-gap="8"`
@@ -188,64 +237,73 @@ Select a country name to open its Wikipedia article, or drag the photo to move
 through the carousel. Each card uses the same photograph as the example above,
 with the link centred over it on a dark background for contrast.
 
-<div class="grid cards pdk-carousel pdk-carousel-tiles country-photo-carousel" markdown data-carousel-label="Countries with background photos" data-carousel-visible="3" data-carousel-min-width="160" data-carousel-gap="8" data-carousel-position="false">
+=== "Implementation"
 
-<ul>
-<li><a class="united-kingdom" href="https://en.wikipedia.org/wiki/United_Kingdom">United Kingdom</a></li>
-<li><a class="france" href="https://en.wikipedia.org/wiki/France">France</a></li>
-<li><a class="italy" href="https://en.wikipedia.org/wiki/Italy">Italy</a></li>
-<li><a class="japan" href="https://en.wikipedia.org/wiki/Japan">Japan</a></li>
-<li><a class="germany" href="https://en.wikipedia.org/wiki/Germany">Germany</a></li>
-<li><a class="australia" href="https://en.wikipedia.org/wiki/Australia">Australia</a></li>
-</ul>
+    <div class="grid cards pdk-carousel pdk-carousel-tiles country-photo-carousel" data-carousel-label="Countries with background photos" data-carousel-visible="3" data-carousel-min-width="160" data-carousel-gap="8" data-carousel-position="false">
+    <ul>
+    <li><a class="united-kingdom" href="https://en.wikipedia.org/wiki/United_Kingdom">United Kingdom</a></li>
+    <li><a class="france" href="https://en.wikipedia.org/wiki/France">France</a></li>
+    <li><a class="italy" href="https://en.wikipedia.org/wiki/Italy">Italy</a></li>
+    <li><a class="japan" href="https://en.wikipedia.org/wiki/Japan">Japan</a></li>
+    <li><a class="germany" href="https://en.wikipedia.org/wiki/Germany">Germany</a></li>
+    <li><a class="australia" href="https://en.wikipedia.org/wiki/Australia">Australia</a></li>
+    </ul>
+    </div>
 
-</div>
+=== "Source"
 
-#### Style the background and link
+    ```html
+    <div class="grid cards pdk-carousel pdk-carousel-tiles country-photo-carousel" data-carousel-label="Countries with background photos" data-carousel-visible="3" data-carousel-min-width="160" data-carousel-gap="8" data-carousel-position="false">
+    <ul>
+    <li><a class="united-kingdom" href="https://en.wikipedia.org/wiki/United_Kingdom">United Kingdom</a></li>
+    <li><a class="france" href="https://en.wikipedia.org/wiki/France">France</a></li>
+    <li><a class="italy" href="https://en.wikipedia.org/wiki/Italy">Italy</a></li>
+    <li><a class="japan" href="https://en.wikipedia.org/wiki/Japan">Japan</a></li>
+    <li><a class="germany" href="https://en.wikipedia.org/wiki/Germany">Germany</a></li>
+    <li><a class="australia" href="https://en.wikipedia.org/wiki/Australia">Australia</a></li>
+    </ul>
+    </div>
+    ```
 
-Add `country-photo-carousel` to the carousel `<div>` and give each link a class
-for its country. For example, put this item inside the carousel's `<ul>`.
+    Add the CSS to `docs/stylesheets/extra.css`. Each `:has()` rule pairs a
+    link class with a photo. The image URLs are relative to the stylesheet.
+    `cover` fills the tile and crops the photo as needed. Adjust `min-height`
+    to change the tile height. The dark label keeps the white link readable
+    over both bright and dark parts of the photo.
 
-```html
-<li><a class="france" href="https://en.wikipedia.org/wiki/France">France</a></li>
-```
+    ```css
+    .grid.cards.pdk-carousel.country-photo-carousel > ul > li {
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      min-height: 8rem;
+      padding: 0.75rem;
+      background: #222 var(--country-photo, none) center / cover no-repeat;
+      print-color-adjust: exact;
+    }
 
-Add these rules to `docs/stylesheets/extra.css`, then repeat the `:has()` rule
-for each country and photo. The image URL is relative to the stylesheet.
-`cover` fills the tile and crops the photo as needed. Adjust `min-height` to
-change the tile height. The dark label keeps the white link readable over
-both bright and dark parts of the photo.
+    .country-photo-carousel li:has(> a.united-kingdom) { --country-photo: url("../assets/carousel/united-kingdom.jpg"); }
+    .country-photo-carousel li:has(> a.france) { --country-photo: url("../assets/carousel/france.jpg"); }
+    .country-photo-carousel li:has(> a.italy) { --country-photo: url("../assets/carousel/italy.jpg"); }
+    .country-photo-carousel li:has(> a.japan) { --country-photo: url("../assets/carousel/japan.jpg"); }
+    .country-photo-carousel li:has(> a.germany) { --country-photo: url("../assets/carousel/germany.jpg"); }
+    .country-photo-carousel li:has(> a.australia) { --country-photo: url("../assets/carousel/australia.jpg"); }
 
-```css
-.grid.cards.pdk-carousel.country-photo-carousel > ul > li {
-  display: flex;
-  align-items: center;
-  justify-content: center;
-  min-height: 8rem;
-  padding: 0.75rem;
-  background: #222 var(--country-photo, none) center / cover no-repeat;
-  print-color-adjust: exact;
-}
+    .grid.cards.country-photo-carousel > ul > li > a {
+      padding: 0.25em 0.65em;
+      border-radius: 0.2rem;
+      background-color: #222;
+      color: #fff;
+      font-weight: 700;
+      text-align: center;
+      text-decoration: underline;
+    }
 
-.country-photo-carousel li:has(> a.france) {
-  --country-photo: url("../assets/carousel/france.jpg");
-}
-
-.grid.cards.country-photo-carousel > ul > li > a {
-  padding: 0.25em 0.65em;
-  border-radius: 0.2rem;
-  background-color: #222;
-  color: #fff;
-  font-weight: 700;
-  text-align: center;
-  text-decoration: underline;
-}
-
-.country-photo-carousel > ul > li > a:focus-visible {
-  outline: 2px solid #fff;
-  outline-offset: -4px;
-}
-```
+    .country-photo-carousel > ul > li > a:focus-visible {
+      outline: 2px solid #fff;
+      outline-offset: -4px;
+    }
+    ```
 
 ### Live example: automatic rotation
 
@@ -259,19 +317,61 @@ Reduced-motion preferences disable automatic rotation and transitions.
 The cards progress from white to dark grey; the four darkest cards use white
 text to maintain readable contrast.
 
-<div class="grid cards pdk-carousel pdk-carousel-tiles weekly-contrast" markdown data-carousel-label="Weekly ideas" data-carousel-visible="2" data-carousel-peek="true" data-carousel-position="false" data-carousel-pause="false" data-carousel-autoplay="true" data-carousel-interval="4000">
+=== "Implementation"
 
-<ul>
-<li style="--weekly-card-bg: #ffffff; --weekly-card-text: #000000;"><p><strong>Monday</strong></p><p>Choose a topic.</p></li>
-<li style="--weekly-card-bg: #dddddd; --weekly-card-text: #000000;"><p><strong>Tuesday</strong></p><p>Gather evidence.</p></li>
-<li style="--weekly-card-bg: #bbbbbb; --weekly-card-text: #000000;"><p><strong>Wednesday</strong></p><p>Make an outline.</p></li>
-<li style="--weekly-card-bg: #747474; --weekly-card-text: #ffffff;"><p><strong>Thursday</strong></p><p>Write a first draft.</p></li>
-<li style="--weekly-card-bg: #626262; --weekly-card-text: #ffffff;"><p><strong>Friday</strong></p><p>Review the argument.</p></li>
-<li style="--weekly-card-bg: #4a4a4a; --weekly-card-text: #ffffff;"><p><strong>Saturday</strong></p><p>Check the references.</p></li>
-<li style="--weekly-card-bg: #333333; --weekly-card-text: #ffffff;"><p><strong>Sunday</strong></p><p>Publish and share.</p></li>
-</ul>
+    <div class="grid cards pdk-carousel pdk-carousel-tiles weekly-contrast" data-carousel-label="Weekly ideas" data-carousel-visible="2" data-carousel-peek="true" data-carousel-position="false" data-carousel-pause="false" data-carousel-autoplay="true" data-carousel-interval="4000">
+    <ul>
+    <li style="--weekly-card-bg: #ffffff; --weekly-card-text: #000000;"><p><strong>Monday</strong></p><p>Choose a topic.</p></li>
+    <li style="--weekly-card-bg: #dddddd; --weekly-card-text: #000000;"><p><strong>Tuesday</strong></p><p>Gather evidence.</p></li>
+    <li style="--weekly-card-bg: #bbbbbb; --weekly-card-text: #000000;"><p><strong>Wednesday</strong></p><p>Make an outline.</p></li>
+    <li style="--weekly-card-bg: #747474; --weekly-card-text: #ffffff;"><p><strong>Thursday</strong></p><p>Write a first draft.</p></li>
+    <li style="--weekly-card-bg: #626262; --weekly-card-text: #ffffff;"><p><strong>Friday</strong></p><p>Review the argument.</p></li>
+    <li style="--weekly-card-bg: #4a4a4a; --weekly-card-text: #ffffff;"><p><strong>Saturday</strong></p><p>Check the references.</p></li>
+    <li style="--weekly-card-bg: #333333; --weekly-card-text: #ffffff;"><p><strong>Sunday</strong></p><p>Publish and share.</p></li>
+    </ul>
+    </div>
 
-</div>
+=== "Source"
+
+    ```html
+    <div class="grid cards pdk-carousel pdk-carousel-tiles weekly-contrast" data-carousel-label="Weekly ideas" data-carousel-visible="2" data-carousel-peek="true" data-carousel-position="false" data-carousel-pause="false" data-carousel-autoplay="true" data-carousel-interval="4000">
+    <ul>
+    <li style="--weekly-card-bg: #ffffff; --weekly-card-text: #000000;"><p><strong>Monday</strong></p><p>Choose a topic.</p></li>
+    <li style="--weekly-card-bg: #dddddd; --weekly-card-text: #000000;"><p><strong>Tuesday</strong></p><p>Gather evidence.</p></li>
+    <li style="--weekly-card-bg: #bbbbbb; --weekly-card-text: #000000;"><p><strong>Wednesday</strong></p><p>Make an outline.</p></li>
+    <li style="--weekly-card-bg: #747474; --weekly-card-text: #ffffff;"><p><strong>Thursday</strong></p><p>Write a first draft.</p></li>
+    <li style="--weekly-card-bg: #626262; --weekly-card-text: #ffffff;"><p><strong>Friday</strong></p><p>Review the argument.</p></li>
+    <li style="--weekly-card-bg: #4a4a4a; --weekly-card-text: #ffffff;"><p><strong>Saturday</strong></p><p>Check the references.</p></li>
+    <li style="--weekly-card-bg: #333333; --weekly-card-text: #ffffff;"><p><strong>Sunday</strong></p><p>Publish and share.</p></li>
+    </ul>
+    </div>
+    ```
+
+    Add the CSS to `docs/stylesheets/extra.css` to apply the card colours.
+    The print rules also set the colours by card position for PDF output.
+
+    ```css
+    .grid.cards.weekly-contrast > ul > li {
+      background-color: var(--weekly-card-bg) !important;
+      color: var(--weekly-card-text) !important;
+    }
+    .grid.cards.weekly-contrast > ul > li p,
+    .grid.cards.weekly-contrast > ul > li strong {
+      color: var(--weekly-card-text) !important;
+    }
+
+    /* Pandoc does not preserve custom properties on list items. Supply the
+       original weekly tones by source order for the static PDF list. */
+    @media print {
+      .weekly-contrast > ul > li:nth-child(1) { --weekly-card-bg: #ffffff; --weekly-card-text: #000000; }
+      .weekly-contrast > ul > li:nth-child(2) { --weekly-card-bg: #dddddd; --weekly-card-text: #000000; }
+      .weekly-contrast > ul > li:nth-child(3) { --weekly-card-bg: #bbbbbb; --weekly-card-text: #000000; }
+      .weekly-contrast > ul > li:nth-child(4) { --weekly-card-bg: #747474; --weekly-card-text: #ffffff; }
+      .weekly-contrast > ul > li:nth-child(5) { --weekly-card-bg: #626262; --weekly-card-text: #ffffff; }
+      .weekly-contrast > ul > li:nth-child(6) { --weekly-card-bg: #4a4a4a; --weekly-card-text: #ffffff; }
+      .weekly-contrast > ul > li:nth-child(7) { --weekly-card-bg: #333333; --weekly-card-text: #ffffff; }
+    }
+    ```
 
 Keyboard arrows apply only to the carousel region and its controls, so links,
 text inputs and other card content keep their normal keyboard behaviour.
@@ -289,81 +389,225 @@ to `18/18`. Use the arrows or drag to move through the sequence; navigation
 stops at the first and last window. Six equal-height cards appear on wide
 screens, with an 8-pixel gap and fewer cards on narrow screens.
 
-<div class="grid cards pdk-carousel pdk-carousel-tiles eiffel-construction" markdown data-carousel-label="Eiffel Tower construction" data-carousel-badges="true" data-carousel-badge-corner="top-right" data-carousel-loop="false" style="--pdk-carousel-badge-color: #fff; --pdk-carousel-badge-bg: rgba(0, 0, 0, 0.75);" data-carousel-visible="6" data-carousel-min-width="80" data-carousel-gap="8" data-carousel-image-fill="true" data-carousel-position="false">
+=== "Implementation"
 
--   <span class="eiffel-construction-stage"><img src="../assets/carousel/eiffel-construction.jpg" alt="Eiffel Tower under construction, 10 August 1887, stage 1 of 18" style="left: -0%; top: -0%;" loading="lazy"></span>
+    <div class="grid cards pdk-carousel pdk-carousel-tiles eiffel-construction" markdown data-carousel-label="Eiffel Tower construction" data-carousel-badges="true" data-carousel-badge-corner="top-right" data-carousel-loop="false" style="--pdk-carousel-badge-color: #fff; --pdk-carousel-badge-bg: rgba(0, 0, 0, 0.75);" data-carousel-visible="6" data-carousel-min-width="80" data-carousel-gap="8" data-carousel-image-fill="true" data-carousel-position="false">
 
-    __10 August 1887__
+    -   <span class="eiffel-construction-stage"><img src="../assets/carousel/eiffel-construction.jpg" alt="Eiffel Tower under construction, 10 August 1887, stage 1 of 18" style="left: -0%; top: -0%;" loading="lazy"></span>
 
--   <span class="eiffel-construction-stage"><img src="../assets/carousel/eiffel-construction.jpg" alt="Eiffel Tower under construction, 9 September 1887, stage 2 of 18" style="left: -100%; top: -0%;" loading="lazy"></span>
+        __10 August 1887__
 
-    __9 September 1887__
+    -   <span class="eiffel-construction-stage"><img src="../assets/carousel/eiffel-construction.jpg" alt="Eiffel Tower under construction, 9 September 1887, stage 2 of 18" style="left: -100%; top: -0%;" loading="lazy"></span>
 
--   <span class="eiffel-construction-stage"><img src="../assets/carousel/eiffel-construction.jpg" alt="Eiffel Tower under construction, 8 October 1887, stage 3 of 18" style="left: -200%; top: -0%;" loading="lazy"></span>
+        __9 September 1887__
 
-    __8 October 1887__
+    -   <span class="eiffel-construction-stage"><img src="../assets/carousel/eiffel-construction.jpg" alt="Eiffel Tower under construction, 8 October 1887, stage 3 of 18" style="left: -200%; top: -0%;" loading="lazy"></span>
 
--   <span class="eiffel-construction-stage"><img src="../assets/carousel/eiffel-construction.jpg" alt="Eiffel Tower under construction, 10 November 1887, stage 4 of 18" style="left: -300%; top: -0%;" loading="lazy"></span>
+        __8 October 1887__
 
-    __10 November 1887__
+    -   <span class="eiffel-construction-stage"><img src="../assets/carousel/eiffel-construction.jpg" alt="Eiffel Tower under construction, 10 November 1887, stage 4 of 18" style="left: -300%; top: -0%;" loading="lazy"></span>
 
--   <span class="eiffel-construction-stage"><img src="../assets/carousel/eiffel-construction.jpg" alt="Eiffel Tower under construction, 14 December 1887, stage 5 of 18" style="left: -400%; top: -0%;" loading="lazy"></span>
+        __10 November 1887__
 
-    __14 December 1887__
+    -   <span class="eiffel-construction-stage"><img src="../assets/carousel/eiffel-construction.jpg" alt="Eiffel Tower under construction, 14 December 1887, stage 5 of 18" style="left: -400%; top: -0%;" loading="lazy"></span>
 
--   <span class="eiffel-construction-stage"><img src="../assets/carousel/eiffel-construction.jpg" alt="Eiffel Tower under construction, 15 March 1888, stage 6 of 18" style="left: -500%; top: -0%;" loading="lazy"></span>
+        __14 December 1887__
 
-    __15 March 1888__
+    -   <span class="eiffel-construction-stage"><img src="../assets/carousel/eiffel-construction.jpg" alt="Eiffel Tower under construction, 15 March 1888, stage 6 of 18" style="left: -500%; top: -0%;" loading="lazy"></span>
 
--   <span class="eiffel-construction-stage"><img src="../assets/carousel/eiffel-construction.jpg" alt="Eiffel Tower under construction, 10 April 1888, stage 7 of 18" style="left: -600%; top: -0%;" loading="lazy"></span>
+        __15 March 1888__
 
-    __10 April 1888__
+    -   <span class="eiffel-construction-stage"><img src="../assets/carousel/eiffel-construction.jpg" alt="Eiffel Tower under construction, 10 April 1888, stage 7 of 18" style="left: -600%; top: -0%;" loading="lazy"></span>
 
--   <span class="eiffel-construction-stage"><img src="../assets/carousel/eiffel-construction.jpg" alt="Eiffel Tower under construction, 10 May 1888, stage 8 of 18" style="left: -700%; top: -0%;" loading="lazy"></span>
+        __10 April 1888__
 
-    __10 May 1888__
+    -   <span class="eiffel-construction-stage"><img src="../assets/carousel/eiffel-construction.jpg" alt="Eiffel Tower under construction, 10 May 1888, stage 8 of 18" style="left: -700%; top: -0%;" loading="lazy"></span>
 
--   <span class="eiffel-construction-stage"><img src="../assets/carousel/eiffel-construction.jpg" alt="Eiffel Tower under construction, June 1888, stage 9 of 18" style="left: -800%; top: -0%;" loading="lazy"></span>
+        __10 May 1888__
 
-    __June 1888__
+    -   <span class="eiffel-construction-stage"><img src="../assets/carousel/eiffel-construction.jpg" alt="Eiffel Tower under construction, June 1888, stage 9 of 18" style="left: -800%; top: -0%;" loading="lazy"></span>
 
--   <span class="eiffel-construction-stage"><img src="../assets/carousel/eiffel-construction.jpg" alt="Eiffel Tower under construction, July 1888, stage 10 of 18" style="left: -0%; top: -100%;" loading="lazy"></span>
+        __June 1888__
 
-    __July 1888__
+    -   <span class="eiffel-construction-stage"><img src="../assets/carousel/eiffel-construction.jpg" alt="Eiffel Tower under construction, July 1888, stage 10 of 18" style="left: -0%; top: -100%;" loading="lazy"></span>
 
--   <span class="eiffel-construction-stage"><img src="../assets/carousel/eiffel-construction.jpg" alt="Eiffel Tower under construction, 14 August 1888, stage 11 of 18" style="left: -100%; top: -100%;" loading="lazy"></span>
+        __July 1888__
 
-    __14 August 1888__
+    -   <span class="eiffel-construction-stage"><img src="../assets/carousel/eiffel-construction.jpg" alt="Eiffel Tower under construction, 14 August 1888, stage 11 of 18" style="left: -100%; top: -100%;" loading="lazy"></span>
 
--   <span class="eiffel-construction-stage"><img src="../assets/carousel/eiffel-construction.jpg" alt="Eiffel Tower under construction, 14 September 1888, stage 12 of 18" style="left: -200%; top: -100%;" loading="lazy"></span>
+        __14 August 1888__
 
-    __14 September 1888__
+    -   <span class="eiffel-construction-stage"><img src="../assets/carousel/eiffel-construction.jpg" alt="Eiffel Tower under construction, 14 September 1888, stage 12 of 18" style="left: -200%; top: -100%;" loading="lazy"></span>
 
--   <span class="eiffel-construction-stage"><img src="../assets/carousel/eiffel-construction.jpg" alt="Eiffel Tower under construction, 14 October 1888, stage 13 of 18" style="left: -300%; top: -100%;" loading="lazy"></span>
+        __14 September 1888__
 
-    __14 October 1888__
+    -   <span class="eiffel-construction-stage"><img src="../assets/carousel/eiffel-construction.jpg" alt="Eiffel Tower under construction, 14 October 1888, stage 13 of 18" style="left: -300%; top: -100%;" loading="lazy"></span>
 
--   <span class="eiffel-construction-stage"><img src="../assets/carousel/eiffel-construction.jpg" alt="Eiffel Tower under construction, 14 November 1888, stage 14 of 18" style="left: -400%; top: -100%;" loading="lazy"></span>
+        __14 October 1888__
 
-    __14 November 1888__
+    -   <span class="eiffel-construction-stage"><img src="../assets/carousel/eiffel-construction.jpg" alt="Eiffel Tower under construction, 14 November 1888, stage 14 of 18" style="left: -400%; top: -100%;" loading="lazy"></span>
 
--   <span class="eiffel-construction-stage"><img src="../assets/carousel/eiffel-construction.jpg" alt="Eiffel Tower under construction, 26 December 1888, stage 15 of 18" style="left: -500%; top: -100%;" loading="lazy"></span>
+        __14 November 1888__
 
-    __26 December 1888__
+    -   <span class="eiffel-construction-stage"><img src="../assets/carousel/eiffel-construction.jpg" alt="Eiffel Tower under construction, 26 December 1888, stage 15 of 18" style="left: -500%; top: -100%;" loading="lazy"></span>
 
--   <span class="eiffel-construction-stage"><img src="../assets/carousel/eiffel-construction.jpg" alt="Eiffel Tower under construction, 20 January 1889, stage 16 of 18" style="left: -600%; top: -100%;" loading="lazy"></span>
+        __26 December 1888__
 
-    __20 January 1889__
+    -   <span class="eiffel-construction-stage"><img src="../assets/carousel/eiffel-construction.jpg" alt="Eiffel Tower under construction, 20 January 1889, stage 16 of 18" style="left: -600%; top: -100%;" loading="lazy"></span>
 
--   <span class="eiffel-construction-stage"><img src="../assets/carousel/eiffel-construction.jpg" alt="Eiffel Tower under construction, 12 February 1889, stage 17 of 18" style="left: -700%; top: -100%;" loading="lazy"></span>
+        __20 January 1889__
 
-    __12 February 1889__
+    -   <span class="eiffel-construction-stage"><img src="../assets/carousel/eiffel-construction.jpg" alt="Eiffel Tower under construction, 12 February 1889, stage 17 of 18" style="left: -700%; top: -100%;" loading="lazy"></span>
 
--   <span class="eiffel-construction-stage"><img src="../assets/carousel/eiffel-construction.jpg" alt="Eiffel Tower under construction, 12 March 1889, stage 18 of 18" style="left: -800%; top: -100%;" loading="lazy"></span>
+        __12 February 1889__
 
-    __12 March 1889__
+    -   <span class="eiffel-construction-stage"><img src="../assets/carousel/eiffel-construction.jpg" alt="Eiffel Tower under construction, 12 March 1889, stage 18 of 18" style="left: -800%; top: -100%;" loading="lazy"></span>
 
-</div>
+        __12 March 1889__
+
+    </div>
+
+=== "Source"
+
+    ```md
+    <div class="grid cards pdk-carousel pdk-carousel-tiles eiffel-construction" markdown data-carousel-label="Eiffel Tower construction" data-carousel-badges="true" data-carousel-badge-corner="top-right" data-carousel-loop="false" style="--pdk-carousel-badge-color: #fff; --pdk-carousel-badge-bg: rgba(0, 0, 0, 0.75);" data-carousel-visible="6" data-carousel-min-width="80" data-carousel-gap="8" data-carousel-image-fill="true" data-carousel-position="false">
+
+    -   <span class="eiffel-construction-stage"><img src="../assets/carousel/eiffel-construction.jpg" alt="Eiffel Tower under construction, 10 August 1887, stage 1 of 18" style="left: -0%; top: -0%;" loading="lazy"></span>
+
+        __10 August 1887__
+
+    -   <span class="eiffel-construction-stage"><img src="../assets/carousel/eiffel-construction.jpg" alt="Eiffel Tower under construction, 9 September 1887, stage 2 of 18" style="left: -100%; top: -0%;" loading="lazy"></span>
+
+        __9 September 1887__
+
+    -   <span class="eiffel-construction-stage"><img src="../assets/carousel/eiffel-construction.jpg" alt="Eiffel Tower under construction, 8 October 1887, stage 3 of 18" style="left: -200%; top: -0%;" loading="lazy"></span>
+
+        __8 October 1887__
+
+    -   <span class="eiffel-construction-stage"><img src="../assets/carousel/eiffel-construction.jpg" alt="Eiffel Tower under construction, 10 November 1887, stage 4 of 18" style="left: -300%; top: -0%;" loading="lazy"></span>
+
+        __10 November 1887__
+
+    -   <span class="eiffel-construction-stage"><img src="../assets/carousel/eiffel-construction.jpg" alt="Eiffel Tower under construction, 14 December 1887, stage 5 of 18" style="left: -400%; top: -0%;" loading="lazy"></span>
+
+        __14 December 1887__
+
+    -   <span class="eiffel-construction-stage"><img src="../assets/carousel/eiffel-construction.jpg" alt="Eiffel Tower under construction, 15 March 1888, stage 6 of 18" style="left: -500%; top: -0%;" loading="lazy"></span>
+
+        __15 March 1888__
+
+    -   <span class="eiffel-construction-stage"><img src="../assets/carousel/eiffel-construction.jpg" alt="Eiffel Tower under construction, 10 April 1888, stage 7 of 18" style="left: -600%; top: -0%;" loading="lazy"></span>
+
+        __10 April 1888__
+
+    -   <span class="eiffel-construction-stage"><img src="../assets/carousel/eiffel-construction.jpg" alt="Eiffel Tower under construction, 10 May 1888, stage 8 of 18" style="left: -700%; top: -0%;" loading="lazy"></span>
+
+        __10 May 1888__
+
+    -   <span class="eiffel-construction-stage"><img src="../assets/carousel/eiffel-construction.jpg" alt="Eiffel Tower under construction, June 1888, stage 9 of 18" style="left: -800%; top: -0%;" loading="lazy"></span>
+
+        __June 1888__
+
+    -   <span class="eiffel-construction-stage"><img src="../assets/carousel/eiffel-construction.jpg" alt="Eiffel Tower under construction, July 1888, stage 10 of 18" style="left: -0%; top: -100%;" loading="lazy"></span>
+
+        __July 1888__
+
+    -   <span class="eiffel-construction-stage"><img src="../assets/carousel/eiffel-construction.jpg" alt="Eiffel Tower under construction, 14 August 1888, stage 11 of 18" style="left: -100%; top: -100%;" loading="lazy"></span>
+
+        __14 August 1888__
+
+    -   <span class="eiffel-construction-stage"><img src="../assets/carousel/eiffel-construction.jpg" alt="Eiffel Tower under construction, 14 September 1888, stage 12 of 18" style="left: -200%; top: -100%;" loading="lazy"></span>
+
+        __14 September 1888__
+
+    -   <span class="eiffel-construction-stage"><img src="../assets/carousel/eiffel-construction.jpg" alt="Eiffel Tower under construction, 14 October 1888, stage 13 of 18" style="left: -300%; top: -100%;" loading="lazy"></span>
+
+        __14 October 1888__
+
+    -   <span class="eiffel-construction-stage"><img src="../assets/carousel/eiffel-construction.jpg" alt="Eiffel Tower under construction, 14 November 1888, stage 14 of 18" style="left: -400%; top: -100%;" loading="lazy"></span>
+
+        __14 November 1888__
+
+    -   <span class="eiffel-construction-stage"><img src="../assets/carousel/eiffel-construction.jpg" alt="Eiffel Tower under construction, 26 December 1888, stage 15 of 18" style="left: -500%; top: -100%;" loading="lazy"></span>
+
+        __26 December 1888__
+
+    -   <span class="eiffel-construction-stage"><img src="../assets/carousel/eiffel-construction.jpg" alt="Eiffel Tower under construction, 20 January 1889, stage 16 of 18" style="left: -600%; top: -100%;" loading="lazy"></span>
+
+        __20 January 1889__
+
+    -   <span class="eiffel-construction-stage"><img src="../assets/carousel/eiffel-construction.jpg" alt="Eiffel Tower under construction, 12 February 1889, stage 17 of 18" style="left: -700%; top: -100%;" loading="lazy"></span>
+
+        __12 February 1889__
+
+    -   <span class="eiffel-construction-stage"><img src="../assets/carousel/eiffel-construction.jpg" alt="Eiffel Tower under construction, 12 March 1889, stage 18 of 18" style="left: -800%; top: -100%;" loading="lazy"></span>
+
+        __12 March 1889__
+
+    </div>
+    ```
+
+    Add the CSS to `docs/stylesheets/extra.css` to crop each stage from the
+    shared image and size the badges and captions.
+
+    ```css
+    .eiffel-construction {
+      --pdk-carousel-badge-font-size: 0.575rem;
+      --pdk-carousel-badge-padding: 0.1rem 0.325rem;
+      --pdk-carousel-badge-inset: 0.15rem;
+    }
+
+    /* Show the supplied historical montage as 18 consecutive card viewports.
+       Keep the original JPEG intact; every stage shares the same cached asset. */
+    .eiffel-construction-stage {
+      position: relative;
+      display: block;
+      height: 0;
+      padding-top: 215%;
+      overflow: hidden;
+    }
+    .eiffel-construction-stage img {
+      position: absolute;
+      display: block;
+      width: 900%;
+      max-width: none;
+      height: 200%;
+    }
+    @media print {
+      .eiffel-construction-stage {
+        width: 100%;
+        height: 0;
+        padding-top: 215%;
+      }
+      .eiffel-construction-stage img {
+        max-width: none !important;
+        max-height: none !important;
+        height: auto;
+        margin: 0 !important;
+        object-fit: fill !important;
+      }
+    }
+
+    @media print {
+      .grid.cards.eiffel-construction > ul { gap: 8px !important; }
+      .grid.cards.eiffel-construction > ul > li { padding: 4px !important; }
+      .grid.cards.eiffel-construction > ul > li > p { margin: 0 0 4px !important; }
+    }
+
+    .md-typeset .grid.cards.eiffel-construction > ul > li > p:not(:first-child) {
+      padding-inline: 0.2rem;
+      font-size: 0.45rem;
+      line-height: 1.4;
+      white-space: nowrap;
+    }
+    @media print {
+      .grid.cards.eiffel-construction > ul > li > p:not(:first-child) {
+        font-size: 6.5pt !important;
+        line-height: 1.3;
+        white-space: nowrap;
+      }
+    }
+    ```
 
 Source: supplied PublicDomainArchive montage; dates follow the original
 captions. [View the complete construction sequence](../assets/carousel/eiffel-construction.jpg).
