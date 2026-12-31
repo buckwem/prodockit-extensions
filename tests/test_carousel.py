@@ -12,8 +12,22 @@ from pathlib import Path
 
 import pytest
 from _pdf_web_render_support import find_browser
+from bs4 import BeautifulSoup
 
 ROOT = Path(__file__).resolve().parents[1]
+
+
+@pytest.fixture
+def carousel_docs() -> BeautifulSoup:
+    import markdown
+
+    source = (ROOT / "docs/extensions/carousel.md").read_text(encoding="utf-8")
+    html = markdown.markdown(
+        source,
+        extensions=["md_in_html", "attr_list", "pymdownx.superfences", "pymdownx.tabbed"],
+        extension_configs={"pymdownx.tabbed": {"alternate_style": True}},
+    )
+    return BeautifulSoup(html, "html.parser")
 
 
 def test_real_browser_carousel() -> None:
@@ -82,15 +96,12 @@ def test_pdf_keeps_all_cards_and_long_card_continuation(tmp_path: Path, columns:
         assert rendered[0].search_for(f"Unique resource {columns:02}")[0].y0 > row[0].y0
 
 
-def test_country_example_uses_sized_local_photos_and_wikipedia_links() -> None:
-    import markdown
-    from bs4 import BeautifulSoup
+def test_country_example_uses_sized_local_photos_and_wikipedia_links(
+    carousel_docs: BeautifulSoup,
+) -> None:
     from PIL import Image
 
-    source = (ROOT / "docs/extensions/carousel.md").read_text(encoding="utf-8")
-    html = markdown.markdown(source, extensions=["md_in_html", "attr_list", "fenced_code"])
-    soup = BeautifulSoup(html, "html.parser")
-    carousel = soup.select_one('[data-carousel-label="Explore countries"]')
+    carousel = carousel_docs.select_one('[data-carousel-label="Explore countries"]')
     assert carousel is not None
     assert carousel["data-carousel-visible"] == "3"
     assert carousel["data-carousel-min-width"] == "160"
@@ -109,19 +120,12 @@ def test_country_example_uses_sized_local_photos_and_wikipedia_links() -> None:
         assert card.select_one('a[href^="https://unsplash.com/photos/"]') is not None
 
 
-def test_weekly_rotation_progresses_to_dark_cards_with_readable_text() -> None:
+def test_weekly_rotation_progresses_to_dark_cards_with_readable_text(
+    carousel_docs: BeautifulSoup,
+) -> None:
     import re
 
-    import markdown
-    from bs4 import BeautifulSoup
-
-    html = markdown.markdown(
-        (ROOT / "docs/extensions/carousel.md").read_text(encoding="utf-8"),
-        extensions=["md_in_html", "attr_list", "fenced_code"],
-    )
-    carousel = BeautifulSoup(html, "html.parser").select_one(
-        '[data-carousel-label="Weekly ideas"]'
-    )
+    carousel = carousel_docs.select_one('[data-carousel-label="Weekly ideas"]')
     assert carousel is not None and carousel["data-carousel-autoplay"] == "true"
     cards = carousel.select(":scope > ul > li")
     assert len(cards) == 7
@@ -143,18 +147,12 @@ def test_weekly_rotation_progresses_to_dark_cards_with_readable_text() -> None:
     assert foregrounds == ["#000000"] * 3 + ["#ffffff"] * 4
 
 
-def test_numbered_construction_example_keeps_all_eighteen_stages() -> None:
-    import markdown
-    from bs4 import BeautifulSoup
+def test_numbered_construction_example_keeps_all_eighteen_stages(
+    carousel_docs: BeautifulSoup,
+) -> None:
     from PIL import Image
 
-    html = markdown.markdown(
-        (ROOT / "docs/extensions/carousel.md").read_text(encoding="utf-8"),
-        extensions=["md_in_html", "attr_list", "fenced_code"],
-    )
-    carousel = BeautifulSoup(html, "html.parser").select_one(
-        '[data-carousel-label="Eiffel Tower construction"]'
-    )
+    carousel = carousel_docs.select_one('[data-carousel-label="Eiffel Tower construction"]')
     assert carousel is not None
     assert carousel["data-carousel-badges"] == "true"
     assert carousel["data-carousel-visible"] == "6"
@@ -220,29 +218,26 @@ def test_pdf_photo_tiles_keep_image_title_and_credit_together(tmp_path: Path) ->
     not shutil.which("pandoc") or not shutil.which("weasyprint"),
     reason="Real Pandoc and WeasyPrint are needed to verify construction stages",
 )
-def test_pdf_construction_sequence_keeps_all_dated_cards(tmp_path: Path) -> None:
-    import markdown
-    from bs4 import BeautifulSoup
+def test_pdf_construction_sequence_keeps_all_dated_cards(
+    tmp_path: Path,
+    carousel_docs: BeautifulSoup,
+) -> None:
     from pypdf import PdfReader
 
     from prodockit.pdf.build import Page, build_pdf
+    from prodockit.pdf.config import _inline_css_urls
 
-    html = markdown.markdown(
-        (ROOT / "docs/extensions/carousel.md").read_text(encoding="utf-8"),
-        extensions=["md_in_html", "attr_list", "fenced_code"],
-    )
-    carousel = BeautifulSoup(html, "html.parser").select_one(
-        '[data-carousel-label="Eiffel Tower construction"]'
-    )
+    carousel = carousel_docs.select_one('[data-carousel-label="Eiffel Tower construction"]')
     assert carousel is not None
     dates = [card.strong.get_text() for card in carousel.select(":scope > ul > li")]
     for image in carousel.select("img"):
         image["src"] = (ROOT / "docs/extensions" / str(image["src"])).resolve().as_uri()
     output = tmp_path / "construction.pdf"
+    stylesheet = ROOT / "docs/stylesheets/extra.css"
     build_pdf(
         [Page(docs_rel_path="construction.md", html=str(carousel))],
         str(output),
-        extra_css=(ROOT / "docs/stylesheets/extra.css").read_text(encoding="utf-8"),
+        extra_css=_inline_css_urls(stylesheet.read_text(encoding="utf-8"), str(stylesheet.parent)),
         include_table_of_contents=False,
     )
     reader = PdfReader(output)
