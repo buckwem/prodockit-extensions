@@ -275,9 +275,10 @@ with the link centred over it on a dark background for contrast.
     </div>
     ```
 
-    **Custom CSS in `docs/stylesheets/extra.css`**
+    **Custom CSS in `docs/stylesheets/carousel-photos.css`**
 
-    The `country-photo-carousel` rules set the background photos and their
+    Add `stylesheets/carousel-photos.css` to `extra_css` in `zensical.toml` to load
+    this stylesheet. The `country-photo-carousel` rules set the background photos and their
     crop, centre the link labels and style their keyboard focus. Each `:has()`
     rule pairs a link class with a photo. The image URLs are relative to this file.
     `cover` fills the tile and crops the photo as needed. Adjust `min-height`

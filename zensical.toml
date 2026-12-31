@@ -19,6 +19,7 @@ extra_css = [
   "stylesheets/pdk.css",
   "stylesheets/branding.css",
   "stylesheets/extra.css",
+  "stylesheets/carousel-photos.css",
 ]
 # Keep chapter numbering on both the reference website and the downloadable
 # PDF, including the PDF's numbered bookmark outline.
