@@ -44,7 +44,7 @@ Add `pdk-carousel` to an existing `grid cards` container and give it a meaningfu
 accessible name. Its direct list items become the carousel sequence in source
 order, regardless of how many grid rows they originally occupied.
 
-Open **Source** for the markup and any example-specific CSS.
+Open **Source** for the markup and the stylesheet used for each part of the example.
 **Implementation** shows the working carousel.
 
 ### Live example: five cards
@@ -92,6 +92,10 @@ normal interaction. Drag farther to move through several cards in one gesture.
     </div>
 
 === "Source"
+
+    The managed `docs/stylesheets/pdk.css` supplies the carousel layout, arrow
+    buttons and position label. It also defines the print layout used by
+    `pdk-carousel-tiles`.
 
     ```md
     <div class="grid cards pdk-carousel pdk-carousel-tiles" markdown data-carousel-label="Featured resources">
@@ -182,6 +186,10 @@ edge, with an 8-pixel gap between neighbouring cards.
 
 === "Source"
 
+    The managed `docs/stylesheets/pdk.css` supplies the carousel layout and
+    arrows. Its `pdk-carousel-image` and image-fill rules size the photos and
+    let them reach the card edges while keeping the captions inset.
+
     ```md
     <div class="grid cards pdk-carousel pdk-carousel-tiles" markdown data-carousel-label="Explore countries" data-carousel-visible="3" data-carousel-min-width="160" data-carousel-gap="8" data-carousel-image-fill="true" data-carousel-position="false">
 
@@ -252,6 +260,8 @@ with the link centred over it on a dark background for contrast.
 
 === "Source"
 
+    The managed `docs/stylesheets/pdk.css` supplies the carousel layout and arrows.
+
     ```html
     <div class="grid cards pdk-carousel pdk-carousel-tiles country-photo-carousel" data-carousel-label="Countries with background photos" data-carousel-visible="3" data-carousel-min-width="160" data-carousel-gap="8" data-carousel-position="false">
     <ul>
@@ -265,8 +275,11 @@ with the link centred over it on a dark background for contrast.
     </div>
     ```
 
-    Add the CSS to `docs/stylesheets/extra.css`. Each `:has()` rule pairs a
-    link class with a photo. The image URLs are relative to the stylesheet.
+    **Custom CSS in `docs/stylesheets/extra.css`**
+
+    The `country-photo-carousel` rules set the background photos and their
+    crop, centre the link labels and style their keyboard focus. Each `:has()`
+    rule pairs a link class with a photo. The image URLs are relative to this file.
     `cover` fills the tile and crops the photo as needed. Adjust `min-height`
     to change the tile height. The dark label keeps the white link readable
     over both bright and dark parts of the photo.
@@ -333,6 +346,9 @@ text to maintain readable contrast.
 
 === "Source"
 
+    The managed `docs/stylesheets/pdk.css` supplies the carousel layout, arrows
+    and widths for the half-card previews. The markup sets the colours for each card.
+
     ```html
     <div class="grid cards pdk-carousel pdk-carousel-tiles weekly-contrast" data-carousel-label="Weekly ideas" data-carousel-visible="2" data-carousel-peek="true" data-carousel-position="false" data-carousel-pause="false" data-carousel-autoplay="true" data-carousel-interval="4000">
     <ul>
@@ -347,7 +363,9 @@ text to maintain readable contrast.
     </div>
     ```
 
-    Add the CSS to `docs/stylesheets/extra.css` to apply the card colours.
+    **Custom CSS in `docs/stylesheets/extra.css`**
+
+    The `weekly-contrast` rules apply the background and text colours from the markup.
     The print rules also set the colours by card position for PDF output.
 
     ```css
@@ -469,6 +487,10 @@ screens, with an 8-pixel gap and fewer cards on narrow screens.
 
 === "Source"
 
+    The managed `docs/stylesheets/pdk.css` supplies the carousel layout, arrows
+    and numbered badges. The markup sets the badge colours and the image offset
+    for each stage.
+
     ```md
     <div class="grid cards pdk-carousel pdk-carousel-tiles eiffel-construction" markdown data-carousel-label="Eiffel Tower construction" data-carousel-badges="true" data-carousel-badge-corner="top-right" data-carousel-loop="false" style="--pdk-carousel-badge-color: #fff; --pdk-carousel-badge-bg: rgba(0, 0, 0, 0.75);" data-carousel-visible="6" data-carousel-min-width="80" data-carousel-gap="8" data-carousel-image-fill="true" data-carousel-position="false">
 
@@ -547,8 +569,10 @@ screens, with an 8-pixel gap and fewer cards on narrow screens.
     </div>
     ```
 
-    Add the CSS to `docs/stylesheets/extra.css` to crop each stage from the
-    shared image and size the badges and captions.
+    **Custom CSS in `docs/stylesheets/extra.css`**
+
+    The `eiffel-construction` and `eiffel-construction-stage` rules crop the
+    stages from the shared image and size the badges and captions for screen and print.
 
     ```css
     .eiffel-construction {
