@@ -182,6 +182,71 @@ their displayed dimensions consistent. The `pdk-carousel-tiles` class keeps
 these short picture cards together on a printed page. The picture and country-name links
 remain usable, while dragging a picture or the card body moves the carousel.
 
+### Live example: linked names over background photos
+
+Select a country name to open its Wikipedia article, or drag the photo to move
+through the carousel. Each card uses the same photograph as the example above,
+with the link centred over it on a dark background for contrast.
+
+<div class="grid cards pdk-carousel pdk-carousel-tiles country-photo-carousel" markdown data-carousel-label="Countries with background photos" data-carousel-visible="3" data-carousel-min-width="160" data-carousel-gap="8" data-carousel-position="false">
+
+<ul>
+<li><a class="united-kingdom" href="https://en.wikipedia.org/wiki/United_Kingdom">United Kingdom</a></li>
+<li><a class="france" href="https://en.wikipedia.org/wiki/France">France</a></li>
+<li><a class="italy" href="https://en.wikipedia.org/wiki/Italy">Italy</a></li>
+<li><a class="japan" href="https://en.wikipedia.org/wiki/Japan">Japan</a></li>
+<li><a class="germany" href="https://en.wikipedia.org/wiki/Germany">Germany</a></li>
+<li><a class="australia" href="https://en.wikipedia.org/wiki/Australia">Australia</a></li>
+</ul>
+
+</div>
+
+#### Style the background and link
+
+Add `country-photo-carousel` to the carousel `<div>` and give each link a class
+for its country. For example, put this item inside the carousel's `<ul>`.
+
+```html
+<li><a class="france" href="https://en.wikipedia.org/wiki/France">France</a></li>
+```
+
+Add these rules to `docs/stylesheets/extra.css`, then repeat the `:has()` rule
+for each country and photo. The image URL is relative to the stylesheet.
+`cover` fills the tile and crops the photo as needed. Adjust `min-height` to
+change the tile height. The dark label keeps the white link readable over
+both bright and dark parts of the photo.
+
+```css
+.grid.cards.pdk-carousel.country-photo-carousel > ul > li {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  min-height: 8rem;
+  padding: 0.75rem;
+  background: #222 var(--country-photo, none) center / cover no-repeat;
+  print-color-adjust: exact;
+}
+
+.country-photo-carousel li:has(> a.france) {
+  --country-photo: url("../assets/carousel/france.jpg");
+}
+
+.grid.cards.country-photo-carousel > ul > li > a {
+  padding: 0.25em 0.65em;
+  border-radius: 0.2rem;
+  background-color: #222;
+  color: #fff;
+  font-weight: 700;
+  text-align: center;
+  text-decoration: underline;
+}
+
+.country-photo-carousel > ul > li > a:focus-visible {
+  outline: 2px solid #fff;
+  outline-offset: -4px;
+}
+```
+
 ### Live example: automatic rotation
 
 This separate seven-card example shows half-card previews on both edges and
