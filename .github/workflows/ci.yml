@@ -170,10 +170,17 @@ jobs:
       # column - so the layout engine is an input to the assertions, not an
       # implementation detail. An unpinned bump would move the measurements
       # and read as a code regression. drift.yml watches for newer releases.
-      - if: matrix.python-version == '3.14'
-        run: pip install -e ".[dev]" "weasyprint==70.0"
-      - if: matrix.python-version != '3.14'
-        run: pip install -e ".[dev]"
+      # Use the publishing renderer for assertions about Markdown structure
+      # and heading IDs. Dependency drift checks newer renderers separately.
+      - name: Install test dependencies with the publishing renderer
+        env:
+          PYTHON_VERSION: ${{ matrix.python-version }}
+        run: |
+          renderer=("zensical==0.1.3" "Markdown==3.10.3" "pymdown-extensions==12.0.1")
+          if [[ "$PYTHON_VERSION" == '3.14' ]]; then
+            renderer+=("weasyprint==70.0")
+          fi
+          python -m pip install -e ".[dev]" "${renderer[@]}"
       # Static analysis describes one source tree, not an interpreter
       # matrix. Running it once avoids four identical checks.
       - if: matrix.python-version == '3.14'
@@ -310,10 +317,13 @@ jobs:
           COMPANION_REVISION: ${{ matrix.revision }}
         run: |
           wheel=("$PWD"/dist/*.whl)
+          # Compare ordinary and portable builds against the same qualified
+          # renderer for Extensions and both companion checkouts.
+          renderer=("zensical==0.1.3" "Markdown==3.10.3" "pymdown-extensions==12.0.1")
           if [[ -n "$COMPANION_REVISION" ]]; then
-            python -m pip install "${wheel[0]}[portable]" -r companion/requirements.txt
+            python -m pip install "${wheel[0]}[portable]" "${renderer[@]}" -r companion/requirements.txt
           else
-            python -m pip install "${wheel[0]}[portable]" "zensical==0.1.3" "Markdown==3.10.3" "pymdown-extensions==12.0.1"
+            python -m pip install "${wheel[0]}[portable]" "${renderer[@]}"
           fi
       - name: Sync companion site metadata for GitHub Pages
         if: matrix.revision != ''
