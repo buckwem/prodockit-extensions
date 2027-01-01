@@ -1232,7 +1232,12 @@ def test_phase_four_specimens_and_static_fallbacks_are_present_in_the_catalogue_
     ):
         assert marker in text
 
-    assert "{{ catalogue_phase }}" not in text
+    # The Source example prints the macro verbatim. The rendered examples
+    # must expand it, so a second literal occurrence would be a regression.
+    assert text.count("{{ catalogue_phase }}") == 1
+    assert "The configured macro still resolves here: Phase 4 macro output." in " ".join(
+        text.split()
+    )
     assert "\\citeref{" not in text
     assert "\\gls{" not in text
     assert "\\cite{" not in text
