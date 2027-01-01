@@ -39,10 +39,16 @@ shared-file manifest and adoption mechanisms; there is no carousel library or
 runtime CDN dependency. Existing template projects receive them through their
 normal package upgrade and `pdk shared-files --apply` workflow.
 
-Put any custom styles you copy from the examples in your project's
-`docs/stylesheets/extra.css`. Adopt already loads this file. If you configure
-the site manually, add `stylesheets/extra.css` after `stylesheets/pdk.css` in
-`extra_css`.
+To customise a carousel, copy the relevant rules or variables from `pdk.css`
+into your project's `docs/stylesheets/extra.css` and edit them there.
+Adopt already loads `extra.css` after `pdk.css`, so your overrides take
+precedence and survive a shared-file refresh. If you configure the site
+manually, keep that order and retain any other stylesheet entries.
+
+```toml
+[project]
+extra_css = ["stylesheets/pdk.css", "stylesheets/extra.css"]
+```
 
 ## Write the Markdown
 
@@ -50,7 +56,7 @@ Add `pdk-carousel` to an existing `grid cards` container and give it a meaningfu
 accessible name. Its direct list items become the carousel sequence in source
 order, regardless of how many grid rows they originally occupied.
 
-Open **Source** for the markup and styling details.
+Open **Source** for the markup and a copyable `extra.css` override for each example.
 **Implementation** shows the working carousel.
 
 ### Live example: five cards
@@ -138,6 +144,18 @@ normal interaction. Drag farther to move through several cards in one gesture.
         [Generate a PDF](../pdf.md)
 
     </div>
+    ```
+
+    **Override in `docs/stylesheets/extra.css`**
+
+    Copy the button size and corner radius variables from `pdk.css` to make
+    the arrows larger and rounder on the Featured resources carousel.
+
+    ```css
+    .pdk-carousel[data-carousel-label="Featured resources"] {
+      --pdk-carousel-button-size: 2rem;
+      --pdk-carousel-button-radius: 0.5rem;
+    }
     ```
 
 ### Live example: countries, three cards wide
@@ -238,6 +256,17 @@ edge, with an 8-pixel gap between neighbouring cards.
     </div>
     ```
 
+    **Override in `docs/stylesheets/extra.css`**
+
+    Copy the image aspect-ratio rule from `pdk.css` and set it to `16 / 9` for
+    a wider crop on the Explore countries carousel.
+
+    ```css
+    .pdk-carousel[data-carousel-label="Explore countries"] .pdk-carousel-image {
+      aspect-ratio: 16 / 9;
+    }
+    ```
+
 Use `data-carousel-visible="3" data-carousel-min-width="160"` for this compact
 three-card layout. Add `data-carousel-image-fill="true" data-carousel-gap="8"`
 for edge-to-edge photos and a small gap. Add the `pdk-carousel-image` class to card images to keep
@@ -326,18 +355,7 @@ with the link centred over it on a dark background for contrast.
     }
     ```
 
-    **Adapt the styles in `docs/stylesheets/extra.css`**
-
-    Copy the rules you want to change from the block above into your own
-    `extra.css`. Keep `pdk.css` loaded first so your rules take precedence and
-    stay in place when `pdk shared-files --apply` refreshes the managed file.
-    For a manually configured site, use this order in `zensical.toml`, keeping
-    any other entries your project needs.
-
-    ```toml
-    [project]
-    extra_css = ["stylesheets/pdk.css", "stylesheets/extra.css"]
-    ```
+    **Override in `docs/stylesheets/extra.css`**
 
     For example, save `edinburgh.jpg` in `docs/assets/carousel/`, then add these
     rules to `docs/stylesheets/extra.css` to replace the United Kingdom photo
@@ -423,6 +441,17 @@ text to maintain readable contrast.
       .weekly-contrast > ul > li:nth-child(5) { --weekly-card-bg: #626262; --weekly-card-text: #ffffff; }
       .weekly-contrast > ul > li:nth-child(6) { --weekly-card-bg: #4a4a4a; --weekly-card-text: #ffffff; }
       .weekly-contrast > ul > li:nth-child(7) { --weekly-card-bg: #333333; --weekly-card-text: #ffffff; }
+    }
+    ```
+
+    **Override in `docs/stylesheets/extra.css`**
+
+    Adapt the keyboard-focus rule from `pdk.css` to give the Weekly ideas
+    carousel a thicker blue outline when a reader tabs to its controls.
+
+    ```css
+    .pdk-carousel.weekly-contrast :focus-visible {
+      outline: 3px solid #0066cc;
     }
     ```
 
@@ -665,6 +694,19 @@ screens, with an 8-pixel gap and fewer cards on narrow screens.
         line-height: 1.3;
         white-space: nowrap;
       }
+    }
+    ```
+
+    **Override in `docs/stylesheets/extra.css`**
+
+    Copy the badge size and corner radius variables from `pdk.css` to make
+    the numbers larger and give the badges squarer corners on the Eiffel
+    Tower construction carousel.
+
+    ```css
+    .pdk-carousel.eiffel-construction {
+      --pdk-carousel-badge-font-size: 0.7rem;
+      --pdk-carousel-badge-radius: 0.2rem;
     }
     ```
 
