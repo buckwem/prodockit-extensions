@@ -13,9 +13,10 @@ independent.
 
 ## Enable the carousel
 
-The carousel is a website extension in the managed `pdk.js` and `pdk.css`
-assets. It does not need a Python-Markdown extension table. Projects prepared
-with Adopt already load these assets. After upgrading Prodockit, refresh them:
+Every carousel uses Prodockit's managed `docs/stylesheets/pdk.css` for its
+layout and appearance, and `docs/javascripts/pdk.js` for its controls and
+movement. Projects prepared with Adopt already load both files. After
+upgrading Prodockit, refresh them:
 
 ```bash
 pdk shared-files --apply
@@ -38,13 +39,24 @@ shared-file manifest and adoption mechanisms; there is no carousel library or
 runtime CDN dependency. Existing template projects receive them through their
 normal package upgrade and `pdk shared-files --apply` workflow.
 
+Put any custom styles you copy from the examples in your project's
+`docs/stylesheets/extra.css`. Adopt already loads this file. If you configure
+the site manually, add `stylesheets/extra.css` after `stylesheets/pdk.css` in
+`extra_css`.
+
+This site uses a separate `docs/stylesheets/carousel-photos.css` for the
+[background-photo example](#live-example-linked-names-over-background-photos).
+It's an example stylesheet specific to this site. To recreate that example,
+copy its CSS into your own `extra.css` alongside the carousel markup in your
+Markdown page.
+
 ## Write the Markdown
 
 Add `pdk-carousel` to an existing `grid cards` container and give it a meaningful
 accessible name. Its direct list items become the carousel sequence in source
 order, regardless of how many grid rows they originally occupied.
 
-Open **Source** for the markup and the stylesheet used for each part of the example.
+Open **Source** for the markup and any custom CSS the example uses.
 **Implementation** shows the working carousel.
 
 ### Live example: five cards
@@ -260,7 +272,7 @@ with the link centred over it on a dark background for contrast.
 
 === "Source"
 
-    The managed `docs/stylesheets/pdk.css` supplies the carousel layout and arrows.
+    Use the markup below with the custom CSS that follows.
 
     ```html
     <div class="grid cards pdk-carousel pdk-carousel-tiles country-photo-carousel" data-carousel-label="Countries with background photos" data-carousel-visible="3" data-carousel-min-width="160" data-carousel-gap="8" data-carousel-position="false">
@@ -275,12 +287,14 @@ with the link centred over it on a dark background for contrast.
     </div>
     ```
 
-    **Custom CSS in `docs/stylesheets/carousel-photos.css`**
+    **Custom CSS for the background photos**
 
-    Add `stylesheets/carousel-photos.css` to `extra_css` in `zensical.toml` to load
-    this stylesheet. The `country-photo-carousel` rules set the background photos and their
-    crop, centre the link labels and style their keyboard focus. Each `:has()`
-    rule pairs a link class with a photo. The image URLs are relative to this file.
+    On this site, these rules live in `docs/stylesheets/carousel-photos.css`.
+    Copy them into `docs/stylesheets/extra.css` in your project. The
+    `country-photo-carousel` rules set the background photos and their crop,
+    centre the link labels and style their keyboard focus. Each `:has()` rule
+    pairs a link class with a photo. The URLs below assume your photos are in
+    `docs/assets/carousel/`. Adjust them if you store the photos elsewhere.
     `cover` fills the tile and crops the photo as needed. Adjust `min-height`
     to change the tile height. The dark label keeps the white link readable
     over both bright and dark parts of the photo.
