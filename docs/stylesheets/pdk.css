@@ -942,6 +942,32 @@ img.documentation-diagram {
   margin: 0;
   border-radius: 0;
 }
+/* Keep the link centred in the whole photo, clear of the corner controls. */
+.grid.cards.pdk-carousel.country-photo-carousel > ul > li {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  min-height: 8rem;
+  padding: 0.75rem;
+  background: #222 var(--country-photo, none) center / cover no-repeat;
+  print-color-adjust: exact;
+}
+
+.grid.cards.country-photo-carousel > ul > li > a {
+  padding: 0.25em 0.65em;
+  border-radius: 0.2rem;
+  background-color: #222;
+  color: #fff;
+  font-weight: 700;
+  text-align: center;
+  text-decoration: underline;
+}
+
+.country-photo-carousel > ul > li > a:focus-visible {
+  outline: 2px solid #fff;
+  outline-offset: -4px;
+}
+
 .pdk-carousel-previous { left: 4px; }
 .pdk-carousel-next { right: 4px; }
 .pdk-carousel-static .pdk-carousel-arrow { visibility: hidden; }

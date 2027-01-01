@@ -13,9 +13,10 @@ independent.
 
 ## Enable the carousel
 
-The carousel is a website extension in the managed `pdk.js` and `pdk.css`
-assets. It does not need a Python-Markdown extension table. Projects prepared
-with Adopt already load these assets. After upgrading Prodockit, refresh them:
+Every carousel uses Prodockit's managed `docs/stylesheets/pdk.css` for its
+layout and appearance, and `docs/javascripts/pdk.js` for its controls and
+movement. Projects prepared with Adopt already load both files. After
+upgrading Prodockit, refresh them:
 
 ```bash
 pdk shared-files --apply
@@ -38,13 +39,24 @@ shared-file manifest and adoption mechanisms; there is no carousel library or
 runtime CDN dependency. Existing template projects receive them through their
 normal package upgrade and `pdk shared-files --apply` workflow.
 
+To customise a carousel, copy the relevant rules or variables from `pdk.css`
+into your project's `docs/stylesheets/extra.css` and edit them there.
+Adopt already loads `extra.css` after `pdk.css`, so your overrides take
+precedence and survive a shared-file refresh. If you configure the site
+manually, keep that order and retain any other stylesheet entries.
+
+```toml
+[project]
+extra_css = ["stylesheets/pdk.css", "stylesheets/extra.css"]
+```
+
 ## Write the Markdown
 
 Add `pdk-carousel` to an existing `grid cards` container and give it a meaningful
 accessible name. Its direct list items become the carousel sequence in source
 order, regardless of how many grid rows they originally occupied.
 
-Open **Source** for the markup and the stylesheet used for each part of the example.
+Open **Source** for the markup and a copyable `extra.css` override for each example.
 **Implementation** shows the working carousel.
 
 ### Live example: five cards
@@ -132,6 +144,18 @@ normal interaction. Drag farther to move through several cards in one gesture.
         [Generate a PDF](../pdf.md)
 
     </div>
+    ```
+
+    **Override in `docs/stylesheets/extra.css`**
+
+    Copy the button size and corner radius variables from `pdk.css` to make
+    the arrows larger and rounder on the Featured resources carousel.
+
+    ```css
+    .pdk-carousel[data-carousel-label="Featured resources"] {
+      --pdk-carousel-button-size: 2rem;
+      --pdk-carousel-button-radius: 0.5rem;
+    }
     ```
 
 ### Live example: countries, three cards wide
@@ -232,6 +256,17 @@ edge, with an 8-pixel gap between neighbouring cards.
     </div>
     ```
 
+    **Override in `docs/stylesheets/extra.css`**
+
+    Copy the image aspect-ratio rule from `pdk.css` and set it to `16 / 9` for
+    a wider crop on the Explore countries carousel.
+
+    ```css
+    .pdk-carousel[data-carousel-label="Explore countries"] .pdk-carousel-image {
+      aspect-ratio: 16 / 9;
+    }
+    ```
+
 Use `data-carousel-visible="3" data-carousel-min-width="160"` for this compact
 three-card layout. Add `data-carousel-image-fill="true" data-carousel-gap="8"`
 for edge-to-edge photos and a small gap. Add the `pdk-carousel-image` class to card images to keep
@@ -260,7 +295,8 @@ with the link centred over it on a dark background for contrast.
 
 === "Source"
 
-    The managed `docs/stylesheets/pdk.css` supplies the carousel layout and arrows.
+    The managed `docs/stylesheets/pdk.css` supplies the card and label styles.
+    The photo assignments go in `docs/stylesheets/extra.css`.
 
     ```html
     <div class="grid cards pdk-carousel pdk-carousel-tiles country-photo-carousel" data-carousel-label="Countries with background photos" data-carousel-visible="3" data-carousel-min-width="160" data-carousel-gap="8" data-carousel-position="false">
@@ -275,12 +311,10 @@ with the link centred over it on a dark background for contrast.
     </div>
     ```
 
-    **Custom CSS in `docs/stylesheets/carousel-photos.css`**
+    **Background-photo styles in `docs/stylesheets/pdk.css`**
 
-    Add `stylesheets/carousel-photos.css` to `extra_css` in `zensical.toml` to load
-    this stylesheet. The `country-photo-carousel` rules set the background photos and their
-    crop, centre the link labels and style their keyboard focus. Each `:has()`
-    rule pairs a link class with a photo. The image URLs are relative to this file.
+    The `country-photo-carousel` rules crop the background photos, centre the
+    link labels and style their keyboard focus.
     `cover` fills the tile and crops the photo as needed. Adjust `min-height`
     to change the tile height. The dark label keeps the white link readable
     over both bright and dark parts of the photo.
@@ -296,13 +330,6 @@ with the link centred over it on a dark background for contrast.
       print-color-adjust: exact;
     }
 
-    .country-photo-carousel li:has(> a.united-kingdom) { --country-photo: url("../assets/carousel/united-kingdom.jpg"); }
-    .country-photo-carousel li:has(> a.france) { --country-photo: url("../assets/carousel/france.jpg"); }
-    .country-photo-carousel li:has(> a.italy) { --country-photo: url("../assets/carousel/italy.jpg"); }
-    .country-photo-carousel li:has(> a.japan) { --country-photo: url("../assets/carousel/japan.jpg"); }
-    .country-photo-carousel li:has(> a.germany) { --country-photo: url("../assets/carousel/germany.jpg"); }
-    .country-photo-carousel li:has(> a.australia) { --country-photo: url("../assets/carousel/australia.jpg"); }
-
     .grid.cards.country-photo-carousel > ul > li > a {
       padding: 0.25em 0.65em;
       border-radius: 0.2rem;
@@ -316,6 +343,37 @@ with the link centred over it on a dark background for contrast.
     .country-photo-carousel > ul > li > a:focus-visible {
       outline: 2px solid #fff;
       outline-offset: -4px;
+    }
+    ```
+
+    **Photo assignments in `docs/stylesheets/extra.css`**
+
+    Place the photos in `docs/assets/carousel/`. Each `:has()` rule pairs
+    the link's class with the photo for that card. The paths are relative
+    to `extra.css`.
+
+    ```css
+    .country-photo-carousel li:has(> a.united-kingdom) { --country-photo: url("../assets/carousel/united-kingdom.jpg"); }
+    .country-photo-carousel li:has(> a.france) { --country-photo: url("../assets/carousel/france.jpg"); }
+    .country-photo-carousel li:has(> a.italy) { --country-photo: url("../assets/carousel/italy.jpg"); }
+    .country-photo-carousel li:has(> a.japan) { --country-photo: url("../assets/carousel/japan.jpg"); }
+    .country-photo-carousel li:has(> a.germany) { --country-photo: url("../assets/carousel/germany.jpg"); }
+    .country-photo-carousel li:has(> a.australia) { --country-photo: url("../assets/carousel/australia.jpg"); }
+    ```
+
+    **Override in `docs/stylesheets/extra.css`**
+
+    For example, save `edinburgh.jpg` in `docs/assets/carousel/`, then add these
+    rules to `docs/stylesheets/extra.css` to replace the United Kingdom photo
+    and change the label background on that card.
+
+    ```css
+    .country-photo-carousel li:has(> a.united-kingdom) {
+      --country-photo: url("../assets/carousel/edinburgh.jpg");
+    }
+
+    .grid.cards.country-photo-carousel > ul > li > a.united-kingdom {
+      background-color: #253b58;
     }
     ```
 
@@ -389,6 +447,17 @@ text to maintain readable contrast.
       .weekly-contrast > ul > li:nth-child(5) { --weekly-card-bg: #626262; --weekly-card-text: #ffffff; }
       .weekly-contrast > ul > li:nth-child(6) { --weekly-card-bg: #4a4a4a; --weekly-card-text: #ffffff; }
       .weekly-contrast > ul > li:nth-child(7) { --weekly-card-bg: #333333; --weekly-card-text: #ffffff; }
+    }
+    ```
+
+    **Override in `docs/stylesheets/extra.css`**
+
+    Adapt the keyboard-focus rule from `pdk.css` to give the Weekly ideas
+    carousel a thicker blue outline when a reader tabs to its controls.
+
+    ```css
+    .pdk-carousel.weekly-contrast :focus-visible {
+      outline: 3px solid #0066cc;
     }
     ```
 
@@ -631,6 +700,19 @@ screens, with an 8-pixel gap and fewer cards on narrow screens.
         line-height: 1.3;
         white-space: nowrap;
       }
+    }
+    ```
+
+    **Override in `docs/stylesheets/extra.css`**
+
+    Copy the badge size and corner radius variables from `pdk.css` to make
+    the numbers larger and give the badges squarer corners on the Eiffel
+    Tower construction carousel.
+
+    ```css
+    .pdk-carousel.eiffel-construction {
+      --pdk-carousel-badge-font-size: 0.7rem;
+      --pdk-carousel-badge-radius: 0.2rem;
     }
     ```
 
