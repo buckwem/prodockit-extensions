@@ -99,8 +99,12 @@ def main() -> int:
     if config_path.read_bytes() != adopted_config or (project / "pdk-pdf.toml").exists():
         raise AssertionError("a second Adopt pass changed PDF configuration")
 
-    website_seconds = _run([_command("zensical"), "build", "--clean", "--strict"], cwd=project)
-    cold_seconds = _run([_command("pdk"), "pdf"], cwd=project)
+    # G7 exercises the ordinary renderer's first-use migration. The current
+    # template can opt into portable rendering, which keeps source config intact.
+    ordinary = [_command("pdk"), "--ordinary"]
+    pdf_command = [*ordinary, "pdf"]
+    website_seconds = _run([*ordinary, "build", "--clean", "--strict"], cwd=project)
+    cold_seconds = _run(pdf_command, cwd=project)
     first_config = config_path.read_bytes()
     first_policy = (project / "pdk-pdf.toml").read_bytes()
 
@@ -131,7 +135,7 @@ def main() -> int:
     scripts = str(Path(sysconfig.get_path("scripts")))
     failure_environment["PATH"] = scripts + os.pathsep + failure_environment.get("PATH", "")
     failed = subprocess.run(
-        [_command("pdk"), "pdf"],
+        pdf_command,
         cwd=project,
         env=failure_environment,
         text=True,
@@ -152,7 +156,7 @@ def main() -> int:
             "NO_PROXY": "",
         }
     )
-    warm_seconds = _run([_command("pdk"), "pdf"], cwd=project, environment=blocked)
+    warm_seconds = _run(pdf_command, cwd=project, environment=blocked)
     if config_path.read_bytes() != first_config or policy_path.read_bytes() != first_policy:
         raise AssertionError("a warm PDF build changed migrated configuration")
 
