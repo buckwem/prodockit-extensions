@@ -162,6 +162,9 @@ h1, h2, h3, h4, h5, h6 {
 pre, code {
     font-family: "__MONO_FONT__", monospace !important;
     font-weight: 500 !important;
+    /* Keep source characters distinct in the PDF text layer. JetBrains Mono
+       contextual ligatures can make a period copy as a hyphen in ../ paths. */
+    font-variant-ligatures: none;
 }
 /* Scale inline and fenced code relative to its surrounding text, following
    Zensical's 0.85em convention. Apply the size to code only: setting it on
