@@ -353,12 +353,24 @@ with the link centred over it on a dark background for contrast.
     to `extra.css`.
 
     ```css
-    .country-photo-carousel li:has(> a.united-kingdom) { --country-photo: url("../assets/carousel/united-kingdom.jpg"); }
-    .country-photo-carousel li:has(> a.france) { --country-photo: url("../assets/carousel/france.jpg"); }
-    .country-photo-carousel li:has(> a.italy) { --country-photo: url("../assets/carousel/italy.jpg"); }
-    .country-photo-carousel li:has(> a.japan) { --country-photo: url("../assets/carousel/japan.jpg"); }
-    .country-photo-carousel li:has(> a.germany) { --country-photo: url("../assets/carousel/germany.jpg"); }
-    .country-photo-carousel li:has(> a.australia) { --country-photo: url("../assets/carousel/australia.jpg"); }
+    .country-photo-carousel li:has(> a.united-kingdom) {
+      --country-photo: url("../assets/carousel/united-kingdom.jpg");
+    }
+    .country-photo-carousel li:has(> a.france) {
+      --country-photo: url("../assets/carousel/france.jpg");
+    }
+    .country-photo-carousel li:has(> a.italy) {
+      --country-photo: url("../assets/carousel/italy.jpg");
+    }
+    .country-photo-carousel li:has(> a.japan) {
+      --country-photo: url("../assets/carousel/japan.jpg");
+    }
+    .country-photo-carousel li:has(> a.germany) {
+      --country-photo: url("../assets/carousel/germany.jpg");
+    }
+    .country-photo-carousel li:has(> a.australia) {
+      --country-photo: url("../assets/carousel/australia.jpg");
+    }
     ```
 
     **Override in `docs/stylesheets/extra.css`**

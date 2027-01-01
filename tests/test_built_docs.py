@@ -555,6 +555,26 @@ def test_code_blocks_kept_their_preformatted_layout(prodockit_pdf):
     assert not offenders, "monospace runs with justification holes:\n" + "\n".join(offenders[:10])
 
 
+def test_carousel_pdf_preserves_copyable_photo_paths(prodockit_site_dir):
+    import pymupdf
+
+    pdf = prodockit_site_dir / "page-pdfs" / "extensions" / "carousel.pdf"
+    with pymupdf.open(pdf) as document:
+        text = "\n".join(page.get_text() for page in document)
+
+    for photo in (
+        "united-kingdom",
+        "france",
+        "italy",
+        "japan",
+        "germany",
+        "australia",
+        "edinburgh",
+    ):
+        assert f'--country-photo: url("../assets/carousel/{photo}.jpg");' in text
+    assert 'url("-./' not in text
+
+
 def test_the_bibliography_pipeline_diagram_reaches_the_pdf(prodockit_pdf):
     """The reviewed raster diagram must not vanish during PDF assembly."""
     pages = [
