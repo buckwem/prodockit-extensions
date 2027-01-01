@@ -295,7 +295,8 @@ with the link centred over it on a dark background for contrast.
 
 === "Source"
 
-    The managed `docs/stylesheets/pdk.css` includes the styles for this example.
+    The managed `docs/stylesheets/pdk.css` supplies the card and label styles.
+    The photo assignments go in `docs/stylesheets/extra.css`.
 
     ```html
     <div class="grid cards pdk-carousel pdk-carousel-tiles country-photo-carousel" data-carousel-label="Countries with background photos" data-carousel-visible="3" data-carousel-min-width="160" data-carousel-gap="8" data-carousel-position="false">
@@ -312,11 +313,8 @@ with the link centred over it on a dark background for contrast.
 
     **Background-photo styles in `docs/stylesheets/pdk.css`**
 
-    The `country-photo-carousel` rules set the background photos and their crop,
-    centre the link labels and style their keyboard focus. Each `:has()` rule
-    pairs a link class with a photo. To reproduce the example, place the photos
-    in `docs/assets/carousel/`. To use your own photos, set `--country-photo`
-    for each card in `docs/stylesheets/extra.css`.
+    The `country-photo-carousel` rules crop the background photos, centre the
+    link labels and style their keyboard focus.
     `cover` fills the tile and crops the photo as needed. Adjust `min-height`
     to change the tile height. The dark label keeps the white link readable
     over both bright and dark parts of the photo.
@@ -332,13 +330,6 @@ with the link centred over it on a dark background for contrast.
       print-color-adjust: exact;
     }
 
-    .country-photo-carousel li:has(> a.united-kingdom) { --country-photo: url("../assets/carousel/united-kingdom.jpg"); }
-    .country-photo-carousel li:has(> a.france) { --country-photo: url("../assets/carousel/france.jpg"); }
-    .country-photo-carousel li:has(> a.italy) { --country-photo: url("../assets/carousel/italy.jpg"); }
-    .country-photo-carousel li:has(> a.japan) { --country-photo: url("../assets/carousel/japan.jpg"); }
-    .country-photo-carousel li:has(> a.germany) { --country-photo: url("../assets/carousel/germany.jpg"); }
-    .country-photo-carousel li:has(> a.australia) { --country-photo: url("../assets/carousel/australia.jpg"); }
-
     .grid.cards.country-photo-carousel > ul > li > a {
       padding: 0.25em 0.65em;
       border-radius: 0.2rem;
@@ -353,6 +344,21 @@ with the link centred over it on a dark background for contrast.
       outline: 2px solid #fff;
       outline-offset: -4px;
     }
+    ```
+
+    **Photo assignments in `docs/stylesheets/extra.css`**
+
+    Place the photos in `docs/assets/carousel/`. Each `:has()` rule pairs
+    the link's class with the photo for that card. The paths are relative
+    to `extra.css`.
+
+    ```css
+    .country-photo-carousel li:has(> a.united-kingdom) { --country-photo: url("../assets/carousel/united-kingdom.jpg"); }
+    .country-photo-carousel li:has(> a.france) { --country-photo: url("../assets/carousel/france.jpg"); }
+    .country-photo-carousel li:has(> a.italy) { --country-photo: url("../assets/carousel/italy.jpg"); }
+    .country-photo-carousel li:has(> a.japan) { --country-photo: url("../assets/carousel/japan.jpg"); }
+    .country-photo-carousel li:has(> a.germany) { --country-photo: url("../assets/carousel/germany.jpg"); }
+    .country-photo-carousel li:has(> a.australia) { --country-photo: url("../assets/carousel/australia.jpg"); }
     ```
 
     **Override in `docs/stylesheets/extra.css`**

@@ -953,13 +953,6 @@ img.documentation-diagram {
   print-color-adjust: exact;
 }
 
-.country-photo-carousel li:has(> a.united-kingdom) { --country-photo: url("../assets/carousel/united-kingdom.jpg"); }
-.country-photo-carousel li:has(> a.france) { --country-photo: url("../assets/carousel/france.jpg"); }
-.country-photo-carousel li:has(> a.italy) { --country-photo: url("../assets/carousel/italy.jpg"); }
-.country-photo-carousel li:has(> a.japan) { --country-photo: url("../assets/carousel/japan.jpg"); }
-.country-photo-carousel li:has(> a.germany) { --country-photo: url("../assets/carousel/germany.jpg"); }
-.country-photo-carousel li:has(> a.australia) { --country-photo: url("../assets/carousel/australia.jpg"); }
-
 .grid.cards.country-photo-carousel > ul > li > a {
   padding: 0.25em 0.65em;
   border-radius: 0.2rem;

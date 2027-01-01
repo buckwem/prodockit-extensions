@@ -93,6 +93,14 @@
   padding-top: 0.8rem;
 }
 
+/* Photos used by the countries example on the reference site. */
+.country-photo-carousel li:has(> a.united-kingdom) { --country-photo: url("../assets/carousel/united-kingdom.jpg"); }
+.country-photo-carousel li:has(> a.france) { --country-photo: url("../assets/carousel/france.jpg"); }
+.country-photo-carousel li:has(> a.italy) { --country-photo: url("../assets/carousel/italy.jpg"); }
+.country-photo-carousel li:has(> a.japan) { --country-photo: url("../assets/carousel/japan.jpg"); }
+.country-photo-carousel li:has(> a.germany) { --country-photo: url("../assets/carousel/germany.jpg"); }
+.country-photo-carousel li:has(> a.australia) { --country-photo: url("../assets/carousel/australia.jpg"); }
+
 /* Compact counters leave the tower visible in the six-wide example. */
 .eiffel-construction {
   --pdk-carousel-badge-font-size: 0.575rem;
