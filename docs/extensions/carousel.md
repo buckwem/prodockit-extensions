@@ -44,19 +44,13 @@ Put any custom styles you copy from the examples in your project's
 the site manually, add `stylesheets/extra.css` after `stylesheets/pdk.css` in
 `extra_css`.
 
-This site uses a separate `docs/stylesheets/carousel-photos.css` for the
-[background-photo example](#live-example-linked-names-over-background-photos).
-It's an example stylesheet specific to this site. To recreate that example,
-copy its CSS into your own `extra.css` alongside the carousel markup in your
-Markdown page.
-
 ## Write the Markdown
 
 Add `pdk-carousel` to an existing `grid cards` container and give it a meaningful
 accessible name. Its direct list items become the carousel sequence in source
 order, regardless of how many grid rows they originally occupied.
 
-Open **Source** for the markup and any custom CSS the example uses.
+Open **Source** for the markup and styling details.
 **Implementation** shows the working carousel.
 
 ### Live example: five cards
@@ -272,7 +266,7 @@ with the link centred over it on a dark background for contrast.
 
 === "Source"
 
-    Use the markup below with the custom CSS that follows.
+    The managed `docs/stylesheets/pdk.css` includes the styles for this example.
 
     ```html
     <div class="grid cards pdk-carousel pdk-carousel-tiles country-photo-carousel" data-carousel-label="Countries with background photos" data-carousel-visible="3" data-carousel-min-width="160" data-carousel-gap="8" data-carousel-position="false">
@@ -287,14 +281,13 @@ with the link centred over it on a dark background for contrast.
     </div>
     ```
 
-    **Custom CSS for the background photos**
+    **Background-photo styles in `docs/stylesheets/pdk.css`**
 
-    On this site, these rules live in `docs/stylesheets/carousel-photos.css`.
-    Copy them into `docs/stylesheets/extra.css` in your project. The
-    `country-photo-carousel` rules set the background photos and their crop,
+    The `country-photo-carousel` rules set the background photos and their crop,
     centre the link labels and style their keyboard focus. Each `:has()` rule
-    pairs a link class with a photo. The URLs below assume your photos are in
-    `docs/assets/carousel/`. Adjust them if you store the photos elsewhere.
+    pairs a link class with a photo. To reproduce the example, place the photos
+    in `docs/assets/carousel/`. To use your own photos, set `--country-photo`
+    for each card in `docs/stylesheets/extra.css`.
     `cover` fills the tile and crops the photo as needed. Adjust `min-height`
     to change the tile height. The dark label keeps the white link readable
     over both bright and dark parts of the photo.
@@ -330,6 +323,33 @@ with the link centred over it on a dark background for contrast.
     .country-photo-carousel > ul > li > a:focus-visible {
       outline: 2px solid #fff;
       outline-offset: -4px;
+    }
+    ```
+
+    **Adapt the styles in `docs/stylesheets/extra.css`**
+
+    Copy the rules you want to change from the block above into your own
+    `extra.css`. Keep `pdk.css` loaded first so your rules take precedence and
+    stay in place when `pdk shared-files --apply` refreshes the managed file.
+    For a manually configured site, use this order in `zensical.toml`, keeping
+    any other entries your project needs.
+
+    ```toml
+    [project]
+    extra_css = ["stylesheets/pdk.css", "stylesheets/extra.css"]
+    ```
+
+    For example, save `edinburgh.jpg` in `docs/assets/carousel/`, then add these
+    rules to `docs/stylesheets/extra.css` to replace the United Kingdom photo
+    and change the label background on that card.
+
+    ```css
+    .country-photo-carousel li:has(> a.united-kingdom) {
+      --country-photo: url("../assets/carousel/edinburgh.jpg");
+    }
+
+    .grid.cards.country-photo-carousel > ul > li > a.united-kingdom {
+      background-color: #253b58;
     }
     ```
 

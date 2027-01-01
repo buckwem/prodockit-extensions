@@ -131,7 +131,6 @@ def test_reference_site_enables_website_heading_numbering() -> None:
         "stylesheets/pdk.css",
         "stylesheets/branding.css",
         "stylesheets/extra.css",
-        "stylesheets/carousel-photos.css",
     ]
     assert load_pdf_runtime_config(ROOT / "zensical.toml").pdf_values[
         "pdf_extra_css"
